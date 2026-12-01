@@ -409,6 +409,24 @@
           border-color: #57e6d9;
         }
 
+        /* Modalità Ritratto HD Mesh Avatar WebGL nel widget flottante */
+        .anna-avatar-wrapper.anna-hd-mode {
+          width: 148px;
+          height: 198px;
+        }
+        .anna-avatar-wrapper.anna-hd-mode .anna-svg {
+          display: none;
+        }
+        .anna-hd-canvas {
+          display: none;
+          width: 100%;
+          height: 100%;
+          object-fit: contain;
+        }
+        .anna-avatar-wrapper.anna-hd-mode .anna-hd-canvas {
+          display: block;
+        }
+
         /* Effetti Particellari */
         .anna-particle {
           position: absolute;
@@ -582,12 +600,23 @@
       `;
       wrapper.appendChild(bubble);
 
+      // Canvas opzionale per modalità Mesh Avatar HD (.mavatar)
+      const hdCanvas = document.createElement('canvas');
+      hdCanvas.className = 'anna-hd-canvas';
+      hdCanvas.width = 296;
+      hdCanvas.height = 396;
+      wrapper.appendChild(hdCanvas);
+      this.hdCanvas = hdCanvas;
+      this.hdStage = null;
+      this.hdMode = false;
+
       // Mini controlli
       const controls = document.createElement('div');
       controls.className = 'anna-controls';
       controls.innerHTML = `
         <button class="anna-btn-pill" id="annaBtnSleep" title="Metti Anna a nanna">💤 Riposa</button>
         <button class="anna-btn-pill" id="annaBtnTalk" title="Chiedi qualcosa ad Anna">💬 Parla</button>
+        <button class="anna-btn-pill" id="annaBtnMeshHd" title="Attiva avatar Mesh 2D HD WebGL">🎭 HD</button>
       `;
       wrapper.appendChild(controls);
 
@@ -624,6 +653,15 @@
         talkBtn.addEventListener('click', (e) => {
           e.stopPropagation();
           this.triggerRandomQuote();
+        });
+      }
+
+      // Tasto Modalità Mesh Avatar HD
+      const hdBtn = this.wrapper.querySelector('#annaBtnMeshHd');
+      if (hdBtn) {
+        hdBtn.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          await this.toggleHdMode(hdBtn);
         });
       }
 
@@ -881,6 +919,39 @@
       this.wrapper.classList.add('is-airborne');
     }
 
+    async toggleHdMode(btnEl) {
+      if (!this.hdMode) {
+        try {
+          if (!this.hdStage) {
+            const mod = await import('./anna-avatar-stage.js');
+            this.hdStage = await mod.createAnnaAvatarController({
+              canvas: this.hdCanvas,
+              mavatarUrl: './assets/anna/anna.mavatar',
+              enableBroadcast: false,
+            });
+          }
+          this.hdMode = true;
+          this.width = 148;
+          this.height = 198;
+          this.y = Math.min(this.y, (window.innerHeight || 768) - this.height - 16);
+          this.wrapper.classList.add('anna-hd-mode');
+          if (btnEl) btnEl.textContent = '🐥 Chibi';
+          this.renderPosition();
+          this.speak('Modalità Mesh Avatar 2D HD attiva! ✨');
+        } catch (err) {
+          console.warn('Mesh HD non disponibile in questa pagina:', err);
+          this.speak('Resto in versione chibi leggera su questa superficie!');
+        }
+      } else {
+        this.hdMode = false;
+        this.width = 72;
+        this.height = 96;
+        this.wrapper.classList.remove('anna-hd-mode');
+        if (btnEl) btnEl.textContent = '🎭 HD';
+        this.renderPosition();
+      }
+    }
+
     speak(text, duration = 6500) {
       if (!this.bubble || !this.bubbleText) return;
       if (this.quoteTimeout) clearTimeout(this.quoteTimeout);
@@ -888,6 +959,19 @@
       this.activeQuote = text;
       this.bubbleText.textContent = text;
       this.bubble.classList.add('show');
+
+      if (this.hdMode && this.hdStage) {
+        this.hdStage.applyReplyReaction(text);
+        let idx = 0;
+        const timer = setInterval(() => {
+          if (!this.activeQuote || idx >= text.length) {
+            clearInterval(timer);
+            return;
+          }
+          this.hdStage.pulseStreamChunk(text.slice(idx, idx + 4));
+          idx += 4;
+        }, 70);
+      }
 
       this.quoteTimeout = setTimeout(() => {
         this.hideBubble();

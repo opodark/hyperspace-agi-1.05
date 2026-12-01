@@ -19,6 +19,8 @@ import { extname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(fileURLToPath(new URL(".", import.meta.url)));
+const VENDOR_MESH_AVATAR = resolve(ROOT, "../vendor/mesh-avatar");
+const VENDOR_OPENUI = resolve(ROOT, "../vendor/openui");
 const PORT = Number(process.env.PORT) || 8790;
 const HOST = process.env.HOST || "0.0.0.0";
 
@@ -36,6 +38,7 @@ const MIME = {
   ".woff": "font/woff",
   ".woff2": "font/woff2",
   ".map": "application/json",
+  ".mavatar": "application/octet-stream",
 };
 
 /** Indirizzi IPv4 non interni (include la Tailscale IP quando attiva). */
@@ -54,12 +57,31 @@ const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, "http://localhost");
     let pathname = decodeURIComponent(url.pathname);
     if (pathname === "/") pathname = "/index.html";
-    const file = resolve(ROOT, "." + pathname);
-    // Blocca la path traversal: serve solo file DENTRO la cartella del web node.
-    if (file !== ROOT && !file.startsWith(ROOT + sep)) {
-      res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
-      res.end("forbidden");
-      return;
+    let file;
+    if (pathname.startsWith("/vendor/mesh-avatar/")) {
+      const sub = pathname.slice("/vendor/mesh-avatar/".length);
+      file = resolve(VENDOR_MESH_AVATAR, sub);
+      if (file !== VENDOR_MESH_AVATAR && !file.startsWith(VENDOR_MESH_AVATAR + sep)) {
+        res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
+        res.end("forbidden");
+        return;
+      }
+    } else if (pathname.startsWith("/vendor/openui/")) {
+      const sub = pathname.slice("/vendor/openui/".length);
+      file = resolve(VENDOR_OPENUI, sub);
+      if (file !== VENDOR_OPENUI && !file.startsWith(VENDOR_OPENUI + sep)) {
+        res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
+        res.end("forbidden");
+        return;
+      }
+    } else {
+      file = resolve(ROOT, "." + pathname);
+      // Blocca la path traversal: serve solo file DENTRO la cartella del web node.
+      if (file !== ROOT && !file.startsWith(ROOT + sep)) {
+        res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
+        res.end("forbidden");
+        return;
+      }
     }
     let info;
     try {

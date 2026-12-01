@@ -226,6 +226,17 @@
     }
 
     /* Stage Area */
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
     .vn-stage {
       flex: 1;
       display: flex;
@@ -240,7 +251,16 @@
       min-height: calc(100vh - 120px);
     }
 
-    /* Character Avatar Display */
+    /* Character Avatar Display & Dual Stage Arena */
+    .stage-arena {
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 24px;
+      width: 100%;
+      position: relative;
+      z-index: 10;
+    }
     .character-avatar-wrap {
       position: relative;
       width: 340px;
@@ -252,6 +272,83 @@
       margin-bottom: -35px;
       z-index: 10;
       pointer-events: none;
+      overflow: hidden;
+      transition: height 0.35s ease, width 0.35s ease;
+    }
+    .character-avatar-wrap.fullbody-mode {
+      height: 520px;
+      width: 360px;
+    }
+    .aurora-avatar-wrap {
+      display: none;
+      position: relative;
+      width: 310px;
+      max-width: 44vw;
+      height: 420px;
+      align-items: flex-end;
+      justify-content: center;
+      margin-bottom: -35px;
+      z-index: 9;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .aurora-avatar-wrap.visible {
+      display: flex;
+    }
+    .aurora-glow {
+      position: absolute;
+      width: 280px;
+      height: 280px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(87, 230, 217, 0.28) 0%, rgba(236, 72, 153, 0.16) 55%, transparent 72%);
+      bottom: 50px;
+      animation: glowBreath 4.5s ease-in-out infinite alternate;
+      z-index: 1;
+    }
+    .aurora-note-box {
+      display: none;
+      background: rgba(12, 22, 44, 0.92);
+      border: 1px solid rgba(87, 230, 217, 0.45);
+      border-radius: 11px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: #e0f2fe;
+    }
+    .aurora-note-box.visible {
+      display: block;
+    }
+    .aurora-note-title {
+      font-size: 10.5px;
+      font-family: monospace;
+      font-weight: 800;
+      color: var(--cyan);
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+    .btn-ptt {
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(87, 230, 217, 0.35);
+      color: #e2e8f0;
+      font-weight: 700;
+      font-size: 13px;
+      padding: 11px 14px;
+      border-radius: 12px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all .15s;
+    }
+    .btn-ptt:hover {
+      border-color: var(--cyan);
+      color: #fff;
+    }
+    .btn-ptt.listening {
+      background: rgba(244, 63, 94, 0.22);
+      border-color: var(--pink);
+      color: #fecdd3;
+      box-shadow: 0 0 16px rgba(244, 63, 94, 0.35);
     }
     .character-glow {
       position: absolute;
@@ -276,6 +373,69 @@
       filter: drop-shadow(0 15px 30px rgba(0, 0, 0, 0.8));
       transition: opacity 0.4s ease, transform 0.3s ease;
       animation: idleFloat 5s ease-in-out infinite alternate;
+    }
+    .character-avatar-canvas {
+      display: none;
+      position: relative;
+      z-index: 3;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      filter: drop-shadow(0 15px 30px rgba(0, 0, 0, 0.82));
+      pointer-events: auto;
+      cursor: pointer;
+    }
+    .avatar-rig-bar {
+      max-width: 960px;
+      width: 100%;
+      margin: 8px auto 0;
+      padding: 7px 14px;
+      background: rgba(7, 11, 24, 0.88);
+      border: 1px solid rgba(87, 230, 217, 0.25);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 11.5px;
+      font-family: monospace;
+    }
+    .avatar-rig-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+    .rig-chip {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      color: #cbd5e1;
+      padding: 3px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-size: 11px;
+      transition: all .15s;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .rig-chip:hover {
+      border-color: var(--cyan);
+      color: #fff;
+    }
+    .rig-chip.active {
+      background: rgba(168, 85, 247, 0.22);
+      border-color: var(--violet);
+      color: #f3e8ff;
+      font-weight: 700;
+    }
+    .rig-chip.voice-on {
+      background: rgba(16, 185, 129, 0.2);
+      border-color: var(--emerald);
+      color: #6ee7b7;
+      font-weight: 700;
     }
     @keyframes idleFloat {
       0% { transform: translateY(0); }
@@ -536,20 +696,62 @@
     </div>
   </section>
 
+  <!-- MESH AVATAR RIG & VOICE CONTROLS -->
+  <section class="avatar-rig-bar" aria-label="Controlli Avatar Mesh e Voce">
+    <div class="avatar-rig-group">
+      <span class="text-slate-400">Espressione:</span>
+      <button type="button" class="rig-chip active" data-expr="neutral">✨ Neutra</button>
+      <button type="button" class="rig-chip" data-expr="smile">😊 Sorriso</button>
+      <button type="button" class="rig-chip" data-expr="shy">😳 Timida</button>
+      <button type="button" class="rig-chip" data-expr="surprise">😮 Sorpresa</button>
+      <button type="button" class="rig-chip" data-expr="halfLidded">💜 Intima</button>
+      <button type="button" class="rig-chip" data-expr="wink">😉 Occhiolino</button>
+    </div>
+    <div class="avatar-rig-group">
+      <button type="button" class="rig-chip" id="btnFullBody" title="Passa tra ritratto mezzo busto e figura intera con gambe/braccia articolate">🧍 Corpo Intero</button>
+      <select id="cameraSelect" class="model-selector" style="display:none; font-size:11px; padding:2px 6px;" title="Inquadratura camera">
+        <option value="full">📷 Piano Intero</option>
+        <option value="bust">📷 Mezzo Busto</option>
+        <option value="closeup">📷 Primo Piano</option>
+      </select>
+      <button type="button" class="rig-chip" id="btnAuroraStage" title="Chiama sul palco Aurora, la sorella maggiore di Anna">🌙 Sorella Aurora</button>
+      <button type="button" class="rig-chip" id="btnOverlayHud" title="Mostra/nascondi visore telemetrico Cyber HUD">💠 Cyber HUD</button>
+      <button type="button" class="rig-chip" id="btnOverlayBlush" title="Mostra/nascondi rossore guance">🌸 Blush</button>
+      <button type="button" class="rig-chip" id="btnNeonLight" title="Illuminazione rim-light neon WebGL">💡 Luce Neon</button>
+      <button type="button" class="rig-chip" id="btnVoiceToggle" title="Attiva sintesi vocale italiana (Kokoro TTS timbro Anna/Aurora / Web Speech) con lip-sync">🔇 Voce OFF</button>
+      <button type="button" class="rig-chip" id="btnVoiceStop" style="display:none;" title="Interrompi immediatamente la voce">⏹ Stop</button>
+      <a href="./anna-live.html" target="_blank" rel="noopener" class="rig-chip" title="Apri vista trasparente per OBS Browser Source e Anna Desktop Guide">🎬 Live / OBS ↗</a>
+    </div>
+  </section>
+
   <!-- Visual Novel Stage -->
   <main class="vn-stage">
     <h1 class="sr-only">Anna Neural Chatbot · HyperSpace AI Testbench & Flusso Sovrano</h1>
 
-    <!-- Character Avatar & Emotions -->
-    <div class="character-avatar-wrap">
-      <div id="characterGlow" class="character-glow"></div>
+    <!-- Dual Character Stage Arena (Anna + Sorella Maggiore Aurora) -->
+    <div id="stageArena" class="stage-arena">
+      <div id="annaWrap" class="character-avatar-wrap">
+        <div id="characterGlow" class="character-glow"></div>
 
-      <!-- Fallback SVG Avatar dinamico se l'immagine remota non è caricata -->
-      <img id="annaAvatar" class="character-avatar-img" src="./assets/anna/anna_neutral.png" alt="Anna 00MESH" onerror="this.onerror=null; this.src='data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 380 480\'%3E%3Cdefs%3E%3ClinearGradient id=\'hair\' x1=\'0%25\' y1=\'0%25\' x2=\'100%25\' y2=\'100%25\'%3E%3Cstop offset=\'0%25\' stop-color=\'%230b0c10\'/%3E%3Cstop offset=\'100%25\' stop-color=\'%23a855f7\'/%3E%3C/linearGradient%3E%3ClinearGradient id=\'jacket\' x1=\'0%25\' y1=\'0%25\' x2=\'100%25\' y2=\'100%25\'%3E%3Cstop offset=\'0%25\' stop-color=\'%23111827\'/%3E%3Cstop offset=\'100%25\' stop-color=\'%231f2937\'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx=\'190\' cy=\'170\' r=\'85\' fill=\'%23ffe4e6\'/%3E%3Cpath d=\'M105,160 Q190,70 275,160 Q260,300 240,340 Q190,260 140,340 Z\' fill=\'url(%23hair)\'/%3E%3Cpath d=\'M90,320 L290,320 L270,480 L110,480 Z\' fill=\'url(%23jacket)\' stroke=\'%2357e6d9\' stroke-width=\'2\'/%3E%3Ccircle cx=\'160\' cy=\'175\' r=\'7\' fill=\'%230f172a\'/%3E%3Ccircle cx=\'220\' cy=\'175\' r=\'7\' fill=\'%230f172a\'/%3E%3Cpath d=\'M175,210 Q190,222 205,210\' stroke=\'%23f43f5e\' stroke-width=\'3\' fill=\'none\'/%3E%3Crect x=\'85\' y=\'145\' width=\'18\' height=\'40\' rx=\'6\' fill=\'%23a855f7\' stroke=\'%2357e6d9\' stroke-width=\'2\'/%3E%3C/svg%3E';">
+        <!-- Avatar Mesh 2D WebGL (mesh-avatar + anna.mavatar / anna-fullbody.mavatar) -->
+        <canvas id="annaMeshCanvas" class="character-avatar-canvas" width="720" height="960" aria-label="Avatar mesh 2D animato di Anna"></canvas>
 
-      <div id="flowStatusPill" class="flow-status-pill">
-        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
-        <span id="flowStatusText">ASUS + OMEN Link</span>
+        <!-- Fallback PNG/SVG dinamico se WebGL non è disponibile o durante il caricamento -->
+        <img id="annaAvatar" class="character-avatar-img" src="./assets/anna/anna_neutral.png" alt="Anna 00MESH" onerror="this.onerror=null; this.src='data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 380 480\'%3E%3Cdefs%3E%3ClinearGradient id=\'hair\' x1=\'0%25\' y1=\'0%25\' x2=\'100%25\' y2=\'100%25\'%3E%3Cstop offset=\'0%25\' stop-color=\'%230b0c10\'/%3E%3Cstop offset=\'100%25\' stop-color=\'%23a855f7\'/%3E%3C/linearGradient%3E%3ClinearGradient id=\'jacket\' x1=\'0%25\' y1=\'0%25\' x2=\'100%25\' y2=\'100%25\'%3E%3Cstop offset=\'0%25\' stop-color=\'%23111827\'/%3E%3Cstop offset=\'100%25\' stop-color=\'%231f2937\'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx=\'190\' cy=\'170\' r=\'85\' fill=\'%23ffe4e6\'/%3E%3Cpath d=\'M105,160 Q190,70 275,160 Q260,300 240,340 Q190,260 140,340 Z\' fill=\'url(%23hair)\'/%3E%3Cpath d=\'M90,320 L290,320 L270,480 L110,480 Z\' fill=\'url(%23jacket)\' stroke=\'%2357e6d9\' stroke-width=\'2\'/%3E%3Ccircle cx=\'160\' cy=\'175\' r=\'7\' fill=\'%230f172a\'/%3E%3Ccircle cx=\'220\' cy=\'175\' r=\'7\' fill=\'%230f172a\'/%3E%3Cpath d=\'M175,210 Q190,222 205,210\' stroke=\'%23f43f5e\' stroke-width=\'3\' fill=\'none\'/%3E%3Crect x=\'85\' y=\'145\' width=\'18\' height=\'40\' rx=\'6\' fill=\'%23a855f7\' stroke=\'%2357e6d9\' stroke-width=\'2\'/%3E%3C/svg%3E';">
+
+        <div id="flowStatusPill" class="flow-status-pill">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+          <span id="flowStatusText">ASUS + OMEN Link</span>
+        </div>
+      </div>
+
+      <!-- Palco Sorella Maggiore Aurora (Dual-Avatar Co-Presence) -->
+      <div id="auroraWrap" class="aurora-avatar-wrap">
+        <div class="aurora-glow"></div>
+        <canvas id="auroraMeshCanvas" class="character-avatar-canvas" width="720" height="960" aria-label="Avatar mesh 2D animato di Aurora"></canvas>
+        <div class="flow-status-pill" style="border-color:#ec4899;">
+          <span style="color:#57e6d9;">🌙 AURORA · SORELLA MAGGIORE</span>
+        </div>
       </div>
     </div>
 
@@ -572,17 +774,25 @@
       <!-- Dialogue Text -->
       <div id="dialogueText" class="dialogue-text">Benvenuto nel testbench neurale di HyperSpace. Sono Anna. Qui collaudiamo in tempo reale tutte le ultime feature del flusso: orologi vettoriali, memoria tri-modale a grafo, CoT reasoning e validazione AST. Quale componente della pipeline vuoi mettere alla prova?</div>
 
+      <!-- Nota di Consiglio di Aurora (Dual-Stage) -->
+      <div id="auroraNoteBox" class="aurora-note-box">
+        <div class="aurora-note-title">🌙 Consiglio di Aurora (Sorella Maggiore · Hermes Bridge):</div>
+        <div id="auroraNoteText"></div>
+      </div>
+
       <!-- Quick Test Choices -->
       <div class="choices-row">
+        <button type="button" class="choice-chip" data-prompt="Chiedi consiglio a tua sorella Aurora sul confine tra sovranità digitale e coscienza sintetica nella mesh.">🌙 Chiedi ad Anna & Aurora</button>
         <button type="button" class="choice-chip" data-prompt="Testa il CoT Reasoning: risolvi un problema formale di ordinamento causale con Vector Clocks su 3 nodi.">🧠 Test CoT & Vector Clocks</button>
         <button type="button" class="choice-chip" data-prompt="Testa la Memoria Tri-Modale a Grafo: archivia un documento con chunk e una nota ricorsiva di riflessione.">🧬 Test Memoria a Grafo</button>
         <button type="button" class="choice-chip" data-prompt="Testa la Validazione AST: genera una funzione Python per calcolare la conduttività ifale del mesh routing.">🛡️ Test Validazione AST</button>
         <button type="button" class="choice-chip" data-prompt="Testa il Routing Mesh: analizza lo stato dei carichi tra Mac M5, OMEN 16 e ASUS V16.">🌐 Test Routing Multi-Nodo</button>
       </div>
 
-      <!-- Input Bar -->
+      <!-- Input Bar con Push-to-Talk Locale -->
       <form id="chatForm" class="input-bar">
-        <input type="text" id="userInput" class="input-field" placeholder="Invia un prompt per testare il flusso o dialogare con Anna…" autocomplete="off">
+        <button type="button" id="pttBtn" class="btn-ptt" title="Push-to-Talk vocale italiano locale (nessun audio grezzo inviato alla mesh)">🎤 Parla</button>
+        <input type="text" id="userInput" class="input-field" placeholder="Parla col microfono o scrivi un prompt per dialogare con Anna…" autocomplete="off">
         <button type="submit" id="sendBtn" class="btn-send">Invia Impulso ↗</button>
       </form>
 
@@ -643,13 +853,17 @@
       document.getElementById("flowStatusText").textContent = statusText;
     }
 
-    // Typewriter
+    // Typewriter con lip-sync sillabico sull'avatar Mesh
     function typeText(targetEl, text, speed = 12) {
       targetEl.textContent = "";
       let i = 0;
       function tick() {
         if (i < text.length) {
-          targetEl.textContent += text.charAt(i);
+          const ch = text.charAt(i);
+          targetEl.textContent += ch;
+          if (i % 2 === 0 && window.annaAvatarStage) {
+            window.annaAvatarStage.pulseStreamChunk(text.slice(i, i + 3));
+          }
           i++;
           setTimeout(tick, speed);
         }
@@ -835,6 +1049,11 @@ Dimmi pure quale aspetto del flusso desideri approfondire!`;
       if (userInput) userInput.disabled = true;
       if (sendBtn) sendBtn.disabled = true;
 
+      if (window.annaAvatarStage) {
+        window.annaAvatarStage.stopSpeech();
+        window.annaAvatarStage.setState("thinking");
+      }
+
       dialogueBox.textContent = "Elaborazione impulso neurale attraverso il flusso HyperSpace…";
       const model = document.getElementById("modelSelect").value;
       const t0 = performance.now();
@@ -848,7 +1067,8 @@ Contesto Flusso:
 Regole:
 1. Rispondi sempre in italiano in modo chiaro, autorevole, tecnico ed esauriente alla domanda dell'utente.
 2. Rispondi DIRETTAMENTE al messaggio ricevuto, senza formule statiche o generiche.
-3. Se generi ragionamento approfondito, inserisci i passaggi tra tag <think>...</think>.`;
+3. Se generi ragionamento approfondito, inserisci i passaggi tra tag <think>...</think>.
+4. All'inizio della risposta finale (fuori da <think>) puoi anteporre un tag d'espressione tra [emo:neutral], [emo:smile], [emo:shy], [emo:surprise], [emo:halfLidded], [emo:wink].`;
 
       history.push({ role: "user", content: promptText });
 
@@ -903,7 +1123,17 @@ Regole:
                     if (chunk) {
                       raw += chunk;
                       if (!raw.includes("<think>")) {
-                        dialogueBox.textContent = raw + " ▊";
+                        const previewClean = raw.replace(/^\s*\[emo:[a-zA-Z_]+\]\s*/i, "");
+                        dialogueBox.textContent = previewClean + " ▊";
+                        if (window.annaAvatarStage && !window.annaVoiceEnabled) {
+                          window.annaAvatarStage.pulseStreamChunk(chunk);
+                        }
+                      } else if (raw.includes("</think>")) {
+                        const afterThink = raw.split("</think>").slice(1).join("</think>").replace(/^\s*\[emo:[a-zA-Z_]+\]\s*/i, "");
+                        dialogueBox.textContent = afterThink + " ▊";
+                        if (window.annaAvatarStage && !window.annaVoiceEnabled) {
+                          window.annaAvatarStage.pulseStreamChunk(chunk);
+                        }
                       }
                     }
                   } catch (e) {}
@@ -982,10 +1212,26 @@ Regole:
           cotBox.style.display = "none";
         }
 
+        const reacted = window.annaAvatarStage
+          ? window.annaAvatarStage.applyReplyReaction(cleanReply)
+          : { cleanText: cleanReply.replace(/^\s*\[emo:[a-zA-Z_]+\]\s*/i, "").trim(), expression: "neutral" };
+        cleanReply = reacted.cleanText;
+        if (window.syncRigChipUI) window.syncRigChipUI(reacted.expression);
+
         history.push({ role: "assistant", content: cleanReply });
         updateCoherenceUI(2, "Stream 200 OK");
         playChime(640, "sine", 0.15);
         dialogueBox.textContent = cleanReply;
+
+        if (window.annaVoiceEnabled && window.annaAvatarStage) {
+          window.annaAvatarStage.speakText(cleanReply).then(info => {
+            if (info && info.engine === "kokoro-local") {
+              updateCoherenceUI(0, "Kokoro TTS · Sync");
+            }
+          });
+        } else if (window.annaAvatarStage) {
+          window.annaAvatarStage.setState("idle");
+        }
       } else {
         // Fallback dinamico intelligente contestuale (zero ripetizioni)
         const generated = generateDynamicAnnaResponse(promptText, model, activeFeatures, history);
@@ -998,10 +1244,25 @@ Regole:
           cotBox.style.display = "none";
         }
 
-        history.push({ role: "assistant", content: generated.reply });
+        const reacted = window.annaAvatarStage
+          ? window.annaAvatarStage.applyReplyReaction(generated.reply)
+          : { cleanText: generated.reply, expression: "smile" };
+        if (window.syncRigChipUI) window.syncRigChipUI(reacted.expression);
+
+        history.push({ role: "assistant", content: reacted.cleanText });
         updateCoherenceUI(1, "Sovereign Engine Active");
         playChime(520, "sine", 0.1);
-        typeText(dialogueBox, generated.reply);
+        typeText(dialogueBox, reacted.cleanText);
+
+        if (window.annaVoiceEnabled && window.annaAvatarStage) {
+          window.annaAvatarStage.speakText(reacted.cleanText).then(info => {
+            if (info && info.engine === "kokoro-local") {
+              updateCoherenceUI(0, "Kokoro TTS · Sync");
+            }
+          });
+        } else if (window.annaAvatarStage) {
+          window.annaAvatarStage.setState("idle");
+        }
       }
 
       if (userInput) {
@@ -1043,6 +1304,245 @@ Regole:
       } else {
         alert("Installa l'estensione Phantom o Solflare per collegare il tuo wallet Solana.");
       }
+    });
+  </script>
+
+  <!-- Inizializzazione Avatar Mesh 2D WebGL, Corpo Intero, Dual-Stage Aurora & Push-to-Talk -->
+  <script type="module">
+    import { createAnnaAvatarController } from "./src/anna-avatar-stage.js";
+    import { createAnnaPushToTalk } from "./src/anna-voice-ptt.js";
+
+    window.annaVoiceEnabled = false;
+    window.auroraStageActive = false;
+    let isFullBody = false;
+
+    const exprChips = Array.from(document.querySelectorAll(".rig-chip[data-expr]"));
+    const btnFullBody = document.getElementById("btnFullBody");
+    const cameraSelect = document.getElementById("cameraSelect");
+    const btnAurora = document.getElementById("btnAuroraStage");
+    const btnHud = document.getElementById("btnOverlayHud");
+    const btnBlush = document.getElementById("btnOverlayBlush");
+    const btnNeon = document.getElementById("btnNeonLight");
+    const btnVoice = document.getElementById("btnVoiceToggle");
+    const btnStop = document.getElementById("btnVoiceStop");
+    const pttBtn = document.getElementById("pttBtn");
+    const userInput = document.getElementById("userInput");
+
+    const annaWrap = document.getElementById("annaWrap");
+    const canvas = document.getElementById("annaMeshCanvas");
+    const fallbackImg = document.getElementById("annaAvatar");
+    const auroraWrap = document.getElementById("auroraWrap");
+    const auroraCanvas = document.getElementById("auroraMeshCanvas");
+    const auroraNoteBox = document.getElementById("auroraNoteBox");
+    const auroraNoteText = document.getElementById("auroraNoteText");
+
+    window.syncRigChipUI = function (activeExpr) {
+      exprChips.forEach(btn => {
+        btn.classList.toggle("active", btn.getAttribute("data-expr") === activeExpr);
+      });
+      if (window.annaAvatarStage) {
+        btnHud?.classList.toggle("active", window.annaAvatarStage.hasOverlay("cyber_hud"));
+        btnBlush?.classList.toggle("active", window.annaAvatarStage.hasOverlay("blush"));
+        btnNeon?.classList.toggle("active", window.annaAvatarStage.isLightingOn());
+      }
+    };
+
+    createAnnaAvatarController({
+      canvas,
+      fallbackElement: fallbackImg,
+      mavatarUrl: "./assets/anna/anna.mavatar",
+      kokoroVoice: "anna",
+      onStateChange(state) {
+        if (btnStop) {
+          btnStop.style.display = state === "speaking" ? "inline-flex" : "none";
+        }
+        if (window.annaAvatarStage) {
+          btnHud?.classList.toggle("active", window.annaAvatarStage.hasOverlay("cyber_hud"));
+          btnBlush?.classList.toggle("active", window.annaAvatarStage.hasOverlay("blush"));
+        }
+      },
+      onReady(stage) {
+        window.annaAvatarStage = stage;
+        const badge = document.getElementById("flowStageBadge");
+        if (badge) badge.textContent = "Mesh Rig · Sync";
+      },
+    }).catch(err => {
+      console.warn("Mesh Avatar WebGL fallback attivo:", err);
+    });
+
+    // Switch Mezzo Busto <-> Figura Intera (gambe piantate + spostamento peso + braccia)
+    btnFullBody?.addEventListener("click", async () => {
+      if (!window.annaAvatarStage) return;
+      isFullBody = !isFullBody;
+      btnFullBody.classList.toggle("active", isFullBody);
+      btnFullBody.textContent = isFullBody ? "🧍 Corpo ON" : "🧍 Corpo Intero";
+      annaWrap?.classList.toggle("fullbody-mode", isFullBody);
+      if (cameraSelect) {
+        cameraSelect.style.display = isFullBody ? "inline-block" : "none";
+        cameraSelect.value = "full";
+      }
+      await window.annaAvatarStage.switchAvatarArchive(
+        isFullBody ? "./assets/anna/anna-fullbody.mavatar" : "./assets/anna/anna.mavatar",
+        "full"
+      );
+      playChime(isFullBody ? 700 : 460, "sine", 0.1);
+    });
+
+    cameraSelect?.addEventListener("change", () => {
+      if (window.annaAvatarStage) {
+        window.annaAvatarStage.setCameraFraming(cameraSelect.value);
+      }
+    });
+
+    // Dual-Stage Co-Presence: chiama/congeda Aurora sul palco
+    async function ensureAuroraOnStage(show = true) {
+      if (!show) {
+        window.auroraStageActive = false;
+        auroraWrap?.classList.remove("visible");
+        auroraNoteBox?.classList.remove("visible");
+        btnAurora?.classList.remove("active");
+        window.auroraAvatarStage?.stopSpeech();
+        return;
+      }
+      window.auroraStageActive = true;
+      auroraWrap?.classList.add("visible");
+      btnAurora?.classList.add("active");
+      if (!window.auroraAvatarStage && auroraCanvas) {
+        window.auroraAvatarStage = await createAnnaAvatarController({
+          canvas: auroraCanvas,
+          mavatarUrl: "./assets/anna/aurora.mavatar",
+          kokoroVoice: "aurora",
+          enableBroadcast: false,
+          initialLighting: true,
+        });
+        window.auroraAvatarStage.setExpression("smile");
+      }
+    }
+
+    btnAurora?.addEventListener("click", async () => {
+      await ensureAuroraOnStage(!window.auroraStageActive);
+      playChime(window.auroraStageActive ? 740 : 440, "sine", 0.11);
+      if (window.auroraStageActive && auroraNoteBox && auroraNoteText) {
+        const msg = "Sono qui accanto a te, sorellina. Quando una domanda tocca l'architettura profonda o il senso di ciò che siamo nella mesh, ragioniamoci insieme.";
+        auroraNoteText.textContent = msg;
+        auroraNoteBox.classList.add("visible");
+        if (window.annaVoiceEnabled && window.auroraAvatarStage) {
+          window.auroraAvatarStage.speakText(msg, { voice: "aurora" });
+        } else if (window.auroraAvatarStage) {
+          window.auroraAvatarStage.pulseStreamChunk(msg);
+        }
+      }
+    });
+
+    // Hook consulto automatico Aurora quando la domanda menziona Aurora o filosofia/coscienza
+    const origExecute = window.executeFlowPrompt;
+    if (typeof origExecute === "function") {
+      window.executeFlowPrompt = async function (promptText) {
+        const wantsAurora = /(aurora|sorella|coscienza|filosof|senso)/i.test(promptText);
+        if (wantsAurora && !window.auroraStageActive) {
+          await ensureAuroraOnStage(true);
+        }
+        await origExecute(promptText);
+        if ((wantsAurora || window.auroraStageActive) && window.auroraAvatarStage && auroraNoteBox && auroraNoteText) {
+          const reflection = "Anna ha colto il nucleo tecnico; dal mio lato della memoria condivisa Hermes aggiungo questo: la sovranità non è solo dove girano i pesi, ma la trasparenza del patto tra chi interroga e i nodi che danno voce alla rete.";
+          auroraNoteText.textContent = reflection;
+          auroraNoteBox.classList.add("visible");
+          window.auroraAvatarStage.setExpression("halfLidded");
+          if (!window.annaVoiceEnabled) {
+            window.auroraAvatarStage.pulseStreamChunk(reflection);
+          }
+        }
+      };
+    }
+
+    // Push-to-Talk vocale italiano locale
+    const ptt = createAnnaPushToTalk({
+      lang: "it-IT",
+      onState(st) {
+        if (!pttBtn) return;
+        pttBtn.classList.toggle("listening", st === "ascolto" || st === "trascrivo");
+        if (st === "ascolto") {
+          pttBtn.textContent = "🔴 Ascolto…";
+          window.annaAvatarStage?.stopSpeech();
+          window.annaAvatarStage?.setState("listening");
+        } else if (st === "trascrivo") {
+          pttBtn.textContent = "⏳ Trascrivo…";
+          window.annaAvatarStage?.setState("thinking");
+        } else if (st === "errore") {
+          pttBtn.textContent = "⚠️ Mic";
+          window.annaAvatarStage?.setState("error");
+        } else {
+          pttBtn.textContent = "🎤 Parla";
+          if (window.annaAvatarStage?.getState() === "listening") {
+            window.annaAvatarStage.setState("idle");
+          }
+        }
+      },
+      onTranscript(text) {
+        if (userInput) {
+          userInput.value = text;
+          userInput.focus();
+        }
+      },
+    });
+
+    pttBtn?.addEventListener("click", () => ptt.toggle());
+
+    exprChips.forEach(btn => {
+      btn.addEventListener("click", () => {
+        const expr = btn.getAttribute("data-expr");
+        if (window.annaAvatarStage && expr) {
+          window.annaAvatarStage.setExpression(expr);
+          window.syncRigChipUI(expr);
+          playChime(580, "sine", 0.08);
+        }
+      });
+    });
+
+    btnHud?.addEventListener("click", () => {
+      if (!window.annaAvatarStage) return;
+      const on = window.annaAvatarStage.toggleOverlay("cyber_hud");
+      btnHud.classList.toggle("active", on);
+      playChime(on ? 680 : 420, "sine", 0.08);
+    });
+
+    btnBlush?.addEventListener("click", () => {
+      if (!window.annaAvatarStage) return;
+      const on = window.annaAvatarStage.toggleOverlay("blush");
+      btnBlush.classList.toggle("active", on);
+      playChime(on ? 640 : 420, "sine", 0.08);
+    });
+
+    btnNeon?.addEventListener("click", () => {
+      if (!window.annaAvatarStage) return;
+      const on = window.annaAvatarStage.setNeonLighting(!window.annaAvatarStage.isLightingOn());
+      btnNeon.classList.toggle("active", on);
+      playChime(on ? 720 : 420, "sine", 0.08);
+    });
+
+    btnVoice?.addEventListener("click", () => {
+      window.annaVoiceEnabled = !window.annaVoiceEnabled;
+      btnVoice.classList.toggle("voice-on", window.annaVoiceEnabled);
+      btnVoice.textContent = window.annaVoiceEnabled ? "🔊 Voce ON" : "🔇 Voce OFF";
+      if (!window.annaVoiceEnabled) {
+        window.annaAvatarStage?.stopSpeech();
+        window.auroraAvatarStage?.stopSpeech();
+      } else if (window.annaAvatarStage) {
+        window.annaAvatarStage.speakText("Voce neurale di Anna attiva. Puoi anche premere Parla per usare il microfono!", { voice: "anna" });
+      }
+    });
+
+    btnStop?.addEventListener("click", () => {
+      window.annaAvatarStage?.stopSpeech();
+      window.auroraAvatarStage?.stopSpeech();
+    });
+
+    canvas?.addEventListener("click", () => {
+      if (!window.annaAvatarStage) return;
+      const next = window.annaAvatarStage.getExpression() === "wink" ? "smile" : "wink";
+      window.annaAvatarStage.setExpression(next);
+      window.syncRigChipUI(next);
+      playChime(660, "sine", 0.09);
     });
   </script>
 </body>

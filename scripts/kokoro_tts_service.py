@@ -47,6 +47,16 @@ VOICES_BIN_URL = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/
 
 app = Flask("kokoro-tts-service")
 
+
+@app.after_request
+def _add_cors_headers(response: Response) -> Response:
+    """Abilita CORS locale per Web-Node / anna.html (Web Audio AnalyserNode)."""
+    response.headers.setdefault("Access-Control-Allow-Origin", "*")
+    response.headers.setdefault("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+    response.headers.setdefault("Access-Control-Allow-Headers", "Content-Type, Authorization")
+    return response
+
+
 _kokoro_instance = None
 _kokoro_loaded = False
 
@@ -86,7 +96,9 @@ VOICE_ALIASES: Dict[str, str] = {
     "am_adam": "am_adam",        # Inglese USA Uomo (Adam)
     "bf_alice": "bf_alice",      # Inglese UK Donna (Alice)
     "bm_george": "bm_george",    # Inglese UK Uomo (George)
-    # Alias amichevoli per l'italiano
+    # Alias amichevoli per l'italiano e per le identità HyperSpace (Anna & Aurora)
+    "anna": "if_sara",
+    "aurora": "if_sara",
     "it": "if_sara",
     "italiano": "if_sara",
     "italian": "if_sara",
@@ -217,6 +229,8 @@ def list_voices():
     """Elenco voci disponibili (con supporto nativo italiano e stili miscelati)."""
     return jsonify({
         "voices": voicebox_client.voice_listing() + [
+            {"id": "anna", "name": "Anna (Sorella Minore · HyperSpace)", "gender": "female", "language": "it", "description": "Timbro fresco, curioso e brillante (Sara + Sky)"},
+            {"id": "aurora", "name": "Aurora (Sorella Maggiore · HyperSpace)", "gender": "female", "language": "it", "description": "Timbro magnetico, profondo e riflessivo (Sara + Emma)"},
             {"id": "if_sara", "name": "Sara (Standard)", "gender": "female", "language": "it", "description": "Voce italiana naturale di riferimento"},
             {"id": "poetica", "name": "Sara (Stile Poetico)", "gender": "female", "language": "it", "description": "Cadenza lirica, morbida e melodica (Sara + Aoede)"},
             {"id": "documentarista", "name": "Sara (Stile Documentarista)", "gender": "female", "language": "it", "description": "Cadenza autorevole, riflessiva da reportage (Sara + Emma)"},
@@ -285,7 +299,21 @@ def audio_speech():
             # Gestione stili miscelati (Voice Blending) per cadenze specifiche
             target_voice = voice
             v_key = raw_voice.lower()
-            if v_key in ("poetica", "sara_poetica", "poesia"):
+            if v_key == "anna":
+                sara = _kokoro_instance.get_voice_style("if_sara")
+                sky = _kokoro_instance.get_voice_style("af_sky")
+                target_voice = 0.65 * sara + 0.35 * sky
+                lang = "it"
+                if speed == 1.0:
+                    speed = 1.03
+            elif v_key == "aurora":
+                sara = _kokoro_instance.get_voice_style("if_sara")
+                emma = _kokoro_instance.get_voice_style("bf_emma")
+                target_voice = 0.60 * sara + 0.40 * emma
+                lang = "it"
+                if speed == 1.0:
+                    speed = 0.94
+            elif v_key in ("poetica", "sara_poetica", "poesia"):
                 sara = _kokoro_instance.get_voice_style("if_sara")
                 aoede = _kokoro_instance.get_voice_style("af_aoede")
                 target_voice = 0.6 * sara + 0.4 * aoede

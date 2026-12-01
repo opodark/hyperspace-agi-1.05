@@ -65,3 +65,17 @@ piattaforma. In questo modo avatar, prompt, policy e dialogo restano condivisi.
 Con una finestra supportata aperta, l'utente richiama Anna e ottiene nome
 dell'applicazione, sezione attiva, controlli principali e una spiegazione utile
 senza che alcuna immagine o testo lasci la macchina.
+
+## Renderer Avatar Condiviso (`.mavatar`)
+
+L'overlay grafico di Anna Desktop Guide condivide lo stesso pacchetto
+`web-node/assets/anna/anna.mavatar` del chatbot web (vedi
+[anna-mesh-avatar.md](anna-mesh-avatar.md)) attraverso due percorsi compatibili:
+
+1. **Overlay WebView trasparente (`web-node/anna-live.html?bg=transparent&hud=0`)**:
+   riceve comandi JSON locali (`speak`, `state`, `expression`, `overlay`, `stop`)
+   via `window.postMessage` o WebSocket di solo loopback (`?ws=ws://127.0.0.1:...`).
+2. **Runtime nativo macOS Metal (`mesh-avatar-core` / `mesh-avatar-wgpu`)**:
+   disponibile in `~/.local/share/hyperspace-tools/mesh-avatar-studio/native`
+   per caricare direttamente `anna.mavatar` in una finestra macOS trasparente
+   senza WebView.

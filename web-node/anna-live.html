@@ -1,0 +1,343 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Anna Live Stage · OBS Browser Source & Desktop Guide Overlay</title>
+  <style>
+    :root {
+      --cyan: #57e6d9;
+      --violet: #a855f7;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: transparent;
+    }
+    body.bg-cyber {
+      background:
+        radial-gradient(circle at 50% 35%, rgba(168, 85, 247, 0.22), transparent 60%),
+        radial-gradient(circle at 60% 75%, rgba(87, 230, 217, 0.14), transparent 55%),
+        #050814;
+    }
+    body.bg-green {
+      background: #00ff00;
+    }
+    .stage-wrap {
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      position: relative;
+    }
+    #liveCanvas {
+      width: min(96vw, 920px);
+      height: min(96vh, 1080px);
+      object-fit: contain;
+    }
+    /* Fumetto overlay per Anna Desktop Guide (nascosto se vuoto) */
+    .desktop-caption {
+      position: fixed;
+      bottom: 28px;
+      left: 50%;
+      transform: translateX(-50%);
+      max-width: min(88vw, 620px);
+      background: rgba(7, 11, 24, 0.92);
+      border: 1px solid rgba(87, 230, 217, 0.55);
+      border-radius: 14px;
+      padding: 12px 18px;
+      color: #f8fafc;
+      font-size: 15px;
+      line-height: 1.5;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(12px);
+      display: none;
+      z-index: 30;
+    }
+    .desktop-caption.visible {
+      display: block;
+    }
+    /* Barra HUD opzionale (nascosta automaticamente con ?hud=0 o in OBS) */
+    .live-hud {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: center;
+      padding: 8px 12px;
+      background: rgba(11, 17, 36, 0.88);
+      border: 1px solid rgba(99, 102, 241, 0.4);
+      border-radius: 999px;
+      backdrop-filter: blur(12px);
+      z-index: 40;
+      transition: opacity 0.25s ease;
+    }
+    body.hud-hidden .live-hud {
+      display: none !important;
+    }
+    .hud-pill {
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      color: #e2e8f0;
+      font-size: 11.5px;
+      font-family: monospace;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .hud-pill:hover {
+      border-color: var(--cyan);
+      color: #fff;
+    }
+    .hud-pill.active {
+      background: rgba(87, 230, 217, 0.2);
+      border-color: var(--cyan);
+      color: var(--cyan);
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body class="bg-cyber">
+  <div class="live-hud" id="liveHud">
+    <button type="button" class="hud-pill" id="btnAvatarMode" title="Cambia tra Anna Busto, Anna Corpo Intero e Aurora">🧍 Avatar: Busto</button>
+    <button type="button" class="hud-pill" data-bg="cyber">🌌 Sfondo Cyber</button>
+    <button type="button" class="hud-pill" data-bg="transparent">🪟 Trasparente (OBS)</button>
+    <button type="button" class="hud-pill" data-bg="green">🟩 Chroma Key</button>
+    <button type="button" class="hud-pill" id="btnMicSync" title="Lip-sync dal microfono locale (nessun audio esce dalla macchina)">🎙️ Mic Lip-Sync OFF</button>
+    <button type="button" class="hud-pill" id="btnHudOverlay">💠 Cyber HUD</button>
+    <button type="button" class="hud-pill" id="btnNeon">💡 Luce Neon</button>
+    <button type="button" class="hud-pill" id="btnCopyObs" title="Copia URL Browser Source 1080x1080 trasparente per OBS">📋 Copia URL OBS</button>
+  </div>
+
+  <div class="stage-wrap">
+    <canvas id="liveCanvas" width="900" height="1200" aria-label="Anna Live Mesh Avatar"></canvas>
+  </div>
+
+  <div id="desktopCaption" class="desktop-caption"></div>
+
+  <script type="module">
+    import { createAnnaAvatarController, ANNA_EXPRESSIONS } from "./src/anna-avatar-stage.js";
+
+    const params = new URLSearchParams(window.location.search);
+    const initialBg = params.get("bg") || "cyber";
+    const hideHud = params.get("hud") === "0" || Boolean(window.obsstudio);
+    const wsEndpoint = params.get("ws");
+
+    if (hideHud) {
+      document.body.classList.add("hud-hidden");
+    }
+
+    function applyBg(mode) {
+      document.body.classList.remove("bg-cyber", "bg-green");
+      if (mode === "cyber") document.body.classList.add("bg-cyber");
+      else if (mode === "green") document.body.classList.add("bg-green");
+      document.querySelectorAll("[data-bg]").forEach((b) => {
+        b.classList.toggle("active", b.getAttribute("data-bg") === mode);
+      });
+    }
+    applyBg(initialBg);
+
+    const canvas = document.getElementById("liveCanvas");
+    const captionEl = document.getElementById("desktopCaption");
+    let captionTimer = null;
+
+    function showCaption(text, durationMs = 7000) {
+      if (!captionEl) return;
+      if (!text) {
+        captionEl.classList.remove("visible");
+        return;
+      }
+      captionEl.textContent = text;
+      captionEl.classList.add("visible");
+      if (captionTimer) clearTimeout(captionTimer);
+      captionTimer = setTimeout(() => captionEl.classList.remove("visible"), durationMs);
+    }
+
+    const AVATAR_MODES = [
+      { key: "bust", label: "🧍 Avatar: Busto", url: "./assets/anna/anna.mavatar", voice: "anna" },
+      { key: "fullbody", label: "🧍 Avatar: Corpo Intero", url: "./assets/anna/anna-fullbody.mavatar", voice: "anna" },
+      { key: "aurora", label: "🌙 Avatar: Aurora", url: "./assets/anna/aurora.mavatar", voice: "aurora" },
+    ];
+    let modeIdx = Math.max(0, AVATAR_MODES.findIndex((m) => m.key === (params.get("avatar") || "bust")));
+
+    const stage = await createAnnaAvatarController({
+      canvas,
+      mavatarUrl: AVATAR_MODES[modeIdx].url,
+      kokoroVoice: AVATAR_MODES[modeIdx].voice,
+      enableBroadcast: false,
+      initialLighting: params.get("neon") === "1",
+    });
+
+    const btnAvatarMode = document.getElementById("btnAvatarMode");
+    if (btnAvatarMode) {
+      btnAvatarMode.textContent = AVATAR_MODES[modeIdx].label;
+      btnAvatarMode.addEventListener("click", async () => {
+        modeIdx = (modeIdx + 1) % AVATAR_MODES.length;
+        btnAvatarMode.textContent = AVATAR_MODES[modeIdx].label;
+        await stage.switchAvatarArchive(AVATAR_MODES[modeIdx].url, "full");
+      });
+    }
+
+    if (params.get("cyber_hud") === "1") {
+      stage.setOverlay("cyber_hud", true);
+    }
+
+    // 1. Ricezione eventi live da anna.html (BroadcastChannel locale stesso browser)
+    if (typeof BroadcastChannel !== "undefined") {
+      const ch = new BroadcastChannel("hyperspace.anna.avatar");
+      ch.onmessage = (ev) => {
+        const msg = ev.data || {};
+        if (msg.type === "voice") {
+          stage.avatar.setSpeaking(Boolean(msg.speaking));
+          stage.avatar.setVoiceLevel(Number(msg.level) || 0);
+        } else if (msg.type === "expression" && msg.expression) {
+          stage.setExpression(msg.expression, msg.emotion);
+        } else if (msg.type === "overlays" && Array.isArray(msg.overlays)) {
+          stage.avatar.setOverlays(msg.overlays);
+        } else if (msg.type === "lighting") {
+          stage.setNeonLighting(Boolean(msg.enabled));
+        } else if (msg.type === "state" && msg.state) {
+          stage.setState(msg.state);
+        }
+      };
+    }
+
+    // 2. Protocollo postMessage / WebSocket per Anna Desktop Guide (docs/anna-desktop-guide.md)
+    function handleExternalCommand(cmd) {
+      if (!cmd || typeof cmd !== "object") return;
+      if (cmd.type === "speak" && cmd.text) {
+        stage.applyReplyReaction(cmd.text);
+        showCaption(cmd.caption !== false ? cmd.text.replace(/^\s*\[emo:[a-zA-Z_]+\]\s*/i, "") : "");
+        if (cmd.tts !== false) {
+          stage.speakText(cmd.text, { voice: cmd.voice });
+        } else {
+          stage.pulseStreamChunk(cmd.text);
+        }
+      } else if (cmd.type === "expression" && cmd.expression) {
+        stage.setExpression(cmd.expression);
+      } else if (cmd.type === "state" && cmd.state) {
+        stage.setState(cmd.state);
+      } else if (cmd.type === "overlay" && cmd.name) {
+        stage.setOverlay(cmd.name, Boolean(cmd.enabled));
+      } else if (cmd.type === "stop") {
+        stage.stopSpeech();
+        showCaption("");
+      }
+    }
+
+    window.addEventListener("message", (ev) => handleExternalCommand(ev.data));
+
+    if (wsEndpoint && /^wss?:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/i.test(wsEndpoint)) {
+      try {
+        const ws = new WebSocket(wsEndpoint);
+        ws.onmessage = (ev) => {
+          try {
+            handleExternalCommand(JSON.parse(ev.data));
+          } catch (_) {}
+        };
+      } catch (_) {}
+    }
+
+    // 3. Scorciatoie tastiera 1..7 per cambio espressione in diretta / registrazione Reel
+    window.addEventListener("keydown", (ev) => {
+      const n = Number(ev.key);
+      if (n >= 1 && n <= ANNA_EXPRESSIONS.length) {
+        stage.setExpression(ANNA_EXPRESSIONS[n - 1].id);
+      } else if (ev.key.toLowerCase() === "h") {
+        document.body.classList.toggle("hud-hidden");
+      }
+    });
+
+    // 4. Microfono locale -> Lip-sync diretto (zero upload: solo RMS locale)
+    let micStream = null;
+    let micCtx = null;
+    let micRaf = null;
+    const btnMic = document.getElementById("btnMicSync");
+
+    async function toggleMic() {
+      if (micStream) {
+        if (micRaf) cancelAnimationFrame(micRaf);
+        micStream.getTracks().forEach((t) => t.stop());
+        micStream = null;
+        stage.avatar.setVoiceLevel(0);
+        stage.avatar.setSpeaking(false);
+        btnMic.classList.remove("active");
+        btnMic.textContent = "🎙️ Mic Lip-Sync OFF";
+        return;
+      }
+      try {
+        micStream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true },
+        });
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        micCtx = micCtx || new Ctx();
+        if (micCtx.state === "suspended") await micCtx.resume();
+        const src = micCtx.createMediaStreamSource(micStream);
+        const an = micCtx.createAnalyser();
+        an.fftSize = 512;
+        src.connect(an);
+        const buf = new Uint8Array(an.fftSize);
+        stage.avatar.setSpeaking(true);
+        btnMic.classList.add("active");
+        btnMic.textContent = "🎙️ Mic LIVE";
+
+        const loop = () => {
+          if (!micStream) return;
+          an.getByteTimeDomainData(buf);
+          let sum = 0;
+          for (let i = 0; i < buf.length; i++) {
+            const v = (buf[i] - 128) / 128;
+            sum += v * v;
+          }
+          const rms = Math.sqrt(sum / buf.length);
+          stage.avatar.setVoiceLevel(Math.min(1, Math.max(0, (rms - 0.015) * 4.8)));
+          micRaf = requestAnimationFrame(loop);
+        };
+        micRaf = requestAnimationFrame(loop);
+      } catch (err) {
+        alert("Permesso microfono negato o dispositivo non disponibile.");
+      }
+    }
+
+    btnMic?.addEventListener("click", toggleMic);
+
+    document.querySelectorAll("[data-bg]").forEach((btn) => {
+      btn.addEventListener("click", () => applyBg(btn.getAttribute("data-bg")));
+    });
+
+    const btnHudOv = document.getElementById("btnHudOverlay");
+    btnHudOv?.addEventListener("click", () => {
+      btnHudOv.classList.toggle("active", stage.toggleOverlay("cyber_hud"));
+    });
+
+    const btnNeon = document.getElementById("btnNeon");
+    btnNeon?.addEventListener("click", () => {
+      btnNeon.classList.toggle("active", stage.setNeonLighting(!stage.isLightingOn()));
+    });
+
+    const btnCopyObs = document.getElementById("btnCopyObs");
+    btnCopyObs?.addEventListener("click", async () => {
+      const obsUrl = new URL(window.location.href);
+      obsUrl.searchParams.set("bg", "transparent");
+      obsUrl.searchParams.set("hud", "0");
+      obsUrl.searchParams.set("neon", stage.isLightingOn() ? "1" : "0");
+      obsUrl.searchParams.set("cyber_hud", stage.hasOverlay("cyber_hud") ? "1" : "0");
+      try {
+        await navigator.clipboard.writeText(obsUrl.toString());
+        btnCopyObs.textContent = "✓ URL OBS Copiato!";
+        setTimeout(() => { btnCopyObs.textContent = "📋 Copia URL OBS"; }, 2000);
+      } catch (_) {
+        prompt("Copia URL per OBS Browser Source (1080x1080):", obsUrl.toString());
+      }
+    });
+  </script>
+</body>
+</html>
