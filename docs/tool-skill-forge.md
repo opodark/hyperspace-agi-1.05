@@ -122,6 +122,9 @@ back into the registry and can be replaced by a later dashboard save.
   catalogue entries (`firecrawl-search`, `firecrawl-scrape`,
   `firecrawl-research-index`, `firecrawl-developer-index`) as inert drafts;
   requires `X-Hyperspace-Forge-Token`. No network fetch or installer runs.
+- `POST /forge/import/job-radar` — import the local `integrations/job_radar/SKILL.md`
+  workflow (`HyperSpace Job Radar & Assisted Apply`) as an inert draft; requires
+  `X-Hyperspace-Forge-Token` (see [job-radar.md](job-radar.md)).
 - `PUT /forge/artifacts/<id>` — update a draft and increment its version.
 - `POST /forge/generate` — generate and persist a draft through local Ollama.
 - `POST /forge/artifacts/<id>/status` — change lifecycle state; approval requires

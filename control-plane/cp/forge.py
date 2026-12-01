@@ -38,8 +38,10 @@ from cp.config import (CODE_SERVER_PORT, FORGE_ADMIN_TOKEN, FORGE_DIR,
 from cp.inferenza import _local_model_post
 from shared.forge_skills import (ANYDOC_BUNDLE_DIR, ECC_BUNDLE_DIR, WAYFINDER_BUNDLE_DIR,
                                  FIRECRAWL_SKILLS_BUNDLE_DIR, AGENCY_AGENTS_BUNDLE_DIR,
+                                 JOB_RADAR_SKILL_DIR,
                                  load_agency_agents_bundle, load_anydoc_bundle,
-                                 load_ecc_bundle, load_wayfinder_bundle,
+                                 load_ecc_bundle, load_job_radar_skill,
+                                 load_wayfinder_bundle,
                                  load_firecrawl_skills_bundle, source_hash)
 from cp.log import push_log
 
@@ -462,6 +464,28 @@ def forge_import_agency_agents():
         return jsonify({"error": "Agency Agents import requires FORGE_ADMIN_TOKEN"}), 403
     try:
         artifacts = load_agency_agents_bundle(AGENCY_AGENTS_BUNDLE_DIR)
+        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        results = []
+        with _forge_lock:
+            for item in artifacts:
+                if os.path.exists(_forge_path(item["id"])):
+                    results.append({"id": item["id"], "created": False})
+                    continue
+                item.update(status="draft", version=1, created_at=now, updated_at=now,
+                            validation=_forge_validate("skill", item["source"]))
+                _forge_write(item)
+                results.append({"id": item["id"], "created": True})
+        return jsonify({"artifacts": results})
+    except (OSError, ValueError, TypeError) as error:
+        return jsonify({"error": str(error)}), 400
+
+
+@_bp.route('/forge/import/job-radar', methods=['POST'])
+def forge_import_job_radar():
+    if not _forge_authorized():
+        return jsonify({"error": "Job Radar import requires FORGE_ADMIN_TOKEN"}), 403
+    try:
+        artifacts = load_job_radar_skill(JOB_RADAR_SKILL_DIR)
         now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         results = []
         with _forge_lock:

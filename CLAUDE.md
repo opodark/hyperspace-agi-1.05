@@ -15,7 +15,9 @@ cosa:
    che compila un documento in `$TMPDIR` indicando stato e suggested skills.
    Altre skill vendorizzate con lo stesso schema: `teach`, `marketing-psychology`,
    `anatomy`, `last30days`, `cli-hub-meta-skill`, `router` (`vendor/gamedev-skills`,
-   79 skill gamedev) — vedi "Altre skill vendorizzate" in AGENTS.md.
+   79 skill gamedev), `officecli` (`vendor/officecli`, 11 skill `.docx`/`.xlsx`/`.pptx`),
+   `humanizer` (`vendor/humanizer-skill`) e `scrapling-parser` (`vendor/scrapling`) —
+   vedi "Altre skill vendorizzate" in AGENTS.md.
 
 Due cose che è facile sbagliare:
 

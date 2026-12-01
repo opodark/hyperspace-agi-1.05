@@ -201,6 +201,33 @@ def load_agency_agents_bundle(directory):
     return items
 
 
+JOB_RADAR_SKILL_DIR = Path(__file__).resolve().parent.parent / "integrations" / "job_radar"
+
+
+def load_job_radar_skill(directory=JOB_RADAR_SKILL_DIR):
+    """Read the local Job Radar Markdown skill as an inert Forge draft; executes nothing."""
+    root = Path(directory)
+    skill_text = _read(root, "SKILL.md")
+    digest = source_hash(skill_text)
+    return [{
+        "id": f"hyperspace-job-radar-{digest[:12]}",
+        "name": "HyperSpace Job Radar & Assisted Apply",
+        "type": "skill",
+        "source": skill_text,
+        "description": (
+            "Workflow di ricerca offerte su API pubbliche, fit scoring dual-track e "
+            "preparazione dossier con approvazione umana obbligatoria (nessun invio automatico)."
+        ),
+        "generator": "job-radar-import",
+        "permissions": [],
+        "provenance": {
+            "path": "integrations/job_radar/SKILL.md",
+            "sha256": digest,
+            "license": "Apache-2.0",
+        },
+    }]
+
+
 def attach_skills(data, read_artifact):
     """Consume the local extension before forwarding a request to any model backend."""
     data = dict(data)

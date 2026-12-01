@@ -5,6 +5,7 @@ Architecture and deployment notes for HyperSpace-AGI. Mission, lexicon and phase
 ## Setup / deployment
 
 - [tailscale-mesh-setup.md](tailscale-mesh-setup.md) — cross-machine mesh over Tailscale (current transitional remote-access approach).
+- [docktail-tailscale-setup.md](docktail-tailscale-setup.md) — DockTail integration: expose Docker services directly on Tailscale without host port mapping.
 - [lan-demo.md](lan-demo.md) — fastest way to demo the mesh to someone on the same physical network, no tunnels.
 - [onlyoffice-bridge.md](onlyoffice-bridge.md) — ONLYOFFICE ↔ HyperSpace document connector: event map, envelope and the implemented Phase C `/office/*` bridge (dedicated token, dashboard section, curl examples).
 - One command to start everything (Windows): `.\scripts\start.ps1` — containers, wait-for-health, then a verdict on services, channels and identity (`-Check`, `-Driver`, `-Stop`; see the root [README](../README.md#quick-start)).
@@ -41,3 +42,6 @@ Architecture and deployment notes for HyperSpace-AGI. Mission, lexicon and phase
 - [tiktok-editor.md](tiktok-editor.md) — Reel Editor locale, brief via HyperSpace, tool per passare media approvati e flusso di estensione revisionato in Auto Forge.
 - [sandbox-vita.md](sandbox-vita.md) — la simulazione della loro vita (post, poesia, sogni) su file isolati e un pubblico finto: la stessa giornata dei loop di produzione senza toccare Instagram, e il canale Telegram separato per vederla.
 - [review-repo-agenti-2026-10-09.md](review-repo-agenti-2026-10-09.md) — valutazione documentale di quattro repository esterni (layra, laya, OpenWork, OpenDots) in vista dello sviluppo autonomo/semi-autonomo: verdetto per ciascuno, i reperti interni che già coprono parte del lavoro (passthrough dei tool del client, MCP) e ciò che resta da chiudere. Nessuna modifica al runtime.
+- [go-bot-analysis-and-responses-api.md](go-bot-analysis-and-responses-api.md) — analisi tecnica di `xyc999-ai/go-bot` (loop `internal/proactive`, `@officecli/officecli` Apache-2.0, architettura Controller/Host) e documentazione dell'endpoint OpenAI Responses `POST /v1/responses` (`control-plane/cp/responses.py`).
+- [recommended-repos-2026-11-29.md](recommended-repos-2026-11-29.md) — integrazione conforme di `blader/humanizer` (MIT), `thesysdev/openui` (`lang-core` + `browser-bundle` MIT) e `d4vinci/Scrapling` (solo core parser BSD-3-Clause in venv isolato + `scrapling_extract.py` senza bypass anti-bot), più note architetturali su `OpenMausBot` e `freellmapi`.
+- [job-radar.md](job-radar.md) — ricerca offerte su API pubbliche (Arbeitnow, Remotive, board Greenhouse/Lever/Ashby, Adzuna/Jooble opzionali), fit scoring dual-track, tool Open WebUI (`ufficio_job_radar.py`), CLI `scripts/diagnostics/job_radar.py` e skill Forge inerte `POST /forge/import/job-radar` con gate umano obbligatorio.

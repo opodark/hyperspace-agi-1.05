@@ -136,6 +136,10 @@ prompt, percorsi dei file o credenziali.
   all'endpoint Unlimited-OCR/vLLM configurato dall'operatore. Selezione di
   massimo 16 pagine, anteprima limitata e output `.ocr.md` senza sovrascrittura.
   Configurazione e limiti in [unlimited-ocr.md](unlimited-ocr.md).
+- cercare offerte di lavoro pubbliche e preparare schede di candidatura
+  assistite (con gate manuale obbligatorio e senza automazione su sessioni
+  LinkedIn) tramite `cerca_offerte_lavoro` e `prepara_candidatura_assistita`
+  (vedi [job-radar.md](job-radar.md)).
 
 La lista dei nomi non è un'analisi visiva. Il tool di selezione invece manda
 ogni immagine al modello visivo locale, copia quelle senza difetti visibili in
