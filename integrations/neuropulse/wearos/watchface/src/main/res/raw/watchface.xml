@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<WatchFace width="450" height="450">
+    <Scene backgroundColor="#FF000000">
+        <!-- Static Tri-Compax Dial Background -->
+        <PartImage x="0" y="0" width="450" height="450">
+            <Image resource="dial_bg" />
+        </PartImage>
+
+        <!-- 3 o'clock Date Window: Day of Week (e.g. TUE) and Day of Month (e.g. 17) -->
+        <PartText x="336" y="186" width="108" height="36">
+            <Text align="CENTER">
+                <Font family="SYNC_TO_DEVICE" size="25" weight="BOLD" color="#FFFFFFFF">
+                    <Template>%s<Parameter expression="[DAY_OF_WEEK_S]" /></Template>
+                </Font>
+            </Text>
+        </PartText>
+        <PartText x="336" y="228" width="108" height="42">
+            <Text align="CENTER">
+                <Font family="SYNC_TO_DEVICE" size="31" weight="LIGHT" color="#FFFFFFFF">
+                    <Template>%d<Parameter expression="[DAY]" /></Template>
+                </Font>
+            </Text>
+        </PartText>
+
+        <!-- 9 o'clock Subdial: Bio-Energy / Battery Percentage -->
+        <PartText x="66" y="198" width="120" height="46">
+            <Text align="CENTER">
+                <Font family="SYNC_TO_DEVICE" size="34" weight="BOLD" color="#FFFFFFFF">
+                    <Template>%d%%<Parameter expression="[BATTERY_PERCENT]" /></Template>
+                </Font>
+            </Text>
+        </PartText>
+
+        <!-- 6 o'clock Subdial: Live BioActive Heart Rate (BPM) -->
+        <PartText x="165" y="294" width="120" height="48">
+            <Text align="CENTER">
+                <Font family="SYNC_TO_DEVICE" size="38" weight="BOLD" color="#FFFFFFFF">
+                    <Template>%d<Parameter expression="[HEART_RATE]" /></Template>
+                </Font>
+            </Text>
+        </PartText>
+
+        <!-- 12 o'clock Interactive Tap Target: Launches NeuroPulse Biofeedback Controls -->
+        <Group x="158" y="58" width="135" height="135" name="launch_neuropulse">
+            <Launch target="io.hyperspace.neuropulse.wear/io.hyperspace.neuropulse.wear.MainActivity" />
+        </Group>
+
+        <!-- Analog Chronograph Hands -->
+        <AnalogClock x="0" y="0" width="450" height="450">
+            <HourHand resource="hour_hand" x="0" y="0" width="450" height="450" pivotX="0.5" pivotY="0.5" />
+            <MinuteHand resource="minute_hand" x="0" y="0" width="450" height="450" pivotX="0.5" pivotY="0.5" />
+            <SecondHand resource="second_hand" x="0" y="0" width="450" height="450" pivotX="0.5" pivotY="0.5">
+                <Variant mode="AMBIENT" target="alpha" value="0" />
+                <Sweep frequency="15" />
+            </SecondHand>
+        </AnalogClock>
+    </Scene>
+</WatchFace>

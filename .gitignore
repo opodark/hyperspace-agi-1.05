@@ -97,3 +97,11 @@ integrations/tiktok_editor/motion/reels/youtube-our-world-short-2026-11-01.js
 # File auto-generato localmente da claude-mem
 .github/copilot-instructions.md
 
+
+# Android / WearOS / Gradle / SwiftPM local caches & SDK paths
+.gradle/
+.kotlin/
+.build/
+local.properties
+*.apk
+*.aab

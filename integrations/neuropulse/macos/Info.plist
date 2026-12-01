@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+    <key>CFBundleExecutable</key>
+    <string>NeuroPulseMuse</string>
+    <key>CFBundleIdentifier</key>
+    <string>io.hyperspace.neuropulse.muse</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>NeuroPulseMuse</string>
+    <key>CFBundleDisplayName</key>
+    <string>NeuroPulse Muse 2</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>1.0.0</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>14.0</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>NSBluetoothAlwaysUsageDescription</key>
+    <string>NeuroPulse Muse 2 connects via Bluetooth Low Energy to read 256 Hz EEG, PPG, and IMU signals from your Muse 2 headband.</string>
+    <key>NSBluetoothPeripheralUsageDescription</key>
+    <string>NeuroPulse Muse 2 uses Bluetooth Low Energy to communicate with your Muse 2 headset and wrist stimulator.</string>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>NeuroPulse Muse 2 streams OSC telemetry to TouchDesigner and the local NeuroPulse closed-loop engine.</string>
+    <key>NSAppTransportSecurity</key>
+    <dict>
+        <key>NSAllowsLocalNetworking</key>
+        <true/>
+    </dict>
+</dict>
+</plist>

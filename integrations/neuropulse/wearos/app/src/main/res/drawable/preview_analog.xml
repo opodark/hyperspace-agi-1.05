@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="300dp"
+    android:height="300dp"
+    android:viewportWidth="300"
+    android:viewportHeight="300">
+
+    <!-- Dial background -->
+    <path
+        android:fillColor="#000000"
+        android:pathData="M 150,150 m -150,0 a 150,150 0 1,0 300,0 a 150,150 0 1,0 -300,0" />
+
+    <!-- Outer rim -->
+    <path
+        android:strokeColor="#334155"
+        android:strokeWidth="2"
+        android:pathData="M 150,150 m -142,0 a 142,142 0 1,0 284,0 a 142,142 0 1,0 -284,0" />
+
+    <!-- Subdial Top (12 o'clock) -->
+    <path
+        android:fillColor="#141518"
+        android:strokeColor="#272930"
+        android:strokeWidth="1.5"
+        android:pathData="M 150,84 m -45,0 a 45,45 0 1,0 90,0 a 45,45 0 1,0 -90,0" />
+
+    <!-- Subdial Left (9 o'clock) -->
+    <path
+        android:fillColor="#141518"
+        android:strokeColor="#272930"
+        android:strokeWidth="1.5"
+        android:pathData="M 84,150 m -45,0 a 45,45 0 1,0 90,0 a 45,45 0 1,0 -90,0" />
+
+    <!-- Subdial Bottom (6 o'clock) -->
+    <path
+        android:fillColor="#141518"
+        android:strokeColor="#272930"
+        android:strokeWidth="1.5"
+        android:pathData="M 150,216 m -45,0 a 45,45 0 1,0 90,0 a 45,45 0 1,0 -90,0" />
+
+    <!-- Pip at 9 o'clock -->
+    <path
+        android:fillColor="#F97316"
+        android:pathData="M 10,150 m -4,0 a 4,4 0 1,0 8,0 a 4,4 0 1,0 -8,0" />
+
+    <!-- Date line at 3 o'clock -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.5"
+        android:pathData="M 240,150 L 275,150" />
+
+    <!-- Hour Sword Hand -->
+    <path
+        android:fillColor="#101216"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2"
+        android:pathData="M 146,155 L 146,90 L 150,80 L 154,90 L 154,155 Z" />
+
+    <!-- Minute Sword Hand -->
+    <path
+        android:fillColor="#101216"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2"
+        android:pathData="M 150,150 L 220,210 L 225,205 L 155,145 Z" />
+
+    <!-- Yellow Second Hand with Arbor Ring -->
+    <path
+        android:strokeColor="#FBBF24"
+        android:strokeWidth="2"
+        android:pathData="M 130,225 L 165,85" />
+    <path
+        android:strokeColor="#FBBF24"
+        android:strokeWidth="2"
+        android:pathData="M 155,125 m -6,0 a 6,6 0 1,0 12,0 a 6,6 0 1,0 -12,0" />
+
+    <!-- Center Arbor Cap -->
+    <path
+        android:fillColor="#FBBF24"
+        android:strokeColor="#000000"
+        android:strokeWidth="2"
+        android:pathData="M 150,150 m -4,0 a 4,4 0 1,0 8,0 a 4,4 0 1,0 -8,0" />
+</vector>

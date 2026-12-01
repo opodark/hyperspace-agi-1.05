@@ -1,0 +1,971 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NeuroPulse — Closed-Loop Bio-Sensing &amp; Modular Neuro-Stimulation</title>
+  <style>
+    :root {
+      --bg: #090a0c;
+      --surface: #0f1115;
+      --surface-2: #14171d;
+      --border: #222630;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --emerald: #10b981;
+      --cyan: #06b6d4;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --violet: #a855f7;
+      --mono: ui-monospace, "JetBrains Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    .shell-bar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 20px;
+      background: rgba(15, 17, 21, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: -0.02em;
+    }
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--emerald);
+      box-shadow: 0 0 12px var(--emerald);
+    }
+    .brand-dot.estop {
+      background: var(--red);
+      box-shadow: 0 0 14px var(--red);
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    select, input[type="text"], input[type="number"] {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      transition: border-color 0.15s, background 0.15s, transform 0.08s;
+    }
+    button:hover { border-color: var(--cyan); }
+    button:active { transform: translateY(1px); }
+    button.active {
+      background: rgba(16, 185, 129, 0.15);
+      border-color: var(--emerald);
+      color: var(--emerald);
+    }
+    button.btn-estop {
+      background: rgba(239, 68, 68, 0.18);
+      border-color: var(--red);
+      color: #fecaca;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      padding: 7px 16px;
+    }
+    button.btn-estop:hover { background: rgba(239, 68, 68, 0.32); }
+    button.btn-clear-estop {
+      background: rgba(16, 185, 129, 0.2);
+      border-color: var(--emerald);
+      color: #a7f3d0;
+    }
+    .container {
+      max-width: 1460px;
+      margin: 0 auto;
+      padding: 16px 20px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 10px;
+    }
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+    .kpi-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+    .kpi-val {
+      margin-top: 4px;
+      font-family: var(--mono);
+      font-size: 20px;
+      font-weight: 700;
+    }
+    .kpi-sub {
+      margin-top: 2px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(540px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+    .card-title {
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: 0.01em;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--muted);
+    }
+    .badge.ok { border-color: rgba(16, 185, 129, 0.5); color: var(--emerald); }
+    .badge.warn { border-color: rgba(245, 158, 11, 0.5); color: var(--amber); }
+    .badge.bad { border-color: rgba(239, 68, 68, 0.5); color: var(--red); }
+    canvas {
+      width: 100%;
+      background: #07080a;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      display: block;
+    }
+    .horseshoe-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .hs-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+    .hs-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--emerald);
+    }
+    .bands-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 8px;
+    }
+    .band-item {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 8px;
+    }
+    .band-top {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 11px;
+      margin-bottom: 4px;
+    }
+    .bar-track {
+      height: 6px;
+      border-radius: 4px;
+      background: #1c212b;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      background: var(--cyan);
+      transition: width 0.15s ease-out;
+    }
+    .policy-banner {
+      background: rgba(6, 182, 212, 0.08);
+      border: 1px solid rgba(6, 182, 212, 0.35);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: #cffafe;
+    }
+    .policy-banner.estop {
+      background: rgba(239, 68, 68, 0.14);
+      border-color: var(--red);
+      color: #fecaca;
+    }
+    .preset-row, .state-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+    }
+    .ctrl-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+    }
+    .ctrl-box label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 4px;
+      font-family: var(--mono);
+    }
+    .ctrl-box input[type="range"] { width: 100%; }
+    .hex-box {
+      font-family: var(--mono);
+      font-size: 11px;
+      background: #07080a;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      color: var(--emerald);
+      word-break: break-all;
+    }
+    .phase-ring-wrap {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .phase-ring {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      border: 3px solid var(--cyan);
+      box-shadow: 0 0 12px rgba(6, 182, 212, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--mono);
+      font-size: 11px;
+      transition: transform 0.05s linear, box-shadow 0.05s linear;
+    }
+    .mono { font-family: var(--mono); }
+    .muted { color: var(--muted); }
+    @media (max-width: 640px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="shell-bar">
+    <div class="brand">
+      <span id="brand-dot" class="brand-dot"></span>
+      <span>NeuroPulse</span>
+      <span id="status-badge" class="badge ok">CLOSED-LOOP READY</span>
+    </div>
+    <div class="toolbar">
+      <label class="muted mono" style="font-size:11px;">INPUT</label>
+      <select id="sel-input">
+        <option value="simulator">Simulator (Closed-Loop)</option>
+        <option value="muse_osc">Muse 2 OSC (:5000)</option>
+        <option value="muse_ble">Muse 2 BLE GATT</option>
+        <option value="webhook">Smartwatch / Webhook</option>
+      </select>
+      <label class="muted mono" style="font-size:11px;">MODE</label>
+      <select id="sel-mode">
+        <option value="closed_loop_auto">Closed-Loop Auto</option>
+        <option value="open_loop_preset">Open-Loop Preset</option>
+        <option value="manual">Manual Override</option>
+      </select>
+      <button id="btn-arm" class="active">STIM ARMED</button>
+      <a href="/download/watchface.apk" download="neuropulse-watchface-debug.apk" style="text-decoration:none;"><button type="button">⌚ WatchFace WFF</button></a>
+      <a href="/download/wear.apk" download="neuropulse-wear-debug.apk" style="text-decoration:none;"><button type="button">⌚ Wear App</button></a>
+      <a href="/download/mobile.apk" download="neuropulse-mobile-debug.apk" style="text-decoration:none;"><button type="button">📱 Phone App</button></a>
+      <button id="btn-estop" class="btn-estop">E-STOP [SPACE]</button>
+      <button id="btn-clear-estop" class="btn-clear-estop" style="display:none;">RESET E-STOP</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- KPI Strip -->
+    <section class="kpi-strip">
+      <div class="kpi">
+        <div class="kpi-label">Mu / Alpha Entrainment</div>
+        <div id="kpi-mu" class="kpi-val" style="color:var(--emerald)">--%</div>
+        <div id="kpi-iaf" class="kpi-sub">IAF Peak: -- Hz</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Motor Urge Index</div>
+        <div id="kpi-urge" class="kpi-val" style="color:var(--amber)">--%</div>
+        <div id="kpi-faa" class="kpi-sub">FAA (AF8-AF7): --</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Calm / Focus Balance</div>
+        <div id="kpi-calm" class="kpi-val" style="color:var(--cyan)">--%</div>
+        <div id="kpi-focus" class="kpi-sub">Focus: --%</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Modular Stim Output</div>
+        <div id="kpi-stim" class="kpi-val" style="color:var(--violet)">0.00 mA</div>
+        <div id="kpi-stim-sub" class="kpi-sub">10.0 Hz · 200 us · Qnet=0.0 uC</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Autonomic / HRV (Watch)</div>
+        <div id="kpi-hr" class="kpi-val">-- BPM</div>
+        <div id="kpi-hrv" class="kpi-sub">RMSSD: -- ms · Vagal: --</div>
+      </div>
+    </section>
+
+    <div class="grid-2">
+      <!-- Card 1: Muse 2 EEG Oscilloscope & Spectral Bands -->
+      <section class="card">
+        <div class="card-head">
+          <span class="card-title">Muse 2 EEG — 4-Channel Oscilloscope (256 Hz)</span>
+          <span id="eeg-quality-badge" class="badge ok">Signal Quality: 100%</span>
+        </div>
+        <div class="horseshoe-row" id="horseshoe-row">
+          <div class="hs-chip"><span class="hs-dot" id="hs-0"></span>TP9</div>
+          <div class="hs-chip"><span class="hs-dot" id="hs-1"></span>AF7</div>
+          <div class="hs-chip"><span class="hs-dot" id="hs-2"></span>AF8</div>
+          <div class="hs-chip"><span class="hs-dot" id="hs-3"></span>TP10</div>
+          <span class="muted mono" style="font-size:11px;" id="osc-rx-stat">OSC RX: 0 pkts</span>
+        </div>
+        <canvas id="eeg-canvas" width="660" height="220"></canvas>
+        <div class="bands-grid" id="bands-grid"></div>
+      </section>
+
+      <!-- Card 2: Neupulse MNS / Biphasic Stimulator & NP01 Frame -->
+      <section class="card">
+        <div class="card-head">
+          <span class="card-title">Scrittura — Biphasic Charge-Balanced Stimulator</span>
+          <span id="safety-badge" class="badge ok">SAFE · BIPHASIC Qnet=0</span>
+        </div>
+        <div id="policy-banner" class="policy-banner">Initializing closed-loop policy...</div>
+        <canvas id="stim-canvas" width="660" height="165"></canvas>
+
+        <div class="preset-row" id="preset-row"></div>
+
+        <div class="controls-grid">
+          <div class="ctrl-box">
+            <label><span>Freq (Hz)</span><span id="lbl-freq">10.0 Hz</span></label>
+            <input id="rng-freq" type="range" min="1" max="50" step="0.5" value="10" />
+          </div>
+          <div class="ctrl-box">
+            <label><span>Width (us)</span><span id="lbl-pw">200 us</span></label>
+            <input id="rng-pw" type="range" min="50" max="400" step="10" value="200" />
+          </div>
+          <div class="ctrl-box">
+            <label><span>Target (mA)</span><span id="lbl-ma">6.5 mA</span></label>
+            <input id="rng-ma" type="range" min="0" max="12" step="0.5" value="6.5" />
+          </div>
+          <div class="ctrl-box">
+            <label><span>Duty Cycle</span><span id="lbl-duty">71%</span></label>
+            <input id="rng-duty" type="range" min="20" max="100" step="5" value="70" />
+          </div>
+        </div>
+
+        <div>
+          <div class="muted mono" style="font-size:11px; margin-bottom:4px;">NP01 HARDWARE FRAME (18B CRC16 — ESP32 / BLE / SERIAL)</div>
+          <div id="np01-hex" class="hex-box">--</div>
+        </div>
+      </section>
+    </div>
+
+    <div class="grid-2">
+      <!-- Card 3: Physiological Simulator & Smartwatch Autonomics -->
+      <section class="card">
+        <div class="card-head">
+          <span class="card-title">Bio-Simulator &amp; Smartwatch / PPG Autonomics</span>
+          <span id="sim-ent-badge" class="badge">Entrainment: 0%</span>
+        </div>
+        <div>
+          <div class="muted mono" style="font-size:11px; margin-bottom:6px;">INJECT PHYSIOLOGICAL STATE (TEST CLOSED-LOOP ENTRAINMENT)</div>
+          <div class="state-row" id="sim-state-row">
+            <button data-state="tic_motor_urge">Tic / Motor Urge</button>
+            <button data-state="stressed_high_beta">High-Beta Stress</button>
+            <button data-state="calm_alpha">Calm Alpha</button>
+            <button data-state="focused_beta">Focused Beta</button>
+            <button data-state="deep_theta">Deep Theta</button>
+            <button data-state="drowsy_delta">Drowsy Delta</button>
+          </div>
+        </div>
+        <canvas id="trend-canvas" width="660" height="145"></canvas>
+        <div class="controls-grid">
+          <div class="ctrl-box">
+            <label><span>HR / Mean RR</span><span id="bio-hr">--</span></label>
+            <div class="mono" style="font-size:11px;" id="bio-rr">SDNN: -- ms</div>
+          </div>
+          <div class="ctrl-box">
+            <label><span>Vagal / Stress</span><span id="bio-vagal">--</span></label>
+            <div class="mono" style="font-size:11px;" id="bio-eda">EDA: -- uS · Temp: -- C</div>
+          </div>
+          <div class="ctrl-box" style="display:flex;align-items:center;justify-content:center;">
+            <button id="btn-test-watch">Simulate BLE 0x2A37 Watch Pulse</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Card 4: Sensory Sync (WebAudio + Visual + Haptics) & TouchDesigner OSC -->
+      <section class="card">
+        <div class="card-head">
+          <span class="card-title">Sensory Sync &amp; TouchDesigner OSC Bridge</span>
+          <span id="td-osc-badge" class="badge ok">TD OSC: 127.0.0.1:9000</span>
+        </div>
+        <div class="phase-ring-wrap">
+          <div id="phase-ring" class="phase-ring">10 Hz</div>
+          <div style="flex:1;display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+              <button id="btn-audio">Audio Entrainment: OFF</button>
+              <button id="btn-haptic">Browser Haptics: OFF</button>
+            </div>
+            <div class="muted mono" style="font-size:11px;">
+              WebAudio generates isochronic amplitude pulses + 200 Hz carrier locked in real time to the active stimulator frequency.
+            </div>
+          </div>
+        </div>
+        <div class="controls-grid">
+          <div class="ctrl-box">
+            <label><span>TD OSC Host</span></label>
+            <input id="inp-td-host" type="text" value="127.0.0.1" style="width:100%;" />
+          </div>
+          <div class="ctrl-box">
+            <label><span>TD OSC Port</span></label>
+            <input id="inp-td-port" type="number" value="9000" min="1" max="65535" style="width:100%;" />
+          </div>
+          <div class="ctrl-box" style="display:flex;flex-direction:column;justify-content:space-between;">
+            <label><span>OSC TX Packets</span><span id="lbl-td-tx">0</span></label>
+            <button id="btn-apply-osc">Apply &amp; Toggle TD OSC</button>
+          </div>
+        </div>
+        <div class="hex-box" style="color:var(--cyan);">
+          OSC Out Topics: /neuropulse/eeg/bands · /neuropulse/eeg/raw · /neuropulse/hrv · /neuropulse/state · /neuropulse/stim/pulse
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const BAND_META = [
+      { key: "delta", label: "Delta 1-4", color: "#64748b" },
+      { key: "theta", label: "Theta 4-8", color: "#a855f7" },
+      { key: "alpha_mu", label: "Alpha/Mu 8-12", color: "#10b981" },
+      { key: "smr", label: "SMR 12-15", color: "#06b6d4" },
+      { key: "beta", label: "Beta 13-30", color: "#3b82f6" },
+      { key: "high_beta", label: "Hi-Beta 20-30", color: "#f59e0b" },
+      { key: "gamma", label: "Gamma 30-45", color: "#ec4899" }
+    ];
+    const CHANNELS = ["TP9", "AF7", "AF8", "TP10"];
+    const CH_COLORS = ["#10b981", "#06b6d4", "#a855f7", "#f59e0b"];
+
+    let latestState = null;
+    let audioCtx = null;
+    let audioGain = null;
+    let audioEnabled = false;
+    let hapticEnabled = false;
+    let lastPulseTick = 0;
+    let phaseAngle = 0;
+    let presetsRendered = false;
+
+    async function apiPost(url, body) {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    }
+
+    function hsColor(val) {
+      if (val <= 1.2) return "#10b981";
+      if (val <= 2.2) return "#f59e0b";
+      return "#ef4444";
+    }
+
+    function renderBands(bandsRel) {
+      const grid = document.getElementById("bands-grid");
+      if (!grid.children.length) {
+        grid.innerHTML = BAND_META.map(b => `
+          <div class="band-item">
+            <div class="band-top">
+              <span>${b.label}</span>
+              <span id="bval-${b.key}">0%</span>
+            </div>
+            <div class="bar-track"><div id="bfill-${b.key}" class="bar-fill" style="background:${b.color};width:0%"></div></div>
+          </div>
+        `).join("");
+      }
+      for (const b of BAND_META) {
+        const pct = Math.min(100, Math.round((bandsRel[b.key] || 0) * 100));
+        const valEl = document.getElementById(`bval-${b.key}`);
+        const fillEl = document.getElementById(`bfill-${b.key}`);
+        if (valEl) valEl.textContent = `${pct}%`;
+        if (fillEl) fillEl.style.width = `${pct}%`;
+      }
+    }
+
+    function renderPresets(presets, activePreset) {
+      const row = document.getElementById("preset-row");
+      if (!presetsRendered && presets) {
+        row.innerHTML = Object.values(presets).map(p =>
+          `<button data-preset="${p.preset_id}" title="${p.description}">${p.name}</button>`
+        ).join("");
+        row.querySelectorAll("button").forEach(btn => {
+          btn.addEventListener("click", async () => {
+            const state = await apiPost("/api/mode", { preset: btn.dataset.preset });
+            applySnapshot(state);
+          });
+        });
+        presetsRendered = true;
+      }
+      row.querySelectorAll("button").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.preset === activePreset);
+      });
+    }
+
+    function drawEEG(waveform) {
+      const canvas = document.getElementById("eeg-canvas");
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      ctx.strokeStyle = "#161b22";
+      ctx.lineWidth = 1;
+      for (let i = 1; i < 4; i++) {
+        const y = (h / 4) * i;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+      }
+
+      const laneH = h / 4;
+      CHANNELS.forEach((ch, idx) => {
+        const samples = (waveform && waveform[ch]) || [];
+        const midY = laneH * idx + laneH * 0.5;
+        ctx.fillStyle = CH_COLORS[idx];
+        ctx.font = "11px monospace";
+        ctx.fillText(ch, 8, laneH * idx + 14);
+        if (samples.length < 2) return;
+
+        ctx.strokeStyle = CH_COLORS[idx];
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        for (let i = 0; i < samples.length; i++) {
+          const x = (i / (samples.length - 1)) * w;
+          const clamped = Math.max(-90, Math.min(90, samples[i]));
+          const y = midY - (clamped / 95) * (laneH * 0.42);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      });
+    }
+
+    function drawStimWaveform(stim) {
+      const canvas = document.getElementById("stim-canvas");
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const midY = h * 0.52;
+      ctx.strokeStyle = "#1e2430";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, midY);
+      ctx.lineTo(w, midY);
+      ctx.stroke();
+
+      const active = stim && stim.enabled && stim.burst_gate_open && stim.current_ma > 0.05;
+      const ma = stim ? stim.current_ma : 0;
+      const freq = stim ? stim.frequency_hz : 10;
+      const pw = stim ? stim.pulse_width_us : 200;
+      const ampPx = (Math.min(12, ma) / 12) * (h * 0.36);
+
+      ctx.strokeStyle = stim && stim.estop_active ? "#ef4444" : (active ? "#a855f7" : "#475569");
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+
+      const pulsesShown = Math.max(2, Math.min(12, Math.round(freq * 0.35)));
+      const periodPx = w / pulsesShown;
+      const phasePx = Math.max(4, Math.min(periodPx * 0.22, (pw / 400) * 18));
+      const gapPx = 4;
+
+      ctx.moveTo(0, midY);
+      for (let p = 0; p < pulsesShown; p++) {
+        const x0 = p * periodPx + 8;
+        if (!active) {
+          ctx.lineTo(x0 + periodPx, midY);
+          continue;
+        }
+        // Symmetric biphasic pulse (+I, gap, -I -> Qnet = 0)
+        ctx.lineTo(x0, midY);
+        ctx.lineTo(x0, midY - ampPx);
+        ctx.lineTo(x0 + phasePx, midY - ampPx);
+        ctx.lineTo(x0 + phasePx, midY);
+        ctx.lineTo(x0 + phasePx + gapPx, midY);
+        ctx.lineTo(x0 + phasePx + gapPx, midY + ampPx);
+        ctx.lineTo(x0 + phasePx * 2 + gapPx, midY + ampPx);
+        ctx.lineTo(x0 + phasePx * 2 + gapPx, midY);
+      }
+      ctx.lineTo(w, midY);
+      ctx.stroke();
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "11px monospace";
+      ctx.fillText(
+        `Biphasic Charge-Balanced | I=${ma.toFixed(2)} mA | f=${freq.toFixed(1)} Hz | PW=${pw} us | Gate=${stim && stim.burst_gate_open ? "OPEN" : "REST"}`,
+        10,
+        16
+      );
+    }
+
+    function drawTrend(history) {
+      const canvas = document.getElementById("trend-canvas");
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      ctx.strokeStyle = "#161b22";
+      ctx.lineWidth = 1;
+      [0.25, 0.5, 0.75].forEach(frac => {
+        ctx.beginPath();
+        ctx.moveTo(0, h * frac);
+        ctx.lineTo(w, h * frac);
+        ctx.stroke();
+      });
+
+      if (!history || history.length < 2) return;
+      const series = [
+        { key: "mu_alpha_entrainment", color: "#10b981", scale: 1.0 },
+        { key: "motor_urge_index", color: "#f59e0b", scale: 1.0 },
+        { key: "current_ma", color: "#a855f7", scale: 12.0 }
+      ];
+      series.forEach(s => {
+        ctx.strokeStyle = s.color;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        history.forEach((pt, idx) => {
+          const x = (idx / (history.length - 1)) * w;
+          const norm = Math.max(0, Math.min(1, (pt[s.key] || 0) / s.scale));
+          const y = h - norm * (h - 16) - 8;
+          if (idx === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      });
+      ctx.fillStyle = "#10b981";
+      ctx.font = "11px monospace";
+      ctx.fillText("Mu/Alpha", 10, 14);
+      ctx.fillStyle = "#f59e0b";
+      ctx.fillText("Motor Urge", 84, 14);
+      ctx.fillStyle = "#a855f7";
+      ctx.fillText("Stim mA", 174, 14);
+    }
+
+    function applySnapshot(s) {
+      latestState = s;
+      const feat = s.eeg_features || {};
+      const stim = s.stimulator || {};
+      const hrv = s.hrv || {};
+      const bio = s.biometrics || {};
+
+      document.getElementById("sel-input").value = s.input_source;
+      document.getElementById("sel-mode").value = s.control_mode;
+
+      const estop = Boolean(stim.estop_active);
+      document.getElementById("brand-dot").classList.toggle("estop", estop);
+      const sb = document.getElementById("status-badge");
+      sb.textContent = estop ? "E-STOP ENGAGED" : (stim.enabled ? "STIMULATING" : "MONITORING");
+      sb.className = "badge " + (estop ? "bad" : (stim.enabled ? "ok" : "warn"));
+
+      document.getElementById("btn-estop").style.display = estop ? "none" : "inline-block";
+      document.getElementById("btn-clear-estop").style.display = estop ? "inline-block" : "none";
+      const armBtn = document.getElementById("btn-arm");
+      armBtn.textContent = s.stim_armed ? "STIM ARMED" : "STIM DISARMED";
+      armBtn.classList.toggle("active", Boolean(s.stim_armed) && !estop);
+
+      const muPct = Math.round((feat.mu_alpha_entrainment || 0) * 100);
+      const urgePct = Math.round((feat.motor_urge_index || 0) * 100);
+      const calmPct = Math.round((feat.calm_index || 0) * 100);
+      const focusPct = Math.round((feat.focus_index || 0) * 100);
+
+      document.getElementById("kpi-mu").textContent = `${muPct}%`;
+      document.getElementById("kpi-iaf").textContent = `IAF Peak: ${(feat.individual_alpha_freq_hz || 10).toFixed(2)} Hz`;
+      document.getElementById("kpi-urge").textContent = `${urgePct}%`;
+      document.getElementById("kpi-faa").textContent = `FAA (AF8-AF7): ${(feat.frontal_alpha_asymmetry || 0).toFixed(3)}`;
+      document.getElementById("kpi-calm").textContent = `${calmPct}%`;
+      document.getElementById("kpi-focus").textContent = `Focus: ${focusPct}%`;
+
+      document.getElementById("kpi-stim").textContent = `${(stim.current_ma || 0).toFixed(2)} mA`;
+      document.getElementById("kpi-stim-sub").textContent =
+        `${(stim.frequency_hz || 10).toFixed(1)} Hz · ${stim.pulse_width_us || 200} us · Q=${(stim.charge_per_phase_uc || 0).toFixed(2)} uC`;
+
+      const displayHr = (hrv && Number(hrv.hr_bpm) > 0) ? Number(hrv.hr_bpm) : ((bio && Number(bio.hr_bpm) > 0) ? Number(bio.hr_bpm) : 0);
+      document.getElementById("kpi-hr").textContent = `${displayHr.toFixed(0)} BPM`;
+      document.getElementById("kpi-hrv").textContent =
+        `RMSSD: ${(hrv.rmssd_ms || 0).toFixed(1)} ms · Vagal: ${Math.round((hrv.vagal_tone_index || 0) * 100)}%`;
+
+      const qualBadge = document.getElementById("eeg-quality-badge");
+      if (displayHr > 0 && s.input_source !== "simulator") {
+        qualBadge.textContent = `Watch BioActive PPG Locked · ${Math.round((feat.signal_quality || 0) * 100)}%`;
+        qualBadge.className = "badge ok";
+      } else {
+        qualBadge.textContent = `Signal Quality: ${Math.round((feat.signal_quality || 0) * 100)}%`;
+        qualBadge.className = "badge";
+      }
+      const hs = feat.horseshoe || [1, 1, 1, 1];
+      for (let i = 0; i < 4; i++) {
+        const dot = document.getElementById(`hs-${i}`);
+        if (dot) dot.style.background = hsColor(hs[i]);
+      }
+
+      const pol = document.getElementById("policy-banner");
+      pol.textContent = s.policy_reason || "";
+      pol.classList.toggle("estop", estop);
+
+      document.getElementById("np01-hex").textContent = s.np01_frame_hex || "--";
+      document.getElementById("sim-ent-badge").textContent =
+        `Entrainment: ${Math.round((s.simulator_entrainment || 0) * 100)}%`;
+
+      document.querySelectorAll("#sim-state-row button").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.state === s.simulator_state);
+      });
+
+      document.getElementById("bio-hr").textContent = `${displayHr.toFixed(1)} BPM`;
+      document.getElementById("bio-rr").textContent = `SDNN: ${(hrv.sdnn_ms || 0).toFixed(1)} ms · Mean RR: ${(hrv.mean_rr_ms || 0).toFixed(0)} ms`;
+      document.getElementById("bio-vagal").textContent =
+        `${Math.round((hrv.vagal_tone_index || 0) * 100)}% / ${Math.round((hrv.sympathetic_stress_index || 0) * 100)}%`;
+      document.getElementById("bio-eda").textContent =
+        `EDA: ${(bio.eda_us || 0).toFixed(2)} uS · Temp: ${(bio.skin_temp_c || 0).toFixed(1)} C`;
+
+      const tr = s.transports || {};
+      const oscIn = tr.osc_in || {};
+      const oscOut = tr.osc_out_td || {};
+      document.getElementById("osc-rx-stat").textContent =
+        `OSC RX (${oscIn.port || 5000}): ${oscIn.packets_received || 0} pkts`;
+      document.getElementById("lbl-td-tx").textContent = String(oscOut.packets_sent || 0);
+      const tdBadge = document.getElementById("td-osc-badge");
+      tdBadge.textContent = oscOut.enabled ? `TD OSC: ${oscOut.host}:${oscOut.port}` : "TD OSC: PAUSED";
+      tdBadge.className = "badge " + (oscOut.enabled ? "ok" : "warn");
+
+      document.getElementById("lbl-freq").textContent = `${(stim.frequency_hz || 10).toFixed(1)} Hz`;
+      document.getElementById("lbl-pw").textContent = `${stim.pulse_width_us || 200} us`;
+      document.getElementById("lbl-ma").textContent = `${(stim.target_current_ma || 0).toFixed(1)} mA`;
+      document.getElementById("lbl-duty").textContent = `${Math.round((stim.duty_cycle || 1) * 100)}%`;
+
+      renderBands(feat.bands_rel || {});
+      renderPresets(s.presets, s.active_preset);
+      drawEEG(s.waveform_preview);
+      drawStimWaveform(stim);
+      drawTrend(s.history);
+    }
+
+    function animateSensorySync() {
+      const now = performance.now();
+      const stim = (latestState && latestState.stimulator) || {};
+      const active = stim.enabled && stim.burst_gate_open && stim.current_ma > 0.1;
+      const freq = stim.frequency_hz || 10.0;
+      const ring = document.getElementById("phase-ring");
+      ring.textContent = `${freq.toFixed(0)} Hz`;
+
+      if (active) {
+        phaseAngle = (now / 1000) * freq * Math.PI * 2;
+        const pulse = 0.5 + 0.5 * Math.sin(phaseAngle);
+        const scale = 1.0 + 0.14 * pulse * Math.min(1, stim.current_ma / 8);
+        ring.style.transform = `scale(${scale.toFixed(3)})`;
+        ring.style.borderColor = "#a855f7";
+        ring.style.boxShadow = `0 0 ${Math.round(8 + 20 * pulse)}px rgba(168,85,247,0.75)`;
+
+        if (audioEnabled && audioCtx && audioGain) {
+          audioGain.gain.setTargetAtTime(0.08 * pulse * Math.min(1, stim.current_ma / 8), audioCtx.currentTime, 0.01);
+        }
+        if (hapticEnabled && navigator.vibrate && now - lastPulseTick > Math.max(120, 1000 / Math.min(freq, 8))) {
+          navigator.vibrate(20);
+          lastPulseTick = now;
+        }
+      } else {
+        ring.style.transform = "scale(1)";
+        ring.style.borderColor = stim.estop_active ? "#ef4444" : "#334155";
+        ring.style.boxShadow = "none";
+        if (audioGain && audioCtx) {
+          audioGain.gain.setTargetAtTime(0.0, audioCtx.currentTime, 0.02);
+        }
+      }
+      requestAnimationFrame(animateSensorySync);
+    }
+
+    async function poll() {
+      try {
+        const res = await fetch("/api/status");
+        if (res.ok) {
+          const data = await res.json();
+          applySnapshot(data);
+        }
+      } catch (_) {}
+      setTimeout(poll, 140);
+    }
+
+    // Wire events
+    document.getElementById("sel-input").addEventListener("change", async e => {
+      applySnapshot(await apiPost("/api/mode", { input_source: e.target.value }));
+    });
+    document.getElementById("sel-mode").addEventListener("change", async e => {
+      applySnapshot(await apiPost("/api/mode", { control_mode: e.target.value }));
+    });
+    document.getElementById("btn-arm").addEventListener("click", async () => {
+      const next = !(latestState && latestState.stim_armed);
+      applySnapshot(await apiPost("/api/stim/config", { enabled: next }));
+    });
+    document.getElementById("btn-estop").addEventListener("click", async () => {
+      applySnapshot(await apiPost("/api/stim/estop", { active: true, reason: "ui_estop_button" }));
+    });
+    document.getElementById("btn-clear-estop").addEventListener("click", async () => {
+      applySnapshot(await apiPost("/api/stim/estop", { active: false }));
+    });
+    window.addEventListener("keydown", async e => {
+      if (e.code === "Space" && document.activeElement.tagName !== "INPUT") {
+        e.preventDefault();
+        applySnapshot(await apiPost("/api/stim/estop", { active: true, reason: "spacebar_estop" }));
+      }
+    });
+
+    document.querySelectorAll("#sim-state-row button").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        applySnapshot(await apiPost("/api/mode", { simulator_state: btn.dataset.state }));
+      });
+    });
+
+    function bindSlider(id, payloadKey, parseFn) {
+      document.getElementById(id).addEventListener("change", async e => {
+        const body = { [payloadKey]: parseFn(e.target.value) };
+        applySnapshot(await apiPost("/api/stim/config", body));
+      });
+    }
+    bindSlider("rng-freq", "frequency_hz", Number);
+    bindSlider("rng-pw", "pulse_width_us", v => parseInt(v, 10));
+    bindSlider("rng-ma", "target_current_ma", Number);
+    bindSlider("rng-duty", "duty_cycle", v => Number(v) / 100);
+
+    document.getElementById("btn-test-watch").addEventListener("click", async () => {
+      // BLE 0x2A37 packet: flags=0x16 (contact detected, RR present), HR=68 bpm, RR=890ms, 912ms
+      const pktHex = "16448e039203";
+      applySnapshot(await apiPost("/api/webhook/biometrics", { ble_hr_packet_hex: pktHex, eda_us: 1.9, skin_temp_c: 33.7 }));
+    });
+
+    document.getElementById("btn-audio").addEventListener("click", async () => {
+      const btn = document.getElementById("btn-audio");
+      if (!audioEnabled) {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          const osc = audioCtx.createOscillator();
+          osc.type = "sine";
+          osc.frequency.value = 200;
+          audioGain = audioCtx.createGain();
+          audioGain.gain.value = 0.0;
+          osc.connect(audioGain).connect(audioCtx.destination);
+          osc.start();
+        }
+        if (audioCtx.state === "suspended") await audioCtx.resume();
+        audioEnabled = true;
+        btn.textContent = "Audio Entrainment: ON";
+        btn.classList.add("active");
+      } else {
+        audioEnabled = false;
+        if (audioGain && audioCtx) audioGain.gain.setTargetAtTime(0.0, audioCtx.currentTime, 0.02);
+        btn.textContent = "Audio Entrainment: OFF";
+        btn.classList.remove("active");
+      }
+    });
+
+    document.getElementById("btn-haptic").addEventListener("click", () => {
+      hapticEnabled = !hapticEnabled;
+      const btn = document.getElementById("btn-haptic");
+      btn.textContent = hapticEnabled ? "Browser Haptics: ON" : "Browser Haptics: OFF";
+      btn.classList.toggle("active", hapticEnabled);
+    });
+
+    document.getElementById("btn-apply-osc").addEventListener("click", async () => {
+      const host = document.getElementById("inp-td-host").value.trim() || "127.0.0.1";
+      const port = parseInt(document.getElementById("inp-td-port").value, 10) || 9000;
+      const currentlyOn = latestState && latestState.transports && latestState.transports.osc_out_td.enabled;
+      const state = await apiPost("/api/stim/config", {
+        osc_target: { host, port, enabled: !currentlyOn }
+      });
+      applySnapshot(state);
+    });
+
+    poll();
+    requestAnimationFrame(animateSensorySync);
+  </script>
+</body>
+</html>
