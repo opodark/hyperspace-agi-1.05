@@ -114,7 +114,7 @@ integrations:
     local_bin: ${REA_BIN:-/Users/opo/.npm-global/bin/rea}
     description: Superficie di analisi statica ed esame artefatti binari (Ghidra/Hopper/LLM)
     upstream_url: https://github.com/morluto/rea.git
-    pinned_ref: 6.9.0
+    pinned_ref: 7.0.0
     test_command: .venv/bin/python -m pytest tests/test_rea_surface.py -q
     auto_sync: true
   agency_agents:
@@ -135,7 +135,7 @@ integrations:
     local_path: vendor/anydoc
     description: Skill e workflow di conversione documenti d'ufficio in Markdown
     upstream_url: https://github.com/firecrawl/anydoc.git
-    pinned_ref: e56a49bf3062c55e8d258346de4a36f4cfb59f70
+    pinned_ref: 6feb6c2aedd69b97fa8af112ffeb187dcf79986e
     active_branch: main
     test_command: .venv/bin/python -m pytest tests/test_forge_skills.py -k anydoc
       -q
@@ -300,4 +300,131 @@ integrations:
     target_ref: v0.12.3
     test_command: .venv/bin/python -m pytest tests/test_register_webui_tool_server.py
       tests/test_webui_tool_api.py -q
+    auto_sync: false
+  godot_mcp:
+    name: Godot 4.x Full Control MCP Server (tugcantopaloglu)
+    category: external_tool
+    local_path: vendor/godot-mcp
+    local_bin: ${GODOT_MCP_BIN:-/Users/opo/.npm-global/bin/godot-mcp}
+    description: Server MCP con 159 tool per controllo completo di Godot 4.x (GDScript,
+      scene tree, runtime inspection) per syndicate-godot
+    upstream_url: https://github.com/tugcantopaloglu/godot-mcp.git
+    pinned_ref: 48ab61c7804eb86e681d0ee49695cced5932f7e4
+    active_branch: main
+    test_command: .venv/bin/python -m pytest tests/test_githubsignals_integrations.py
+      -k godot_mcp -q
+    auto_sync: false
+  aleph_geo:
+    name: Aleph Geospatial Capture CLI (belluxx)
+    category: external_tool
+    local_path: vendor/aleph
+    local_bin: ${ALEPHGEO_BIN:-/Users/opo/.npm-global/bin/alephgeo}
+    description: Acquisizione zero-API-key di ortofoto satellitari, DEM, mesh fotogrammetriche
+      3D GLB, Street View e OSM per la modellazione reale dei settori di Milano
+    upstream_url: https://github.com/belluxx/Aleph.git
+    pinned_ref: 1b307cdb7c470a7715da497ba406355dfe7d3163
+    active_branch: main
+    test_command: .venv/bin/python -m pytest tests/test_githubsignals_integrations.py
+      -k aleph -q
+    auto_sync: false
+  unslop_anything_skill:
+    name: Unslop-Anything UI/UX Skill & Detector (erkamyaman)
+    category: forge_bundle
+    local_path: vendor/unslop-anything
+    description: Skill multi-agente e detector statico zero-dipendenze contro pattern
+      UI/UX generici AI-generated su web e mobile
+    upstream_url: https://github.com/erkamyaman/unslop-anything.git
+    pinned_ref: 68c676df0535a67d36a913ec467968b7ea14ab25
+    active_branch: main
+    test_command: .venv/bin/python -m pytest tests/test_githubsignals_integrations.py
+      -k unslop -q
+    auto_sync: false
+  gguf_radar:
+    name: GGUF Radar Static Model Security Scanner (root0ne)
+    category: external_tool
+    local_path: vendor/gguf-radar
+    local_bin: ${GGUF_RADAR_BIN:-/Users/opo/.npm-global/bin/gguf-radar}
+    description: Scanner statico MIT per individuare malware nascosto e chat template
+      Jinja2 avvelenati nei modelli GGUF locali o su Hugging Face senza eseguirli
+    upstream_url: https://github.com/root0ne/gguf-radar.git
+    pinned_ref: 609765d54a2d893e20967c574dc11e57cf53ea07
+    active_branch: main
+    test_command: .venv/bin/python -m pytest tests/test_githubsignals_integrations.py
+      -k gguf_radar -q
+    auto_sync: false
+  headroom_ai:
+    name: Headroom Context & Token Compression Layer
+    category: external_tool
+    local_bin: ${HEADROOM_BIN:-/Users/opo/.npm-global/bin/headroom}
+    description: Compressione lossless-semantic di output tool, JSON e log (Apache-2.0)
+      in ambiente isolato ~/.local/share/hyperspace-tools/headroom-venv
+    upstream_url: https://github.com/headroomlabs-ai/headroom.git
+    pinned_ref: v0.45.0
+    active_branch: main
+    test_command: .venv/bin/python -m pytest tests/test_githubsignals_integrations.py
+      -k headroom -q
+    auto_sync: false
+  officecli:
+    name: OfficeCLI Document DOM CLI & Agent Skills (iOfficeAI)
+    category: external_tool
+    local_path: vendor/officecli
+    local_bin: ${OFFICECLI_BIN:-/Users/opo/.npm-global/bin/officecli}
+    description: CLI nativo Apache-2.0 e suite di 11 Agent Skills per creazione, ispezione,
+      modifica DOM e validazione OpenXML di .docx, .xlsx e .pptx (inclusi pitch-deck,
+      financial-model, data-dashboard e morph-ppt)
+    upstream_url: https://github.com/iOfficeAI/OfficeCLI.git
+    pinned_ref: fecece3ee6054f419d2e8ecca899d7498142d417
+    active_branch: main
+    test_command: .venv/bin/python -m pytest tests/test_officecli_vendor.py -q
+    auto_sync: false
+  mesh_avatar:
+    name: Mesh Avatar Studio WebGL Runtime (shinshin86)
+    category: vendored
+    local_path: vendor/mesh-avatar
+    reference_path: /Users/opo/.local/share/hyperspace-tools/mesh-avatar-studio
+    description: Runtime WebGL 2D MIT per animazione mesh, espressioni, overlay e
+      lip-sync di Anna (.mavatar) in anna.html, anna-live.html e anna-mascot.js
+    upstream_url: https://github.com/shinshin86/mesh-avatar-studio.git
+    pinned_ref: fb823c05c9963d241fec42e772959be562c927eb
+    active_branch: main
+    test_command: node web-node/tests/anna-avatar-stage.test.mjs
+    auto_sync: false
+  humanizer_skill:
+    name: Humanizer Anti-AI-Writing Skill (blader)
+    category: forge_bundle
+    local_path: vendor/humanizer-skill
+    description: Agent Skill MIT (v4.0.0, 26 pattern basati su Wikipedia Signs of
+      AI writing) per rimuovere tic stilistici da LLM preservando fatti e citazioni
+    upstream_url: https://github.com/blader/humanizer.git
+    pinned_ref: a32f24407364c74c812b43c15926d638bee1e072
+    active_branch: main
+    test_command: .venv/bin/python -m pytest tests/test_recommended_repos_nov29.py
+      -k humanizer -q
+    auto_sync: false
+  openui_runtime:
+    name: OpenUI Lang Core & Browser Bundle (thesysdev)
+    category: vendored
+    local_path: vendor/openui
+    description: Parser/prompt-generator offline (@openuidev/lang-core 1.2.0) e bundle
+      browser zero-build (@openuidev/browser-bundle 0.2.4) MIT per Generative UI in
+      streaming (-52% token rispetto a JSON), esclusa telemetria cloud
+    upstream_url: https://github.com/thesysdev/openui.git
+    pinned_ref: 990a24fe3349a8785abbd533234656de67daa21e
+    active_branch: main
+    test_command: .venv/bin/python -m pytest tests/test_recommended_repos_nov29.py
+      -k openui -q
+    auto_sync: false
+  scrapling_core:
+    name: Scrapling Adaptive HTML Parser Core (d4vinci)
+    category: external_tool
+    local_path: vendor/scrapling
+    local_bin: ${SCRAPLING_EXTRACT_BIN:-/Users/opo/.npm-global/bin/scrapling-extract}
+    description: Solo core parser adattivo BSD-3-Clause (scrapling 0.5.1 + markdownify
+      in ~/.local/share/hyperspace-tools/scrapling-venv, esclusi moduli stealth/anti-bot)
+      con estrattore sola lettura scripts/diagnostics/scrapling_extract.py
+    upstream_url: https://github.com/d4vinci/Scrapling.git
+    pinned_ref: 253979906b454e963d85177a94f6423354da010f
+    active_branch: main
+    test_command: .venv/bin/python -m pytest tests/test_recommended_repos_nov29.py
+      -k scrapling -q
     auto_sync: false

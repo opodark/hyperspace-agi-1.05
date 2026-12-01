@@ -1,0 +1,60 @@
+{
+  "name": "@tugcantopaloglu/godot-mcp",
+  "version": "3.2.1",
+  "description": "MCP server for full Godot 4.x engine control with 159 tools for AI-driven game development",
+  "keywords": [
+    "godot",
+    "mcp",
+    "ai",
+    "claude",
+    "cline",
+    "game-engine",
+    "gdscript",
+    "runtime",
+    "model-context-protocol"
+  ],
+  "homepage": "https://github.com/tugcantopaloglu/godot-mcp",
+  "bugs": {
+    "url": "https://github.com/tugcantopaloglu/godot-mcp/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tugcantopaloglu/godot-mcp.git"
+  },
+  "mcpName": "io.github.tugcantopaloglu/godot-mcp",
+  "license": "MIT",
+  "author": "Tugcan Topaloglu",
+  "contributors": [
+    "Solomon Elias <solomon@sippy.ai> (https://github.com/Coding-Solo)"
+  ],
+  "type": "module",
+  "bin": {
+    "godot-mcp": "./build/index.js"
+  },
+  "files": [
+    "build"
+  ],
+  "scripts": {
+    "build": "tsc && node scripts/build.js",
+    "inspector": "npx @modelcontextprotocol/inspector build/index.js",
+    "prepare": "npm run build",
+    "watch": "tsc --watch",
+    "pretest": "npm run build",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.1",
+    "axios": "^1.16.0",
+    "fs-extra": "^11.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "@vitest/coverage-v8": "^5.0.3",
+    "typescript": "^5.3.3",
+    "vitest": "^5.0.3"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

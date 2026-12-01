@@ -1,0 +1,12 @@
+{
+  "repository": "https://github.com/shinshin86/mesh-avatar-studio",
+  "commit": "fb823c05c9963d241fec42e772959be562c927eb",
+  "license": "MIT",
+  "note": "Vendorizzato esclusivamente il runtime browser WebGL MIT (packages/runtime 0.9.0 e packages/element 0.4.6, incluso fflate MIT). Esclusi samples/miko-qipao/ (termini proprietari Miko Character Usage Guidelines) e vendor/mediapipe/.",
+  "files": {
+    "LICENSE": "dccdf15e74130a2298f8d9c6038645e27f493deb6f64ff2ff3fa27e770554fbd",
+    "dist/mesh-avatar.js": "c7cd7af3e168ee7077799eb66333bbfced1bf4445f563b7a267206adfefed805",
+    "dist/mesh-avatar.d.ts": "064dcb05cad225a0d89c55fbe87058973daffc2131c844d24c22498296fda873",
+    "dist/mesh-avatar-element.standalone.js": "c5f131639936e087b521dddf7401b4ef74fbe3445fb1aec981abcaafa417602f"
+  }
+}

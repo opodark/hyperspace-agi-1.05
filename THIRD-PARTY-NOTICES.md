@@ -324,3 +324,46 @@ famiglie, incorporati come data URI nelle pagine e nei video dei Motion Reels
 ## StrixPersona Viewer — bundle web statico
 
 `scripts/strixpersona-viewer/` include una proiezione ridotta di `live_view.py` e il bundle React compilato (`static/`) provenienti da [usestrix/strix](https://github.com/usestrix/strix) (Copyright (c) 2025 OmniSecure Inc.), sotto licenza **Apache-2.0** (testo integrale in `scripts/strixpersona-viewer/LICENSE-strix-viewer-upstream.txt`). Il bundle statico compilato incorpora il runtime di produzione di React (Copyright (c) Meta Platforms, Inc., licenza MIT).
+
+## godot-mcp — controllo MCP per Godot 4.x
+
+`vendor/godot-mcp` contiene i sorgenti TypeScript e gli script GDScript (`godot_operations.gd`, `mcp_interaction_server.gd`, `validate_script.gd`) dal repository [tugcantopaloglu/godot-mcp](https://github.com/tugcantopaloglu/godot-mcp), commit `48ab61c7804eb86e681d0ee49695cced5932f7e4`, sotto licenza **MIT** (Copyright Tugcan Topaloglu e Solomon Elias / Coding-Solo). Licenza integrale in `vendor/godot-mcp/LICENSE`; provenienza e SHA-256 in `vendor/godot-mcp/manifest.json`. Il runtime compilato per lo sviluppo locale vive fuori dal repository in `~/.local/share/hyperspace-tools/godot-mcp` (symlink `~/.npm-global/bin/godot-mcp`), mai nelle immagini container di servizio.
+
+## Aleph (`alephgeo`) — acquisizione geospaziale per LLM e 3D
+
+`vendor/aleph` contiene il pacchetto Python `alephgeo` dal repository [belluxx/Aleph](https://github.com/belluxx/Aleph), commit `1b307cdb7c470a7715da497ba406355dfe7d3163`, sotto licenza **MIT**. Licenza integrale in `vendor/aleph/LICENSE`; provenienza e SHA-256 in `vendor/aleph/manifest.json` (esclusi `resources/` e `tests/` dello sviluppo upstream). Usato come strumento di acquisizione on-demand di ortofoto, rilievi e mesh 3D per la modellazione dei settori urbani de *Il Sindacato*.
+
+## unslop-anything — skill e detector statico anti-slop UI/UX
+
+`vendor/unslop-anything` contiene la Agent Skill `unslop-anything` e lo scanner statico zero-dipendenze `scripts/detect.js` dal repository [erkamyaman/unslop-anything](https://github.com/erkamyaman/unslop-anything), commit `68c676df0535a67d36a913ec467968b7ea14ab25`, sotto licenza **MIT**. Licenza integrale in `vendor/unslop-anything/LICENSE`; provenienza e SHA-256 in `vendor/unslop-anything/manifest.json` (esclusi `docs/`, `research/` e fixture di test). Collegata agli agenti locali tramite `vendor/unslop-anything/install.sh`.
+
+## gguf-radar — scansione statica di sicurezza per modelli GGUF
+
+`vendor/gguf-radar` contiene esclusivamente i moduli sorgente `src/gguf_radar/` dal repository [root0ne/gguf-radar](https://github.com/root0ne/gguf-radar), commit `609765d54a2d893e20967c574dc11e57cf53ea07`, sotto licenza **MIT** (Copyright (c) 2026 Root0ne). Licenza integrale in `vendor/gguf-radar/LICENSE`; provenienza e SHA-256 in `vendor/gguf-radar/manifest.json`. Gli asset grafici e la documentazione upstream sotto CC-BY-4.0 (`assets/`, `docs/`, `rules/`) sono deliberatamente esclusi per mantenere l'intero pacchetto vendorizzato sotto pura licenza MIT.
+
+## headroom-ai — compressione di contesto nell'ambiente di sviluppo
+
+`headroom-ai` (`0.45.0`, [headroomlabs-ai/headroom](https://github.com/headroomlabs-ai/headroom), licenza **Apache-2.0**) è installato esclusivamente in un ambiente virtuale isolato di sviluppo (`~/.local/share/hyperspace-tools/headroom-venv`), mai nel `.venv` principale né ridistribuito nei container HyperSpace. Interrogato tramite `scripts/diagnostics/headroom_compress_probe.py`.
+
+## Mesh Avatar Studio (`mesh-avatar`) — runtime WebGL 2D per l'avatar di Anna
+
+`vendor/mesh-avatar` contiene esclusivamente il runtime browser compilato (`packages/runtime` v0.9.0 e `packages/element` v0.4.6, incluso il decompressore `fflate` sotto licenza MIT, Copyright (c) 2026 Arjun Barrett) dal repository [shinshin86/mesh-avatar-studio](https://github.com/shinshin86/mesh-avatar-studio), commit `fb823c05c9963d241fec42e772959be562c927eb`, sotto licenza **MIT** (Copyright (c) 2026 Yuki Shindo). Licenza integrale in `vendor/mesh-avatar/LICENSE`; provenienza e SHA-256 in `vendor/mesh-avatar/manifest.json`. L'asset dimostrativo upstream `samples/miko-qipao/` (soggetto alle *Miko Character Usage Guidelines*) è deliberatamente escluso dal repository: l'archivio `web-node/assets/anna/anna.mavatar` è generato interamente dall'illustrazione canonica di Anna (`data/persona-anna.json`). L'editor di authoring completo vive fuori dal monorepo in `~/.local/share/hyperspace-tools/mesh-avatar-studio`.
+
+## OfficeCLI (`@officecli/officecli`) — CLI e Agent Skills per `.docx`, `.xlsx`, `.pptx`
+
+`vendor/officecli` contiene `LICENSE`, `NOTICE` e le 11 Agent Skills ufficiali (`officecli`, `officecli-docx`, `officecli-xlsx`, `officecli-pptx`, `officecli-academic-paper`, `officecli-data-dashboard`, `officecli-financial-model`, `officecli-pitch-deck`, `officecli-word-form`, `morph-ppt`, `morph-ppt-3d`) dal repository [iOfficeAI/OfficeCLI](https://github.com/iOfficeAI/OfficeCLI) (`@officecli/officecli@1.0.163`, commit `fecece3ee6054f419d2e8ecca899d7498142d417`), sotto licenza **Apache-2.0** (Copyright 2026 OfficeCLI / goworm). Licenza e attribuzione integrali in `vendor/officecli/LICENSE` e `vendor/officecli/NOTICE`; impronte SHA-256 in `vendor/officecli/manifest.json`. Il binario nativo per lo sviluppo locale risiede fuori dal repository in `~/.npm-global/bin/officecli`.
+
+## Humanizer (`blader/humanizer`) — Agent Skill anti-AI-slop testuale
+
+`vendor/humanizer-skill` contiene `LICENSE`, `skills/humanizer/SKILL.md` (v4.0.0) e `skills/humanizer/agents/openai.yaml` dal repository [blader/humanizer](https://github.com/blader/humanizer), commit `a32f24407364c74c812b43c15926d638bee1e072`, sotto licenza **MIT** (Copyright (c) 2025 Siqi Chen). Licenza integrale in `vendor/humanizer-skill/LICENSE`; provenienza e SHA-256 in `vendor/humanizer-skill/manifest.json`.
+
+## OpenUI (`@openuidev/lang-core` & `@openuidev/browser-bundle`) — runtime Generative UI
+
+`vendor/openui` contiene esclusivamente il parser/prompt-generator offline `@openuidev/lang-core` (`1.2.0`, esclusi `cloud.*` e `postinstall.cjs`) e il bundle browser precompilato `@openuidev/browser-bundle` (`0.2.4`, `dist/openui-bundle.min.js` + `dist/openui-styles.css`, che incorpora React 19 MIT) dal repository [thesysdev/openui](https://github.com/thesysdev/openui), commit `990a24fe3349a8785abbd533234656de67daa21e`, sotto licenza **MIT** (Copyright (c) 2011-2024 Thesys Inc.). Licenza integrale in `vendor/openui/LICENSE`; provenienza e SHA-256 in `vendor/openui/manifest.json`. Il pacchetto telemetrico `@openuidev/observability-cloud` è escluso.
+
+## Scrapling (`d4vinci/Scrapling`) — parser HTML adattivo (solo core)
+
+`vendor/scrapling` contiene `LICENSE` e cinque guide di riferimento sul parsing e RAG (`references/parsing/*`, `building-rag-systems.md`, `migrating_from_beautifulsoup.md`) dal repository [d4vinci/Scrapling](https://github.com/d4vinci/Scrapling) (`v0.5.1`, commit `253979906b454e963d85177a94f6423354da010f`), sotto licenza **BSD-3-Clause** (Copyright (c) 2024 Karim Shoair). Licenza integrale in `vendor/scrapling/LICENSE`; provenienza e SHA-256 in `vendor/scrapling/manifest.json`. Il solo pacchetto core `scrapling==0.5.1` è installato nell'ambiente virtuale locale isolato `~/.local/share/hyperspace-tools/scrapling-venv`, escludendo `scrapling[fetchers]`, browser stealth e qualsiasi modulo o documentazione per l'aggiramento di CAPTCHA / Cloudflare Turnstile / controlli anti-bot.
+
+
+

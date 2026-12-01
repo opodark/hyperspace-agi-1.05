@@ -1,0 +1,15 @@
+{
+  "repository": "https://github.com/d4vinci/Scrapling",
+  "version": "0.5.1",
+  "commit": "253979906b454e963d85177a94f6423354da010f",
+  "license": "BSD-3-Clause",
+  "note": "Vendorizzati LICENSE (BSD-3-Clause) e le sole guide di parsing/RAG (references/parsing/*, building-rag-systems.md, migrating_from_beautifulsoup.md). Esclusi deliberatamente SKILL.md upstream, stealthy.md, proxy-blocking.md e tutti i moduli/esempi di bypass anti-bot/Cloudflare Turnstile. La skill locale conforme vive in local-skill/scrapling-parser/SKILL.md.",
+  "files": {
+    "LICENSE": "5c782ef0346e4fbfe0dc76fd435f181a0f1e4a1a7a6b13c169c6e74314ff5964",
+    "references/building-rag-systems.md": "6caf201c1e3bc55071f950457db8a40b93afb3395de98c435e30a426b8055a99",
+    "references/migrating_from_beautifulsoup.md": "b168e29be6eb94dcb442611e003f3dc74b87a4702f631d6baef220c1400d9a48",
+    "references/parsing/adaptive.md": "ca20857787e826ff380ca6c4e9483156c3f8feecd8e2285f8a9c630330481bcb",
+    "references/parsing/main_classes.md": "d7096792810392e97d2b9f6a8c06c999944badcc935d6da73f1eec2a839bab3c",
+    "references/parsing/selection.md": "1f558ce3162d2e24f19919c11fc2600b7d2515958ddc6cf051a1bc55ca0695de"
+  }
+}

@@ -1,0 +1,1141 @@
+#!/usr/bin/env -S godot --headless --script
+extends SceneTree
+@warning_ignore_start("untyped_declaration", "inference_on_variant", "unsafe_property_access", "unsafe_method_access", "unsafe_cast", "unsafe_call_argument", "return_value_discarded", "narrowing_conversion", "int_as_enum_without_cast")
+
+# Debug mode flag
+var debug_mode = false
+
+func _initialize():
+    var args = OS.get_cmdline_args()
+    debug_mode = "--debug-godot" in args
+    var script_index = args.find("--script")
+    if script_index < 0 or args.size() < script_index + 4:
+        log_error("Usage: godot --headless --script godot_operations.gd <operation> <json_params>")
+        quit(1)
+        return
+
+    var operation = args[script_index + 2]
+    var json = JSON.new()
+    if json.parse(args[script_index + 3]) != OK:
+        log_error("Invalid JSON parameters at line %d: %s" % [json.get_error_line(), json.get_error_message()])
+        quit(1)
+        return
+    var params = json.data
+    if not params is Dictionary:
+        log_error("Operation parameters must be a JSON object")
+        quit(1)
+        return
+
+    log_info("Executing operation: " + operation)
+    # quit() schedules the exit for the end of this frame. Operations can set
+    # a nonzero exit code before control returns to the engine.
+    quit()
+    match operation:
+        "create_scene":
+            create_scene(params)
+        "add_node":
+            add_node(params)
+        "load_sprite":
+            load_sprite(params)
+        "export_mesh_library":
+            export_mesh_library(params)
+        "save_scene":
+            save_scene(params)
+        "get_uid":
+            get_uid(params)
+        "resave_resources":
+            resave_resources(params)
+        "read_scene":
+            read_scene(params)
+        "modify_node":
+            modify_node(params)
+        "remove_node":
+            remove_node(params)
+        "attach_script":
+            attach_script(params)
+        "create_resource":
+            create_resource(params)
+        "manage_resource":
+            manage_resource(params)
+        "manage_scene_signals":
+            manage_scene_signals(params)
+        "manage_theme_resource":
+            manage_theme_resource(params)
+        "manage_scene_structure":
+            manage_scene_structure(params)
+        _:
+            log_error("Unknown operation: " + operation)
+            quit(1)
+
+# Logging functions
+func log_debug(message):
+    if debug_mode:
+        print("[DEBUG] " + message)
+
+func log_info(message):
+    print("[INFO] " + message)
+
+func log_error(message):
+    printerr("[ERROR] " + message)
+
+# Get a script by name or path
+func get_script_by_name(name_of_class):
+    if debug_mode:
+        print("Attempting to get script for class: " + name_of_class)
+    
+    # Try to load it directly if it's a resource path
+    if ResourceLoader.exists(name_of_class, "Script"):
+        if debug_mode:
+            print("Resource exists, loading directly: " + name_of_class)
+        var script = load(name_of_class) as Script
+        if script:
+            if debug_mode:
+                print("Successfully loaded script from path")
+            return script
+        else:
+            printerr("Failed to load script from path: " + name_of_class)
+    elif debug_mode:
+        print("Resource not found, checking global class registry")
+    
+    # Search for it in the global class registry if it's a class name
+    var global_classes = ProjectSettings.get_global_class_list()
+    if debug_mode:
+        print("Searching through " + str(global_classes.size()) + " global classes")
+    
+    for global_class in global_classes:
+        var found_name_of_class = global_class["class"]
+        var found_path = global_class["path"]
+        
+        if found_name_of_class == name_of_class:
+            if debug_mode:
+                print("Found matching class in registry: " + found_name_of_class + " at path: " + found_path)
+            var script = load(found_path) as Script
+            if script:
+                if debug_mode:
+                    print("Successfully loaded script from registry")
+                return script
+            else:
+                printerr("Failed to load script from registry path: " + found_path)
+                break
+    
+    printerr("Could not find script for class: " + name_of_class)
+    return null
+
+func _instantiate_node(class_name_or_path: String) -> Node:
+    if ClassDB.class_exists(class_name_or_path):
+        if ClassDB.is_parent_class(class_name_or_path, "Node") and ClassDB.can_instantiate(class_name_or_path):
+            return ClassDB.instantiate(class_name_or_path) as Node
+    else:
+        var script = get_script_by_name(class_name_or_path)
+        if script is GDScript and script.can_instantiate() and ClassDB.is_parent_class(script.get_instance_base_type(), "Node"):
+            return script.new() as Node
+    printerr("Failed to instantiate node of type: " + class_name_or_path)
+    return null
+
+
+func _resource_path(path: String) -> String:
+    return path if path.begins_with("res://") else "res://" + path
+
+
+func _load_scene_root(path: String) -> Node:
+    var scene = load(path) as PackedScene
+    if scene == null or not scene.can_instantiate():
+        printerr("Failed to load scene: " + path)
+        return null
+    # Retain inherited and instanced scene state when this tree is repacked.
+    var scene_root = scene.instantiate(PackedScene.GEN_EDIT_STATE_MAIN)
+    if scene_root == null:
+        printerr("Failed to instantiate scene: " + path)
+    return scene_root
+
+
+func _save_packed_scene(scene: PackedScene, path: String) -> bool:
+    var error = DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
+    if error == OK:
+        error = _save_resource(scene, path)
+    if error != OK:
+        printerr("Failed to save scene %s: %s" % [path, error_string(error)])
+        return false
+    return true
+
+
+func _save_resource(resource: Resource, path: String) -> Error:
+    var extension = path.get_extension().to_lower()
+    if extension not in ["tscn", "tres"]:
+        return ResourceSaver.save(resource, path)
+    var uid = _read_resource_uid(path) if FileAccess.file_exists(path) else ResourceUID.INVALID_ID
+    if uid == ResourceUID.INVALID_ID:
+        uid = ResourceSaver.get_resource_id_for_path(path, true)
+    if uid == ResourceUID.INVALID_ID:
+        uid = ResourceUID.create_id()
+    # Stage in the destination's directory so relative dependency paths stay valid.
+    var staging = path.get_base_dir().path_join(".godot-mcp-%s.%s" % [ResourceUID.create_id(), extension])
+    var error = ResourceSaver.save(resource, staging)
+    if error == OK:
+        if ResourceSaver.has_method("set_uid"):
+            error = ResourceSaver.call("set_uid", staging, uid)
+        else:
+            error = _set_text_resource_uid(staging, uid)
+    if error == OK:
+        error = DirAccess.rename_absolute(staging, path)
+    if error != OK and FileAccess.file_exists(staging):
+        DirAccess.remove_absolute(staging)
+    return error
+
+
+func _set_text_resource_uid(path: String, uid: int) -> Error:
+    # Godot 4.4 has no ResourceSaver.set_uid. Rewrite the generated header and
+    # stream the rest unchanged, including embedded binary resource data.
+    var input = FileAccess.open(path, FileAccess.READ)
+    if input == null:
+        return FileAccess.get_open_error()
+    var header = input.get_line()
+    if not header.ends_with("]"):
+        return ERR_FILE_CORRUPT
+    var uid_field = ' uid="%s"' % ResourceUID.id_to_text(uid)
+    var uid_regex = RegEx.create_from_string(r'\suid="[^"]*"')
+    header = uid_regex.sub(header, uid_field) if uid_regex.search(header) else header.left(-1) + uid_field + "]"
+    var output_path = path + ".tmp"
+    var output = FileAccess.open(output_path, FileAccess.WRITE)
+    if output == null:
+        return FileAccess.get_open_error()
+    output.store_line(header)
+    var remaining = input.get_length() - input.get_position()
+    var error = output.get_error()
+    while remaining > 0 and error == OK:
+        var count = mini(remaining, 65536)
+        var bytes = input.get_buffer(count)
+        if bytes.size() != count:
+            error = ERR_FILE_CANT_READ
+            break
+        output.store_buffer(bytes)
+        error = output.get_error()
+        remaining -= count
+    output.flush()
+    if error == OK:
+        error = output.get_error()
+    input.close()
+    output.close()
+    if error == OK:
+        error = DirAccess.rename_absolute(output_path, path)
+    if error != OK:
+        DirAccess.remove_absolute(output_path)
+    return error
+
+
+func _save_scene_tree(scene_root: Node, path: String) -> bool:
+    var scene = PackedScene.new()
+    var error = scene.pack(scene_root)
+    if error != OK:
+        printerr("Failed to pack scene %s: %s" % [path, error_string(error)])
+        return false
+    return _save_packed_scene(scene, path)
+
+
+func create_scene(params):
+    var path = _resource_path(params.scene_path)
+    var scene_root = _instantiate_node(params.get("root_node_type", "Node2D"))
+    if scene_root == null:
+        quit(1)
+        return
+    scene_root.name = "root"
+    var saved = _save_scene_tree(scene_root, path)
+    scene_root.free()
+    if not saved:
+        quit(1)
+        return
+    print("Scene created successfully at: " + path)
+
+
+func add_node(params):
+    var path = _resource_path(params.scene_path)
+    var scene_root = _load_scene_root(path)
+    if scene_root == null:
+        quit(1)
+        return
+    var parent_path = params.get("parent_node_path", "root")
+    var parent = _resolve_scene_node(scene_root, parent_path)
+    if parent == null:
+        printerr("Parent node not found: " + parent_path)
+        scene_root.free()
+        quit(1)
+        return
+    var node_name = params.node_name
+    if node_name.is_empty() or node_name.validate_node_name() != node_name or parent.has_node(NodePath(node_name)):
+        printerr("Invalid or duplicate child node name: " + node_name)
+        scene_root.free()
+        quit(1)
+        return
+    var new_node = _instantiate_node(params.node_type)
+    if new_node == null:
+        scene_root.free()
+        quit(1)
+        return
+    new_node.name = node_name
+    parent.add_child(new_node)
+    new_node.owner = scene_root
+    var saved = _set_properties(new_node, params.get("properties", {})) and _save_scene_tree(scene_root, path)
+    scene_root.free()
+    if not saved:
+        quit(1)
+        return
+    print("Node '%s' of type '%s' added successfully" % [node_name, params.node_type])
+
+
+func load_sprite(params):
+    var path = _resource_path(params.scene_path)
+    var scene_root = _load_scene_root(path)
+    if scene_root == null:
+        quit(1)
+        return
+    var sprite = _resolve_scene_node(scene_root, params.node_path)
+    if not (sprite is Sprite2D or sprite is Sprite3D or sprite is TextureRect):
+        printerr("Sprite node missing or incompatible: " + params.node_path)
+        scene_root.free()
+        quit(1)
+        return
+    var texture_path = _resource_path(params.texture_path)
+    var texture = load(texture_path) as Texture2D
+    if texture == null:
+        printerr("Failed to load texture: " + texture_path)
+        scene_root.free()
+        quit(1)
+        return
+    sprite.texture = texture
+    var saved = _save_scene_tree(scene_root, path)
+    scene_root.free()
+    if not saved:
+        quit(1)
+        return
+    print("Sprite loaded successfully with texture: " + texture_path)
+
+# Export a scene as a MeshLibrary resource
+func export_mesh_library(params):
+    var scene_path = params.scene_path
+    if not scene_path.begins_with("res://"):
+        scene_path = "res://" + scene_path
+    var output_path = params.output_path
+    if not output_path.begins_with("res://"):
+        output_path = "res://" + output_path
+
+    var scene = load(scene_path) as PackedScene
+    if scene == null:
+        printerr("Failed to load scene: " + scene_path)
+        quit(1)
+        return
+    var scene_root = scene.instantiate()
+    if scene_root == null:
+        printerr("Failed to instantiate scene: " + scene_path)
+        quit(1)
+        return
+
+    # Items occupy individual GridMap cells. Ignore their layout in the source
+    # scene, but retain mesh and collider offsets within each item.
+    var transform_in_item = func(node: Node, item: Node) -> Transform3D:
+        var result = Transform3D.IDENTITY
+        while node != item:
+            if node is Node3D:
+                result = node.transform * result
+            node = node.get_parent()
+        return result
+
+    var mesh_library = MeshLibrary.new()
+    var item_names = params.get("mesh_item_names", [])
+    var item_id = 0
+    for item in scene_root.get_children():
+        if not item_names.is_empty() and str(item.name) not in item_names:
+            continue
+
+        var mesh_instance = item as MeshInstance3D
+        if mesh_instance == null:
+            for candidate in item.find_children("*", "MeshInstance3D", true, false):
+                if candidate.mesh != null:
+                    mesh_instance = candidate
+                    break
+        if mesh_instance == null or mesh_instance.mesh == null:
+            continue
+
+        mesh_library.create_item(item_id)
+        mesh_library.set_item_name(item_id, str(item.name))
+        mesh_library.set_item_mesh(item_id, mesh_instance.mesh)
+        mesh_library.set_item_mesh_transform(item_id, transform_in_item.call(mesh_instance, item))
+
+        var shapes = []
+        for collider in item.find_children("*", "CollisionShape3D", true, false):
+            if collider.shape != null and not collider.disabled:
+                shapes.append(collider.shape)
+                shapes.append(transform_in_item.call(collider, item))
+        mesh_library.set_item_shapes(item_id, shapes)
+        item_id += 1
+
+    scene_root.free()
+    if item_id == 0:
+        printerr("No valid meshes found in the scene for the requested items")
+        quit(1)
+        return
+
+    var dir_error = DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(output_path.get_base_dir()))
+    if dir_error != OK:
+        printerr("Failed to create MeshLibrary directory: " + error_string(dir_error))
+        quit(1)
+        return
+
+    var save_error = _save_resource(mesh_library, output_path)
+    if save_error != OK:
+        printerr("Failed to save MeshLibrary: " + error_string(save_error))
+        quit(1)
+        return
+    print("MeshLibrary exported successfully with " + str(item_id) + " items to: " + output_path)
+
+func _read_resource_uid(path: String) -> int:
+    # Runtime UID queries may consult an absent or stale editor cache. Read
+    # the persisted ID first, including in a freshly checked out project.
+    var extension = path.get_extension().to_lower()
+    if extension in ["tscn", "tres"]:
+        var file = FileAccess.open(path, FileAccess.READ)
+        if file == null:
+            return ResourceUID.INVALID_ID
+        var header = ""
+        while not file.eof_reached():
+            var line = file.get_line().strip_edges()
+            if line.is_empty() or line.begins_with(";"):
+                continue
+            if header.is_empty() and not (line.begins_with("[gd_scene") or line.begins_with("[gd_resource")):
+                return ResourceUID.INVALID_ID
+            header += " " + line
+            if line.contains("]"):
+                break
+        file.close()
+        var field = RegEx.create_from_string(r'\suid\s*=\s*"(uid://[a-z0-9]+)"').search(header)
+        if field != null:
+            return ResourceUID.text_to_id(field.get_string(1))
+        return ResourceUID.INVALID_ID
+    var dir = DirAccess.open(path.get_base_dir())
+    if dir == null:
+        return ResourceUID.INVALID_ID
+    if FileAccess.file_exists(path + ".uid"):
+        if dir.is_link(path.get_file() + ".uid"):
+            return ResourceUID.INVALID_ID
+        return ResourceUID.text_to_id(FileAccess.get_file_as_string(path + ".uid").strip_edges())
+    if FileAccess.file_exists(path + ".import"):
+        if dir.is_link(path.get_file() + ".import"):
+            return ResourceUID.INVALID_ID
+        var metadata = ConfigFile.new()
+        if metadata.load(path + ".import") == OK:
+            return ResourceUID.text_to_id(metadata.get_value("remap", "uid", ""))
+        return ResourceUID.INVALID_ID
+    return ResourceLoader.get_resource_uid(path)
+
+
+func get_uid(params):
+    var path = _resource_path(params.file_path)
+    if not FileAccess.file_exists(path):
+        printerr("File does not exist: " + path)
+        quit(1)
+        return
+    var uid = _read_resource_uid(path)
+    var result = {"file": path, "absolutePath": ProjectSettings.globalize_path(path), "exists": uid != ResourceUID.INVALID_ID}
+    if result.exists:
+        result.uid = ResourceUID.id_to_text(uid)
+    else:
+        result.message = "No UID is registered for this file."
+    print("UID_RESULT " + JSON.stringify(result))
+
+
+func resave_resources(_params):
+    var pending = ["res://"]
+    var scenes = []
+    var resources_without_uid = []
+    var verified_sidecars = 0
+    while not pending.is_empty():
+        var folder = pending.pop_back()
+        var dir = DirAccess.open(folder)
+        if dir == null:
+            printerr("Cannot scan resource directory: " + folder)
+            quit(1)
+            return
+        for child in dir.get_directories():
+            var child_path = folder.path_join(child)
+            if not child.begins_with(".") and not dir.is_link(child) and not FileAccess.file_exists(child_path.path_join(".gdignore")) and not FileAccess.file_exists(child_path.path_join("project.godot")):
+                pending.append(child_path)
+        for file in dir.get_files():
+            if dir.is_link(file):
+                continue
+            var path = folder.path_join(file)
+            match file.get_extension().to_lower():
+                "tscn":
+                    scenes.append(path)
+                "tres":
+                    if _read_resource_uid(path) == ResourceUID.INVALID_ID:
+                        resources_without_uid.append(path)
+                "gd", "gdshader", "gdshaderinc":
+                    if not FileAccess.file_exists(path + ".uid") or _read_resource_uid(path) == ResourceUID.INVALID_ID:
+                        printerr("Godot import did not generate a valid UID for: " + path)
+                        quit(1)
+                        return
+                    verified_sidecars += 1
+
+    for path in resources_without_uid + scenes:
+        var resource = ResourceLoader.load(path)
+        if resource == null:
+            printerr("Cannot load resource for UID update: " + path)
+            quit(1)
+            return
+        var error = ResourceSaver.save(resource, path)
+        if error != OK or _read_resource_uid(path) == ResourceUID.INVALID_ID:
+            printerr("Could not persist resource UID: " + path)
+            quit(1)
+            return
+    print("UID_RESULT " + JSON.stringify({"scenesResaved": scenes.size(), "resourcesAssigned": resources_without_uid.size(), "sidecarsVerified": verified_sidecars}))
+
+
+func save_scene(params):
+    var source_path = _resource_path(params.scene_path)
+    var scene = load(source_path) as PackedScene
+    if scene == null:
+        printerr("Failed to load scene: " + source_path)
+        quit(1)
+        return
+    var path = _resource_path(params.get("new_path", source_path))
+    if not _save_packed_scene(scene, path):
+        quit(1)
+        return
+    print("Scene saved successfully to: " + path)
+
+
+func _set_properties(target: Object, properties) -> bool:
+    if not properties is Dictionary:
+        printerr("Properties must be a JSON object")
+        return false
+    for key in properties:
+        var property: String = key
+        if not property.contains("/") and not property in target and property.to_snake_case() in target:
+            property = property.to_snake_case()
+        var raw_value = properties[key]
+        var definition = {}
+        for entry in target.get_property_list():
+            if entry.name == property:
+                definition = entry
+                break
+        if definition.is_empty():
+            # Metadata and other dynamic properties can be created on assignment.
+            target.set(property, raw_value)
+            if not property in target:
+                printerr("Unknown property '%s' on %s" % [property, target.get_class()])
+                return false
+            continue
+        var expected = definition.type
+        var value = _convert_property_value(expected, raw_value)
+        var valid = expected == TYPE_NIL or typeof(value) == expected
+        if expected == TYPE_OBJECT:
+            valid = value == null and raw_value == null
+            if value is Object:
+                var object_class: String = definition.class_name
+                valid = object_class.is_empty() or not ClassDB.class_exists(object_class) or value.is_class(object_class)
+        elif expected == TYPE_STRING_NAME:
+            valid = value is String or value is StringName
+        elif expected >= TYPE_PACKED_BYTE_ARRAY:
+            valid = value is Array or typeof(value) == expected
+        if not valid or definition.usage & PROPERTY_USAGE_READ_ONLY:
+            printerr("Invalid value for property '%s' on %s (expected %s)" % [property, target.get_class(), type_string(expected)])
+            return false
+        target.set(property, value)
+    return true
+
+
+func _convert_property_value(type_id, value):
+    match type_id:
+        TYPE_VECTOR2:
+            if value is Dictionary and value.has("x") and value.has("y"):
+                return Vector2(float(value.get("x", 0)), float(value.get("y", 0)))
+        TYPE_VECTOR2I:
+            if value is Dictionary and value.has("x") and value.has("y"):
+                return Vector2i(int(value.get("x", 0)), int(value.get("y", 0)))
+        TYPE_VECTOR3:
+            if value is Dictionary and value.has("x") and value.has("y"):
+                return Vector3(float(value.get("x", 0)), float(value.get("y", 0)), float(value.get("z", 0)))
+        TYPE_VECTOR3I:
+            if value is Dictionary and value.has("x") and value.has("y"):
+                return Vector3i(int(value.get("x", 0)), int(value.get("y", 0)), int(value.get("z", 0)))
+        TYPE_COLOR:
+            if value is Dictionary and value.has("r") and value.has("g") and value.has("b"):
+                return Color(float(value.get("r", 0)), float(value.get("g", 0)), float(value.get("b", 0)), float(value.get("a", 1.0)))
+            if value is String and value.begins_with("#"):
+                return Color.html(value)
+        TYPE_QUATERNION:
+            if value is Dictionary:
+                return Quaternion(float(value.get("x", 0)), float(value.get("y", 0)), float(value.get("z", 0)), float(value.get("w", 1)))
+        TYPE_RECT2:
+            if value is Dictionary and value.has("position") and value.has("size"):
+                var pos = value["position"]
+                var sz = value["size"]
+                return Rect2(float(pos.get("x", 0)), float(pos.get("y", 0)), float(sz.get("x", 0)), float(sz.get("y", 0)))
+        TYPE_AABB:
+            if value is Dictionary and value.has("position") and value.has("size"):
+                var pos = value["position"]
+                var sz = value["size"]
+                return AABB(
+                    Vector3(float(pos.get("x", 0)), float(pos.get("y", 0)), float(pos.get("z", 0))),
+                    Vector3(float(sz.get("x", 0)), float(sz.get("y", 0)), float(sz.get("z", 0)))
+                )
+        TYPE_BASIS:
+            if value is Dictionary and value.has("x") and value.has("y") and value.has("z"):
+                var bx = value["x"]
+                var by = value["y"]
+                var bz = value["z"]
+                return Basis(
+                    Vector3(float(bx.get("x", 0)), float(bx.get("y", 0)), float(bx.get("z", 0))),
+                    Vector3(float(by.get("x", 0)), float(by.get("y", 0)), float(by.get("z", 0))),
+                    Vector3(float(bz.get("x", 0)), float(bz.get("y", 0)), float(bz.get("z", 0)))
+                )
+        TYPE_TRANSFORM3D:
+            if value is Dictionary and value.has("basis") and value.has("origin"):
+                var basis_d = value["basis"]
+                var origin_d = value["origin"]
+                var basis = Basis.IDENTITY
+                if basis_d is Dictionary and basis_d.has("x"):
+                    var bx = basis_d["x"]
+                    var by = basis_d["y"]
+                    var bz = basis_d["z"]
+                    basis = Basis(
+                        Vector3(float(bx.get("x", 0)), float(bx.get("y", 0)), float(bx.get("z", 0))),
+                        Vector3(float(by.get("x", 0)), float(by.get("y", 0)), float(by.get("z", 0))),
+                        Vector3(float(bz.get("x", 0)), float(bz.get("y", 0)), float(bz.get("z", 0)))
+                    )
+                var origin = Vector3(float(origin_d.get("x", 0)), float(origin_d.get("y", 0)), float(origin_d.get("z", 0)))
+                return Transform3D(basis, origin)
+        TYPE_TRANSFORM2D:
+            if value is Dictionary and value.has("x") and value.has("y") and value.has("origin"):
+                var tx = value["x"]
+                var ty = value["y"]
+                var t_origin = value["origin"]
+                return Transform2D(
+                    Vector2(float(tx.get("x", 0)), float(tx.get("y", 0))),
+                    Vector2(float(ty.get("x", 0)), float(ty.get("y", 0))),
+                    Vector2(float(t_origin.get("x", 0)), float(t_origin.get("y", 0)))
+                )
+        TYPE_BOOL:
+            if value is String:
+                return value.to_lower() == "true"
+            return bool(value)
+        TYPE_INT:
+            return int(value)
+        TYPE_FLOAT:
+            return float(value)
+        TYPE_STRING:
+            return str(value)
+        TYPE_NODE_PATH:
+            return NodePath(str(value))
+        TYPE_OBJECT:
+            if value is String and value.begins_with("res://"):
+                if ResourceLoader.exists(value):
+                    var res = load(value)
+                    if res != null:
+                        return res
+                printerr("Failed to load resource from path: " + value)
+            return value
+    return value
+
+# Helper: Safe variant-to-string for scene reading
+func _variant_to_string(value) -> String:
+    if value == null:
+        return "null"
+    if value is String:
+        return value
+    if value is bool:
+        return "true" if value else "false"
+    if value is NodePath:
+        return str(value)
+    return str(value)
+
+# Read a scene file and return its full node tree as JSON
+func read_scene(params):
+    if not params.has("scene_path"):
+        printerr("scene_path is required")
+        quit(1)
+        return
+
+    var full_scene_path = params.scene_path
+    if not full_scene_path.begins_with("res://"):
+        full_scene_path = "res://" + full_scene_path
+
+    log_info("Reading scene: " + full_scene_path)
+
+    if not FileAccess.file_exists(full_scene_path):
+        printerr("Scene file does not exist at: " + full_scene_path)
+        quit(1)
+        return
+
+    var scene = load(full_scene_path) as PackedScene
+    if not scene:
+        printerr("Failed to load scene: " + full_scene_path)
+        printerr("The scene may reference missing external resources.")
+        # Try to read the .tscn file as text and return raw structure
+        var f = FileAccess.open(full_scene_path, FileAccess.READ)
+        if f:
+            var raw_content = f.get_as_text()
+            f.close()
+            print("SCENE_JSON_START")
+            print(JSON.stringify({"error": "Failed to instantiate scene, returning raw text", "raw": raw_content.substr(0, 4096)}))
+            print("SCENE_JSON_END")
+            return
+        quit(1)
+        return
+
+    var scene_root = scene.instantiate()
+    if scene_root == null:
+        printerr("Failed to instantiate scene: " + full_scene_path)
+        quit(1)
+        return
+
+    var tree_data = _walk_scene_tree(scene_root)
+
+    # Output as JSON for the TypeScript side to parse
+    print("SCENE_JSON_START")
+    print(JSON.stringify(tree_data))
+    print("SCENE_JSON_END")
+
+    # Clean up
+    scene_root.free()
+
+func _walk_scene_tree(node) -> Dictionary:
+    var info = {
+        "name": node.name,
+        "type": node.get_class(),
+    }
+
+    # Include script path if attached
+    var node_script = node.get_script()
+    if node_script != null and node_script is Script:
+        info["script"] = node_script.resource_path
+
+    # Collect non-default properties
+    var props = {}
+    for prop in node.get_property_list():
+        var prop_name = prop["name"]
+        var usage = prop.get("usage", 0)
+        # Only include editor-visible, storage properties
+        if usage & PROPERTY_USAGE_EDITOR and usage & PROPERTY_USAGE_STORAGE:
+            var value = node.get(prop_name)
+            if value != null:
+                props[prop_name] = _variant_to_string(value)
+
+    if props.size() > 0:
+        info["properties"] = props
+
+    # Include groups
+    var groups = node.get_groups()
+    if groups.size() > 0:
+        var group_names = []
+        for g in groups:
+            group_names.append(str(g))
+        info["groups"] = group_names
+
+    # Recurse into children
+    var children_arr = []
+    for child in node.get_children():
+        children_arr.append(_walk_scene_tree(child))
+
+    if children_arr.size() > 0:
+        info["children"] = children_arr
+
+    return info
+
+func modify_node(params):
+    var path = _resource_path(params.scene_path)
+    var scene_root = _load_scene_root(path)
+    if scene_root == null:
+        quit(1)
+        return
+    var target = _resolve_scene_node(scene_root, params.node_path)
+    if target == null:
+        printerr("Node not found: " + params.node_path)
+        scene_root.free()
+        quit(1)
+        return
+    var saved = _set_properties(target, params.properties) and _save_scene_tree(scene_root, path)
+    scene_root.free()
+    if not saved:
+        quit(1)
+        return
+    print("Node modified successfully in: " + path)
+
+
+func remove_node(params):
+    var path = _resource_path(params.scene_path)
+    var scene_root = _load_scene_root(path)
+    if scene_root == null:
+        quit(1)
+        return
+    var target = _resolve_scene_node(scene_root, params.node_path)
+    if target == null or target == scene_root:
+        printerr("Cannot remove root or missing node: " + params.node_path)
+        scene_root.free()
+        quit(1)
+        return
+    var removed_name = target.name
+    target.free()
+    var saved = _save_scene_tree(scene_root, path)
+    scene_root.free()
+    if not saved:
+        quit(1)
+        return
+    print("Node '%s' removed successfully from: %s" % [removed_name, path])
+
+
+func attach_script(params):
+    var path = _resource_path(params.scene_path)
+    var scene_root = _load_scene_root(path)
+    if scene_root == null:
+        quit(1)
+        return
+    var target = _resolve_scene_node(scene_root, params.node_path)
+    if target == null:
+        printerr("Node not found: " + params.node_path)
+        scene_root.free()
+        quit(1)
+        return
+    var script_path = _resource_path(params.script_path)
+    var script = load(script_path) as Script
+    if script == null or not script.can_instantiate() or not target.is_class(script.get_instance_base_type()):
+        printerr("Invalid or incompatible script: " + script_path)
+        scene_root.free()
+        quit(1)
+        return
+    target.set_script(script)
+    var saved = target.get_script() == script and _save_scene_tree(scene_root, path)
+    scene_root.free()
+    if not saved:
+        quit(1)
+        return
+    print("Script '%s' attached successfully to node in: %s" % [script_path, path])
+
+# Create a resource file (.tres)
+func create_resource(params):
+    if not params.has("resource_type") or not params.has("resource_path"):
+        printerr("resource_type and resource_path are required")
+        quit(1)
+        return
+
+    var resource_type = params.resource_type
+    if not ClassDB.class_exists(resource_type):
+        printerr("Unknown resource type: " + resource_type)
+        quit(1)
+        return
+    if not ClassDB.is_parent_class(resource_type, "Resource"):
+        printerr("Type " + resource_type + " is not a Resource subclass")
+        quit(1)
+        return
+    if not ClassDB.can_instantiate(resource_type):
+        printerr("Cannot instantiate resource type: " + resource_type)
+        quit(1)
+        return
+
+    var resource = ClassDB.instantiate(resource_type) as Resource
+    var full_path = _resource_path(params.resource_path)
+    if not _write_resource(resource, full_path, params.get("properties", {})):
+        quit(1)
+        return
+    print("Resource created successfully at: " + full_path)
+
+
+func _write_resource(resource: Resource, path: String, properties) -> bool:
+    if resource == null:
+        printerr("Failed to initialize resource: " + path)
+        return false
+    if resource is Theme and properties is Dictionary:
+        # New theme items only appear in the property list after their first assignment.
+        var defaults = {"colors": Color(), "constants": 0, "font_sizes": 0, "fonts": null, "icons": null, "styles": null}
+        for key in properties:
+            var parts = key.split("/")
+            if parts.size() == 3 and defaults.has(parts[1]):
+                resource.set(key, defaults[parts[1]])
+            elif parts.size() == 2 and parts[1] == "base_type" and properties[key] is String:
+                resource.set(key, properties[key])
+    if not _set_properties(resource, properties):
+        return false
+    var directory_error = DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
+    if directory_error != OK:
+        printerr("Failed to create resource directory: " + path.get_base_dir() + " (" + error_string(directory_error) + ")")
+        return false
+    var save_error = _save_resource(resource, path)
+    if save_error != OK:
+        printerr("Failed to save resource: " + path + " (" + error_string(save_error) + ")")
+        return false
+    return true
+
+
+func _stored_resource_properties(resource: Resource) -> Dictionary:
+    var properties = {}
+    for prop in resource.get_property_list():
+        if prop["usage"] & PROPERTY_USAGE_STORAGE:
+            properties[prop["name"]] = str(resource.get(prop["name"]))
+    return properties
+
+
+func manage_resource(params):
+    var full_path = _resource_path(params.get("resource_path", ""))
+    var action = params.get("action", "read")
+    if action not in ["read", "modify"]:
+        printerr("Unknown manage_resource action: " + action)
+        quit(1)
+        return
+    if not ResourceLoader.exists(full_path):
+        printerr("Resource not found: " + full_path)
+        quit(1)
+        return
+    var resource = ResourceLoader.load(full_path)
+    if resource == null:
+        printerr("Failed to load resource: " + full_path)
+        quit(1)
+        return
+
+    if action == "read":
+        print("RESOURCE_JSON_START")
+        print(JSON.stringify({"type": resource.get_class(), "path": full_path, "properties": _stored_resource_properties(resource)}))
+        print("RESOURCE_JSON_END")
+        return
+    if not _write_resource(resource, full_path, params.get("properties", {})):
+        quit(1)
+        return
+    print("Resource modified: " + full_path)
+
+
+func manage_scene_signals(params):
+    var action = params.get("action", "list")
+    var full_path = _resource_path(params.get("scene_path", ""))
+    if full_path.get_extension().to_lower() != "tscn":
+        printerr("Signal editing requires a .tscn scene")
+        quit(1)
+        return
+    var file = FileAccess.open(full_path, FileAccess.READ)
+    if file == null:
+        printerr("Cannot open scene: " + full_path)
+        quit(1)
+        return
+    var content = file.get_as_text()
+    file.close()
+    if action == "list":
+        var connections = []
+        for tag in _connection_tags(content):
+            connections.append(tag.text)
+        print("SIGNALS_JSON_START")
+        print(JSON.stringify({"connections": connections}))
+        print("SIGNALS_JSON_END")
+        return
+    if action != "add" and action != "remove":
+        printerr("Unknown manage_scene_signals action: " + action)
+        quit(1)
+        return
+    var signal_name = params.get("signal_name", "")
+    if signal_name.is_empty():
+        printerr("signal_name is required to " + action + " a connection")
+        quit(1)
+        return
+
+    if action == "add":
+        var scene = load(full_path) as PackedScene
+        var scene_root = scene.instantiate() if scene != null else null
+        if scene_root == null:
+            printerr("Failed to instantiate scene: " + full_path)
+            quit(1)
+            return
+        var source_path = params.get("source_path", ".")
+        var target_path = params.get("target_path", ".")
+        var source = scene_root.get_node_or_null(source_path)
+        var target = scene_root.get_node_or_null(target_path)
+        var method = params.get("method", "")
+        if source == null or not source.has_signal(signal_name):
+            printerr("Source node or signal does not exist: " + signal_name)
+            scene_root.free()
+            quit(1)
+            return
+        if target == null or method.is_empty() or not target.has_method(method):
+            printerr("Target node or method does not exist: " + method)
+            scene_root.free()
+            quit(1)
+            return
+        if source.is_connected(signal_name, Callable(target, method)):
+            print("Signal connection already exists")
+            scene_root.free()
+            return
+        scene_root.free()
+        var newline = "\r\n" if content.contains("\r\n") else "\n"
+        var header = "[connection signal=%s from=%s to=%s method=%s]" % [
+            var_to_str(signal_name), var_to_str(source_path), var_to_str(target_path), var_to_str(method)]
+        content += newline + header + newline
+    else:
+        var filters = {"signal": signal_name}
+        for pair in [["source_path", "from"], ["target_path", "to"], ["method", "method"]]:
+            if params.has(pair[0]):
+                filters[pair[1]] = params[pair[0]]
+        var fragments = PackedStringArray()
+        var offset = 0
+        for tag in _connection_tags(content):
+            if not filters.keys().all(func(key): return tag.fields.get(key) == filters[key]):
+                continue
+            fragments.append(content.substr(offset, tag.start - offset))
+            offset = tag.end
+        if offset == 0:
+            print("No matching signal connections")
+            return
+        fragments.append(content.substr(offset))
+        content = "".join(fragments)
+
+    # Replace the original only after the entire updated scene is on disk.
+    var temp_path = full_path + ".%s.%s.tmp" % [OS.get_process_id(), Time.get_ticks_usec()]
+    file = FileAccess.open(temp_path, FileAccess.WRITE)
+    if file == null:
+        printerr("Cannot write scene in: " + full_path.get_base_dir())
+        quit(1)
+        return
+    var written = file.store_string(content)
+    file.close()
+    if not written or DirAccess.rename_absolute(temp_path, full_path) != OK:
+        DirAccess.remove_absolute(temp_path)
+        printerr("Failed to save signal connections: " + full_path)
+        quit(1)
+        return
+    print("Signal connections saved: " + full_path)
+
+
+func _connection_tags(content: String) -> Array:
+    # Skip quoted values and comments; connection binds can contain nested arrays.
+    var quoted = r'"(?:[^"\\]++|\\.)*+"'
+    var tokens = RegEx.create_from_string("(?s)" + quoted + r'|;[^\n]*|\[\s*connection(?=\s)|\[|\]')
+    var fields = RegEx.create_from_string("(?s)" + quoted + r'|;[^\n]*|\b(signal|from|to|method)\s*=\s*(' + quoted + ")")
+    var tags = []
+    var depth = 0
+    var start = -1
+    for token in tokens.search_all(content):
+        var value = token.get_string()
+        if value.begins_with("["):
+            if depth == 0 and value != "[":
+                start = token.get_start()
+            depth += 1
+        elif value == "]":
+            depth -= 1
+            if depth == 0 and start >= 0:
+                var end = token.get_end()
+                var header = content.substr(start, end - start)
+                var attributes = {}
+                for field in fields.search_all(header):
+                    if field.get_start(1) >= 0:
+                        attributes[field.get_string(1)] = str_to_var(field.get_string(2))
+                tags.append({"text": header, "fields": attributes, "start": start, "end": end})
+                start = -1
+    return tags
+
+
+func manage_theme_resource(params):
+    var full_path = _resource_path(params.get("resource_path", ""))
+    var action = params.get("action", "read")
+    var theme: Theme
+    if action == "create":
+        theme = Theme.new()
+    elif action in ["read", "modify"]:
+        if not ResourceLoader.exists(full_path):
+            printerr("Theme not found: " + full_path)
+            quit(1)
+            return
+        theme = ResourceLoader.load(full_path) as Theme
+        if theme == null:
+            printerr("Failed to load Theme resource: " + full_path)
+            quit(1)
+            return
+    else:
+        printerr("Unknown manage_theme_resource action: " + action)
+        quit(1)
+        return
+
+    if action == "read":
+        print("THEME_JSON_START")
+        print(JSON.stringify({"type": theme.get_class(), "path": full_path, "properties": _stored_resource_properties(theme)}))
+        print("THEME_JSON_END")
+        return
+    if not _write_resource(theme, full_path, params.get("properties", {})):
+        quit(1)
+        return
+    print(("Theme created at: " if action == "create" else "Theme modified: ") + full_path)
+
+
+func manage_scene_structure(params):
+    var path = _resource_path(params.scene_path)
+    var scene_root = _load_scene_root(path)
+    if scene_root == null:
+        quit(1)
+        return
+    var saved = _edit_scene_structure(scene_root, params) and _save_scene_tree(scene_root, path)
+    scene_root.free()
+    if not saved:
+        quit(1)
+        return
+    print("Scene structure saved: " + path)
+
+
+func _edit_scene_structure(scene_root: Node, params) -> bool:
+    var node_path = params.get("node_path", "")
+    var target = _resolve_scene_node(scene_root, node_path)
+    if target == null:
+        printerr("Node not found: " + node_path)
+        return false
+    var action = params.get("action", "rename")
+    match action:
+        "rename":
+            var new_name = params.get("new_name", "")
+            if new_name.is_empty() or new_name != new_name.validate_node_name():
+                printerr("Invalid node name: " + new_name)
+                return false
+            var parent = target.get_parent()
+            if parent != null and new_name != target.name and parent.has_node(NodePath(new_name)):
+                printerr("A sibling already has the name: " + new_name)
+                return false
+            target.name = new_name
+            print("Node renamed to '%s'" % target.name)
+        "duplicate":
+            if target == scene_root:
+                printerr("Cannot duplicate the root node")
+                return false
+            var dup = target.duplicate()
+            if dup == null:
+                printerr("Failed to duplicate node: " + node_path)
+                return false
+            target.get_parent().add_child(dup, true)
+            _set_owner_recursive(dup, scene_root)
+            print("Node duplicated: %s (as '%s')" % [node_path, dup.name])
+        "move":
+            var parent_path = params.get("new_parent_path", "")
+            var new_parent = _resolve_scene_node(scene_root, parent_path)
+            if parent_path.is_empty() or new_parent == null:
+                printerr("New parent not found: " + parent_path)
+                return false
+            if target == scene_root or new_parent == target or target.is_ancestor_of(new_parent):
+                printerr("Cannot move the root or move a node into its own subtree")
+                return false
+            if new_parent != target.get_parent():
+                var previous_owner = target.owner
+                target.owner = null
+                target.reparent(new_parent, false)
+                target.owner = previous_owner if previous_owner != null and previous_owner.is_ancestor_of(target) else scene_root
+            print("Node moved: %s -> parent %s (as '%s')" % [node_path, parent_path, target.name])
+        _:
+            printerr("Unknown manage_scene_structure action: " + action)
+            return false
+    return true
+
+
+func _resolve_scene_node(scene_root, tool_path):
+    if tool_path == "" or tool_path == "root" or tool_path == ".":
+        return scene_root
+    var p = tool_path
+    if p.begins_with("root/"):
+        p = p.substr(5)
+    return scene_root.get_node_or_null(p)
+
+
+func _set_owner_recursive(node, owner_root):
+    node.owner = owner_root
+    if node.scene_file_path != "":
+        return
+    for c in node.get_children():
+        _set_owner_recursive(c, owner_root)

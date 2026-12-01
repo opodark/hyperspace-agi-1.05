@@ -1,0 +1,11 @@
+{
+  "repository": "https://github.com/blader/humanizer",
+  "commit": "a32f24407364c74c812b43c15926d638bee1e072",
+  "license": "MIT",
+  "note": "Vendorizzati LICENSE, SKILL.md (v4.0.0, 26 pattern anti-AI-slop testuali) e agents/openai.yaml. Esclusi file di CI/issue template upstream.",
+  "files": {
+    "LICENSE": "4ac4810254ab36d45419141aeb8e69bf50652cfafe5b2dab947d06d44e5cbf96",
+    "skills/humanizer/SKILL.md": "3013910ef5433dab12f0d2b86d9cf9e3421a253ef986518a68ef07aa29629bdc",
+    "skills/humanizer/agents/openai.yaml": "9d87ff83149a04f86a372948b8ee35fa249de20923867bbc2a49304290aad736"
+  }
+}

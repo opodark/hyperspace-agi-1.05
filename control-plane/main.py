@@ -671,7 +671,7 @@ configure_activity(_webui_activity)
 
 @app.before_request
 def _chat_memory_entry():
-    if request.path != "/v1/chat/completions" or request.method == "OPTIONS":
+    if request.path not in ("/v1/chat/completions", "/v1/responses") or request.method == "OPTIONS":
         return None
     data = request.get_json(silent=True) or {}
     raw_model = str(data.get("model", "") or "")
@@ -832,7 +832,7 @@ def _track_foreground_activity():
     global _last_foreground_activity
     if request.method == "POST" and (
         request.path in {
-            "/v1/chat/completions", "/task/create", "/task/assign", "/tools/execute", "/mcp",
+            "/v1/chat/completions", "/v1/responses", "/task/create", "/task/assign", "/tools/execute", "/mcp",
             "/channel/reply", "/channel/anna-batch", "/instagram/webhook",
             "/image/generate", "/persona/dream", "/development-dreams/run",
         }
@@ -1516,6 +1516,7 @@ from cp.canali import monta as monta_canali
 from cp.chat import (_catalogo_nativi, _decide_thinking, _inference_urls,
                      imposta_handlers, _run_tool_loop)
 from cp.chat import monta as monta_chat
+from cp.responses import monta_responses
 # La memoria e le sue voci stanno in cp/memoria.py: il file, il tetto, l'ordine e
 # il bridge. `memory_sync` e' di li' e si ricarica da li', quindi la funzione che
 # lo ricarica non ha piu' un `global` da dichiarare.
@@ -4753,6 +4754,7 @@ monta_webnode(app, image_queue=image_queue)
 # resta un callback perche' il forge e' un altro dominio.
 monta_chat(app, advanced_config=advanced_config, tasks=tasks,
            cp_identity=_cp_identity, forge_read_skill=_forge_read_skill)
+monta_responses(app)
 
 # ── MONTAGGIO DEL FORGE ───────────────────────────────────────────────────────
 # Nessuna iniezione: il forge non chiama il modello, non tocca la rete e non ha

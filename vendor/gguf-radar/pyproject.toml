@@ -1,0 +1,62 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gguf-radar"
+version = "0.1.3"
+description = "Checks LLM model files for hidden malware and poisoned chat templates without running them, and builds clean copies of GGUF files."
+readme = "README.md"
+license = { file = "LICENSE" }
+authors = [{ name = "Root0ne" }]
+requires-python = ">=3.10"
+keywords = ["gguf", "safetensors", "chat-template", "llm-security", "supply-chain", "malware-analysis", "cdr", "huggingface", "yara"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Information Technology",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Environment :: Console",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Security",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "numpy>=1.24",
+    "jinja2>=3.1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.4", "ruff>=0.6"]
+
+[project.scripts]
+gguf-radar = "gguf_radar.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/Root0ne/gguf-radar"
+Repository = "https://github.com/Root0ne/gguf-radar"
+Issues = "https://github.com/Root0ne/gguf-radar/issues"
+Changelog = "https://github.com/Root0ne/gguf-radar/blob/main/CHANGELOG.md"
+Research = "https://malspark.com/blog/malicious-gguf-models-hugging-face/"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 130
+target-version = "py310"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

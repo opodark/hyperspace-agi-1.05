@@ -1,0 +1,19 @@
+{
+  "repository": "https://github.com/root0ne/gguf-radar",
+  "commit": "609765d54a2d893e20967c574dc11e57cf53ea07",
+  "license": "MIT",
+  "note": "Vendorizzati esclusivamente i file sotto licenza MIT (LICENSE, pyproject.toml e src/gguf_radar/**). Esclusi assets/, docs/ e rules/ (rilasciati separatamente sotto CC-BY-4.0).",
+  "files": {
+    "LICENSE": "3deca97378198709bd80197ef1a311f9fe9b622e6c9ad173f7ee1cb4042d1339",
+    "pyproject.toml": "7b27893ecd7a4a3684657cb9632fa6ed5e19b755756b36ecbf4a15ab0865a819",
+    "src/gguf_radar/__init__.py": "7a980544f2c573d14af4729dc4dde7dce97390e8e6fcc2e82c6179316be8de7b",
+    "src/gguf_radar/__main__.py": "f89f24ac8e057f237964b7eb7e3230aa9b868ed6fb244e19061e0aaee2aa39b9",
+    "src/gguf_radar/cdr.py": "49ac9a7c3b6fdaf21ce84cb23ec1242a6944339acb77f6a1294dc5fe3658587d",
+    "src/gguf_radar/cli.py": "a7a48e5ea6d98a8e5a6d99ccc7de212bb91f4307aa09b00263eef5e798c48b60",
+    "src/gguf_radar/compare_template.py": "b5492884701422be3875ce38f0f74338d37fe58b2e269c2fea86554fbd1c5af7",
+    "src/gguf_radar/hf_scanner.py": "0a0caf944912fe6b6c9107ec8bccdb34506426a8a493b4b6859799de0a1b3898",
+    "src/gguf_radar/parser.py": "cc0919e782d60b19d72362b91777ad1e0ca49ba7befc7e08bb303768265a40ea",
+    "src/gguf_radar/safe_text.py": "ef3c4763f05ee4ddcb2901fa65b7a268334b05461b71868ee0ebb6a5074abff6",
+    "src/gguf_radar/template_ast.py": "67ba78dec6ea4ebf02f0783cfcf9cf5c958c8660ffed6f82513853e5caac65cd"
+  }
+}

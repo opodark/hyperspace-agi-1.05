@@ -1,0 +1,22 @@
+{
+  "repository": "https://github.com/erkamyaman/unslop-anything",
+  "commit": "68c676df0535a67d36a913ec467968b7ea14ab25",
+  "license": "MIT",
+  "note": "Vendorizzati solo LICENSE e skills/unslop-anything/ (SKILL.md, reference/*.md e lo scanner zero-dipendenze scripts/detect.js). Esclusi docs/ (screenshot PNG pesanti), research/ e test/fixtures/.",
+  "files": {
+    "LICENSE": "4cf168edf06fa6ee377555f71f9a68daefb8c0233453612086ba7a63370d05f4",
+    "skills/unslop-anything/SKILL.md": "7427d448c52e57f2db8d892989392f118cd8a11f1cfbace817b2c987179a6e97",
+    "skills/unslop-anything/agents/openai.yaml": "9128f4913a4bb870e3d046a73f97a4e9414c3a585b393ee1a086ddf919f1d93c",
+    "skills/unslop-anything/reference/android.md": "713a93d1b298c78e7ad52f4a82b97c1777103d976075a1d8271547f68db1a365",
+    "skills/unslop-anything/reference/chart.md": "5ed0f3a03d1739251be5554bfc87b7325820060919d1185294d4cdde9865bb5d",
+    "skills/unslop-anything/reference/ios.md": "c756f8f8a24f10df7a061330f489512d6beaa9692de71782d5aefbb077764377",
+    "skills/unslop-anything/reference/performance.md": "475a12d8b75152f2ea099b9bc7902eb5681b16add051cd4d31a1d51727281159",
+    "skills/unslop-anything/reference/report.md": "b4f108322ca1a0c1bbb39581ab25366cf38eee5e7218ba7e2c950582a3bc3541",
+    "skills/unslop-anything/reference/stacks.md": "a375e15d3d890da0eb69e0af332512f5836448ab29487415aedae5da021096e6",
+    "skills/unslop-anything/reference/tells.md": "9dd43f0a72d01ef13e1cba90c106651bcf00d9e95309f1d3ccc7c3bbf0b60495",
+    "skills/unslop-anything/reference/treatment.md": "909fc39e75458e12d3bfd18225dcba296b1c6625c15641c4f450da3282f2243e",
+    "skills/unslop-anything/reference/web.md": "e7723c78b958d5513e026e623460167c4c70e7aa062e8624e76f268b7e0758a5",
+    "skills/unslop-anything/scripts/detect.js": "776f742a157d3d5a1f21f214d7609059aae31dd794cc646b74733703de57976f",
+    "skills/unslop-anything/scripts/package.json": "8005a3491db7d92f36ac66369861589f9c47123d3a7c71e643fc2c06168cd45a"
+  }
+}

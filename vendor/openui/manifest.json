@@ -1,0 +1,21 @@
+{
+  "repository": "https://github.com/thesysdev/openui",
+  "commit": "990a24fe3349a8785abbd533234656de67daa21e",
+  "versions": {
+    "@openuidev/lang-core": "1.2.0",
+    "@openuidev/browser-bundle": "0.2.4"
+  },
+  "license": "MIT",
+  "note": "Vendorizzati esclusivamente il parser/prompt-generator offline @openuidev/lang-core@1.2.0 (esclusi cloud.mjs/cjs e postinstall.cjs) e il bundle browser zero-build @openuidev/browser-bundle@0.2.4 (openui-bundle.min.js + openui-styles.css). Escluso @openuidev/observability-cloud.",
+  "files": {
+    "LICENSE": "b6bdd2d3d161722fb3f3afc039114cfa9f3236f036e1c98e0853bc3a85f6cd9e",
+    "dist/openui-bundle.min.js": "dc8e5b21473ed0666df7b94b0f6e8d3e227c57a3b48eaf356af610771bc626d2",
+    "dist/openui-styles.css": "cf8b366371332394ca5975748eba94cf7b8281565aba2e62ba27106055aeeb1c",
+    "lang-core/index.cjs": "45c7a662dd5ed2b6c67b16ef2d5891f79fbad930d321313261e0c5ea208d9a29",
+    "lang-core/index.d.cts": "5933a5a2e8edfcc4534a21dcfd4c3c08f8eb47c30e089b1913f04ceb2540eb15",
+    "lang-core/index.d.mts": "a65930d925941524b65f2ca07017583e23f57be87ecfd8e430d01e2567faced4",
+    "lang-core/index.mjs": "39b48dba8fefc88faadb0ef730d89ab2b469bebb7c91706d71e5079954769b6c",
+    "lang-core/shared-CBGuna5j.cjs": "ea14055d4cbf33736db1238815f36a3535e02a57666dfad648fe377eb0e4ddb2",
+    "lang-core/shared-tgSjXCMf.mjs": "caed027a4a3ed0a0c6f16b75cd9a43d5cd4309163a2e6011941b31dbfe8f9a85"
+  }
+}

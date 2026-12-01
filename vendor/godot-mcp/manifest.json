@@ -1,0 +1,26 @@
+{
+  "repository": "https://github.com/tugcantopaloglu/godot-mcp",
+  "commit": "48ab61c7804eb86e681d0ee49695cced5932f7e4",
+  "license": "MIT",
+  "note": "Vendorizzati LICENSE, package.json, scripts/build.js e src/ (inclusi gli script GDScript godot_operations.gd, mcp_interaction_server.gd, validate_script.gd). Esclusi tests/ e node_modules/. Runtime compilato in ~/.local/share/hyperspace-tools/godot-mcp con symlink in ~/.npm-global/bin/godot-mcp.",
+  "files": {
+    "LICENSE": "0e193f5981ea870307b160494eabd8fecf5fcbf207495f4fb8024d18cce4bf34",
+    "README.md": "39f57342d77de7894fd4bc42b555a510f2ec4a2d1159eaf79d92d2b5aa24d1d2",
+    "package.json": "66d11929bf97b73c9e993dbbd4b5e581026d406dc4a5315da7452b6d7435ca1f",
+    "package-lock.json": "886ea0962fb3de5f35d71bc9562c980dfc36cf8f9e6cec8fd78c2c58bc00f9e9",
+    "tsconfig.json": "cfc9293aabe612f8adb51e7a4d4075d60934ee1fc10704555215c208854a48dc",
+    "server.json": "217cdb03718efab01a5ceabc53f9f23d80ee1bad14d22bb462dcdcf59a6fb58c",
+    "scripts/build.js": "f8cd2e4fd1ecb0b32e5696d3254a4b41893f6e680ee32d70c96dbf87395ec3aa",
+    "src/file-lines.ts": "e0320aa3b9db2b050adbf36fe0f41749e4e8c08f86fd52d9c348f48a772cc228",
+    "src/index.ts": "f144cd9e2b26153b7cffcc08ac18a72d291b541e16b5430c4d685a49608961da",
+    "src/logs.ts": "8c0d88687f66ed8e35914990817cbe14ecfb36833fb0ad651e1cf20cd17965fd",
+    "src/project-config.ts": "2ae5a6c3960d6abc3827f9145cc246471b3451ff740271e2d4b8589efc0476a7",
+    "src/project-search.ts": "b543c22fc9b4d9e88976adc20aad7bfe0435fef2acf024d3d2b8ac577b3af437",
+    "src/security.ts": "4214c7213829c747b851e6fb6cbb3a72cfe06d9d544fe142db7742ed8321a74e",
+    "src/utils.ts": "12cabd1b0815a40dac3af3250a39c4e661de94fa05224dfd5f99c418da6290fb",
+    "src/scripts/godot_operations.gd": "d1934ee6be4401eb00bc8985843eabc572e3609405dc0730e15a246e9e32265f",
+    "src/scripts/godot_operations.gd.uid": "4b342705ce93a76d2f84202eaae66c2f440ac7a6a7596daeb8b890cc72844401",
+    "src/scripts/mcp_interaction_server.gd": "1bbd121cd3f2543c48ff58a025a6371fa244c9c87a956cec9d4ff111a174e5dc",
+    "src/scripts/validate_script.gd": "82abf9c73eb05acd2888542580cc16aa2d4a8bad3b70ae35197576f7503b4288"
+  }
+}
