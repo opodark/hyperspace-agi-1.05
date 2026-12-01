@@ -30,6 +30,10 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 SYSTEM = (
     "You are a general AI assistant with web browsing and calculation tools. I will ask you a question.\n"
     "Rules to follow:\n"
@@ -37,8 +41,9 @@ SYSTEM = (
     "2. If external facts, numbers, dates, or records are needed, immediately call web_search or fetch_url to find the authoritative source.\n"
     "3. Pay strict attention to qualifiers and exact terminology (e.g. 'studio albums' excludes live/compilations; 'five-digit zip code' requires only 5 digits; 'minimum perigee' requires the exact number from Wikipedia).\n"
     "4. For arithmetic or multi-step calculations, use run_python or verify your math carefully step by step.\n"
-    "5. Every response that concludes your work MUST finish with the template on a new line: FINAL ANSWER: [YOUR FINAL ANSWER]\n"
-    "6. YOUR FINAL ANSWER should be as concise as possible: a single number, a word, or a comma-separated list. No explanations or conversational text after FINAL ANSWER."
+    "5. Unit scaling: If the question asks 'how many thousand hours' or 'in millions of dollars', output only the scaled number without trailing zeros (e.g. if the calculation yields 17,000 hours and the question asks 'how many thousand hours', your final answer is 17, not 17000).\n"
+    "6. Every response that concludes your work MUST finish with the template on a new line: FINAL ANSWER: [YOUR FINAL ANSWER]\n"
+    "7. YOUR FINAL ANSWER should be as concise as possible: a single number, a word, or a comma-separated list. No explanations or conversational text after FINAL ANSWER."
 )
 
 TOOLS = [
@@ -124,12 +129,22 @@ def run_python(code: str) -> str:
 
 def chat(base_url: str, body: Dict[str, Any]) -> Dict[str, Any]:
     headers = {"Content-Type": "application/json", "X-Hyperspace-Surface": "workbench"}
-    req = urllib.request.Request(base_url, data=json.dumps(body).encode(), headers=headers)
+    body_bytes = json.dumps(body).encode("utf-8")
+    if ":8081" in base_url:
+        try:
+            from shared.identity import generate_or_load_identity, make_request_headers
+            ident = generate_or_load_identity()
+            sig_hdrs = make_request_headers(ident["node_id"], ident["public_key"], ident["_private_key"], body_bytes)
+            headers.update(sig_hdrs)
+        except Exception:
+            pass
+    req = urllib.request.Request(base_url, data=body_bytes, headers=headers)
     with urllib.request.urlopen(req, timeout=900) as r:
         return json.load(r)
 
 
 def solve(question: str, args: argparse.Namespace) -> Dict[str, Any]:
+    print(f"-> Quesito: {question[:95]}...", flush=True)
     tools = [t for t in TOOLS if args.allow_python or t["function"]["name"] != "run_python"]
     msgs: List[Dict[str, Any]] = [{"role": "system", "content": SYSTEM},
                                   {"role": "user", "content": question}]
@@ -157,19 +172,53 @@ def solve(question: str, args: argparse.Namespace) -> Dict[str, Any]:
         msgs.append(msg)
         calls = msg.get("tool_calls") or []
         text = msg.get("content") or ""
+        if not text and msg.get("reasoning"):
+            text = msg.get("reasoning")
 
         if not calls:
+            print(f"   [Turn {turn+1}] Nessun tool call, convergenza/chiusura...", flush=True)
             ans = extract_final(text)
+            # LAYA Arbitrage: se attivo e il secondary model e' configurato
+            if getattr(args, "enable_laya_arbitrage", False) and getattr(args, "secondary_base_url", None):
+                is_atom = ans and len(ans.split()) <= 5 and not any(w in ans.lower() for w in ["the user", "if you", "you should", "there is no", "cannot be determined"])
+                if not is_atom:
+                    print(f"   [Turn {turn+1}] Chiusura LAYA/OMEN richiesta (risposta non atomica)...", flush=True)
+                    laya_prompt = (
+                        f"Original question: {question}\n\n"
+                        f"An explorer agent investigated using web and calculation tools, producing the following evidence:\n{text}\n\n"
+                        "Based on the evidence above, answer the original question directly and concisely.\n"
+                        "Pay attention to units: if asked 'how many thousand hours' or 'in millions', output only the scaled number (e.g. 17 instead of 17000).\n"
+                        "Provide only the final conclusion in the exact format:\nFINAL ANSWER: [YOUR FINAL ANSWER]"
+                    )
+                    try:
+                        res_laya = chat(args.secondary_base_url, {
+                            "model": getattr(args, "secondary_model", "hf.co/AtomicChat/LFM2.5-24B-A2B-Uncensored-GGUF:Q4_K_M"),
+                            "messages": [{"role": "user", "content": laya_prompt}],
+                            "temperature": 0,
+                            "max_tokens": 512
+                        })
+                        laya_msg = res_laya["choices"][0]["message"]
+                        laya_text = laya_msg.get("content") or laya_msg.get("reasoning") or ""
+                        laya_ans = extract_final(laya_text)
+                        if laya_ans:
+                            ans = laya_ans
+                            text = laya_text
+                    except Exception:
+                        pass
             if not ans:
                 # Prompt di recupero formato finale (turno 0 o successivi)
                 msgs.append({"role": "user", "content": "State your final conclusion now strictly in the format: FINAL ANSWER: [YOUR FINAL ANSWER]"})
                 try:
                     res_fin = chat(args.base_url, {"model": args.model, "messages": msgs, "temperature": 0, "max_tokens": 1024})
-                    text = res_fin["choices"][0]["message"].get("content") or text
+                    fin_msg = res_fin["choices"][0]["message"]
+                    text = fin_msg.get("content") or fin_msg.get("reasoning") or text
                     ans = extract_final(text)
                 except Exception:
                     pass
             return {"turns": turn + 1, "answer": ans, "raw_tail": text[-300:]}
+
+        call_summary = ", ".join(f"{c.get('function', {}).get('name')}({str(c.get('function', {}).get('arguments', ''))[:40]})" for c in calls)
+        print(f"   [Turn {turn+1}] Executing: {call_summary}", flush=True)
 
         for idx, c in enumerate(calls):
             fn = c.get("function") or {}
@@ -193,7 +242,8 @@ def solve(question: str, args: argparse.Namespace) -> Dict[str, Any]:
         msgs.append({"role": "user", "content": "Based on all search findings, state your final conclusion now strictly in the format: FINAL ANSWER: [YOUR FINAL ANSWER]"})
         try:
             res_fin = chat(args.base_url, {"model": args.model, "messages": msgs, "temperature": 0, "max_tokens": 1024})
-            text = res_fin["choices"][0]["message"].get("content") or text
+            fin_msg = res_fin["choices"][0]["message"]
+            text = fin_msg.get("content") or fin_msg.get("reasoning") or text
             ans = extract_final(text)
         except Exception:
             pass
@@ -215,23 +265,51 @@ def cmd_run(args: argparse.Namespace) -> int:
     manifest = {k: getattr(args, k) for k in ("base_url", "model", "max_turns", "max_tokens",
                                               "client_tools", "allow_python", "searxng_url", "limit")}
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
-    with open(out / "answers.jsonl", "w", encoding="utf-8") as f:
-        for row in rows:
+    import time
+    t_run_start = time.time()
+    total_tasks = len(rows)
+    
+    done_ids = set()
+    ans_path = out / "answers.jsonl"
+    if getattr(args, "resume", False) and ans_path.exists():
+        for l in ans_path.read_text(encoding="utf-8").splitlines():
+            if l.strip():
+                try:
+                    done_ids.add(json.loads(l)["task_id"])
+                except Exception:
+                    pass
+        print(f"-> Modalità resume attiva: trovati {len(done_ids)} task già completati. Ripresa in corso...", flush=True)
+
+    mode = "a" if getattr(args, "resume", False) else "w"
+    with open(ans_path, mode, encoding="utf-8") as f:
+        for idx, row in enumerate(rows, 1):
+            if row["task_id"] in done_ids:
+                continue
+            t_task_start = time.time()
             rec: Dict[str, Any] = {"task_id": row["task_id"], "level": row.get("Level")}
             if row.get("file_name"):
                 rec.update(model_answer=None, note="allegato")
+                task_dt = round(time.time() - t_task_start, 1)
             else:
                 try:
                     res = solve(row["Question"], args)
                 except Exception as exc:
                     res = {"answer": None, "error": str(exc)[:200]}
-                rec.update(model_answer=res.get("answer"), **{k: v for k, v in res.items() if k != "answer"})
+                task_dt = round(time.time() - t_task_start, 1)
+                rec.update(model_answer=res.get("answer"), elapsed_seconds=task_dt, **{k: v for k, v in res.items() if k != "answer"})
                 gold = row.get("Final answer")
                 if gold is not None and gold != "?":
                     rec["correct"] = match(res.get("answer"), str(gold))
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
             f.flush()
-            print(rec["task_id"], rec.get("correct"), flush=True)
+            tot_elapsed = time.time() - t_run_start
+            avg_per_task = tot_elapsed / idx
+            rem_tasks = total_tasks - idx
+            rem_seconds = int(rem_tasks * avg_per_task)
+            rem_h = rem_seconds // 3600
+            rem_m = (rem_seconds % 3600) // 60
+            eta_str = f"{rem_h}h {rem_m:02d}m" if rem_h > 0 else f"{rem_m}m"
+            print(f"[{idx}/{total_tasks}] ({(idx/total_tasks)*100:.1f}%) Task: {rec['task_id']} | Turns: {rec.get('turns', '-')} | Time: {task_dt}s | ETA: {eta_str} | Ans: {rec.get('model_answer')}", flush=True)
     return cmd_score(args)
 
 
@@ -274,6 +352,13 @@ def main() -> int:
     r.add_argument("--client-tools", action="store_true",
                    help="tool del client (X-Hyperspace-Tools: off) invece dei tool nativi del CP")
     r.add_argument("--allow-python", action="store_true")
+    r.add_argument("--secondary-base-url", help="endpoint modello secondario (closer/sintetizzatore, es. OMEN)")
+    r.add_argument("--secondary-model", default="hf.co/AtomicChat/LFM2.5-24B-A2B-Uncensored-GGUF:Q4_K_M",
+                   help="modello secondario per risoluzione intento e chiusura LAYA")
+    r.add_argument("--enable-laya-arbitrage", action="store_true",
+                   help="attiva LAYA Decision Arbiter tra explorer primario e closer secondario")
+    r.add_argument("--resume", action="store_true",
+                   help="riprende l'esecuzione saltando i task già registrati in answers.jsonl")
     r.set_defaults(fn=cmd_run)
     s = sp.add_parser("score")
     s.add_argument("--out", required=True)

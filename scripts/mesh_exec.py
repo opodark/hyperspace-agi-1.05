@@ -16,6 +16,7 @@ Uso:
 from __future__ import annotations
 
 import argparse
+import email.utils
 import json
 import os
 from pathlib import Path
@@ -50,6 +51,45 @@ def resolve_endpoint(target: str) -> str:
     return f"http://{cleaned}:8081"
 
 
+def _send_signed_request(endpoint: str, command: str, timeout: float, cwd: str, identity: dict, time_offset: float = 0.0) -> dict:
+    url = f"{endpoint}/shell/exec"
+    ts_val = int(time.time() + time_offset)
+    payload_data = {
+        "command": command,
+        "timeout": timeout,
+        "cwd": cwd,
+        "pubkey": identity["public_key"],
+        "node_id": identity["node_id"],
+        "timestamp": ts_val,
+    }
+    signed_payload = sign_message(payload_data, identity["_private_key"])
+    body_bytes = json.dumps(signed_payload).encode("utf-8")
+
+    # Manually compute headers with adjusted timestamp if offset != 0
+    import hashlib, base64
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.hazmat.primitives import hashes
+    body_hash = hashlib.sha256(body_bytes).digest()
+    to_sign = (str(ts_val).encode() + b":") + body_hash
+    sig = identity["_private_key"].sign(to_sign, ec.ECDSA(hashes.SHA256()))
+
+    headers = {
+        "X-Node-Id": identity["node_id"],
+        "X-Node-Pubkey": identity["public_key"],
+        "X-Node-Timestamp": str(ts_val),
+        "X-Node-Signature": base64.b64encode(sig).decode(),
+        "Content-Type": "application/json",
+    }
+
+    req = urllib.request.Request(url, data=body_bytes, headers=headers, method="POST")
+    t0 = time.perf_counter()
+    with urllib.request.urlopen(req, timeout=timeout + 5) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+        data["http_code"] = resp.getcode()
+        data["roundtrip_ms"] = round((time.perf_counter() - t0) * 1000.0, 2)
+        return data
+
+
 def execute_remote_cmd(
     endpoint: str,
     command: str,
@@ -57,36 +97,22 @@ def execute_remote_cmd(
     cwd: str = "",
 ) -> dict:
     identity = generate_or_load_identity()
-    url = f"{endpoint}/shell/exec"
-
-    payload_data = {
-        "command": command,
-        "timeout": timeout,
-        "cwd": cwd,
-        "pubkey": identity["public_key"],
-        "node_id": identity["node_id"],
-        "timestamp": int(time.time()),
-    }
-    signed_payload = sign_message(payload_data, identity["_private_key"])
-    body_bytes = json.dumps(signed_payload).encode("utf-8")
-
-    headers = make_request_headers(
-        node_id=identity["node_id"],
-        pubkey_hex=identity["public_key"],
-        private_key=identity["_private_key"],
-        body=body_bytes,
-    )
-    headers["Content-Type"] = "application/json"
-
-    req = urllib.request.Request(url, data=body_bytes, headers=headers, method="POST")
-    t0 = time.perf_counter()
     try:
-        with urllib.request.urlopen(req, timeout=timeout + 5) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-            data["http_code"] = resp.getcode()
-            data["roundtrip_ms"] = round((time.perf_counter() - t0) * 1000.0, 2)
-            return data
+        return _send_signed_request(endpoint, command, timeout, cwd, identity, time_offset=0.0)
     except urllib.error.HTTPError as err:
+        if err.code == 401:
+            # Check clock skew by probing /health Date header
+            try:
+                probe_req = urllib.request.Request(f"{endpoint}/health")
+                with urllib.request.urlopen(probe_req, timeout=3.0) as resp:
+                    date_hdr = resp.headers.get("Date")
+                    if date_hdr:
+                        node_time = email.utils.parsedate_to_datetime(date_hdr).timestamp()
+                        offset = node_time - time.time()
+                        if abs(offset) > 10:
+                            return _send_signed_request(endpoint, command, timeout, cwd, identity, time_offset=offset)
+            except Exception:
+                pass
         err_body = err.read().decode("utf-8", errors="replace")
         return {
             "error": f"HTTP {err.code}: {err_body}",

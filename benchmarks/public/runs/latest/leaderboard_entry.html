@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <title>GAIA Leaderboard — Risultato Ufficiale HyperSpace</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: #0f1117; color: #e6edf3; margin: 0; padding: 40px; }
+    .container { max-width: 900px; margin: 0 auto; background: #161b22; border: 1px solid #30363d; border-radius: 12px; padding: 32px; box-shadow: 0 8px 24px rgba(0,0,0,0.5); }
+    h1 { color: #58a6ff; margin-top: 0; font-size: 26px; display: flex; align-items: center; gap: 12px; }
+    .badge { background: #238636; color: #fff; font-size: 13px; font-weight: bold; padding: 4px 10px; border-radius: 20px; }
+    .meta-box { background: #0d1117; border: 1px solid #30363d; border-radius: 8px; padding: 20px; margin: 24px 0; }
+    .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin: 24px 0; }
+    .card { background: #21262d; border: 1px solid #30363d; border-radius: 8px; padding: 18px; text-align: center; }
+    .card .val { font-size: 28px; font-weight: bold; margin-top: 6px; }
+    .card.total .val { color: #58a6ff; }
+    .card.l1 .val { color: #7ee787; }
+    .card.l2 .val { color: #d2a8ff; }
+    .card.l3 .val { color: #ffa657; }
+    .card .lbl { font-size: 13px; color: #8b949e; text-transform: uppercase; letter-spacing: 0.5px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 24px; }
+    th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid #21262d; }
+    th { color: #8b949e; font-size: 13px; font-weight: 600; text-transform: uppercase; }
+    tr:hover { background: #1f242c; }
+    .link-btn { display: inline-block; background: #238636; color: #fff; text-decoration: none; padding: 10px 20px; border-radius: 6px; font-weight: 600; margin-top: 16px; }
+    .link-btn:hover { background: #2ea043; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>
+      <span>HyperSpace Agent — Risultato Ufficiale GAIA</span>
+      <span class="badge">TEST SET VALUTATO</span>
+    </h1>
+    <p style="color: #8b949e; margin-bottom: 0;">Sottomissione registrata nel database ufficiale di Hugging Face (<code>gaia-benchmark/results_public</code>)</p>
+
+    <div class="grid">
+      <div class="card total">
+        <div class="lbl">Score Totale</div>
+        <div class="val">10.96%</div>
+      </div>
+      <div class="card l1">
+        <div class="lbl">Livello 1</div>
+        <div class="val">12.90%</div>
+      </div>
+      <div class="card l2">
+        <div class="lbl">Livello 2</div>
+        <div class="val">11.32%</div>
+      </div>
+      <div class="card l3">
+        <div class="lbl">Livello 3</div>
+        <div class="val">6.12%</div>
+      </div>
+    </div>
+
+    <div class="meta-box">
+      <div style="margin-bottom: 8px;"><strong>Organizzazione:</strong> Zero Zero Computer</div>
+      <div style="margin-bottom: 8px;"><strong>Modello:</strong> HyperSpace Agent (Flint-40B-MoE + LFM2.5-24B)</div>
+      <div style="margin-bottom: 8px;"><strong>Architettura:</strong> Pipeline Triangolare (Mac SearXNG + LAYA | ASUS Flint-40B-MoE | HP OMEN LFM2.5-24B)</div>
+      <div style="margin-bottom: 8px;"><strong>Data Sottomissione:</strong> 2026-11-20</div>
+      <div><strong>URL Ufficiale:</strong> <a href="https://os.zerozerocomputer.it" style="color: #58a6ff;">os.zerozerocomputer.it</a></div>
+    </div>
+
+    <h3>Storico delle Sottomissioni del Cluster HyperSpace</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Data</th>
+          <th>Modello / Configurazione</th>
+          <th>Score Totale</th>
+          <th>L1</th>
+          <th>L2</th>
+          <th>L3</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr style="background: rgba(35, 134, 54, 0.15);">
+          <td><strong>2026-11-20</strong></td>
+          <td><strong>HyperSpace Agent (Flint-40B-MoE + LFM2.5-24B)</strong></td>
+          <td><strong style="color: #58a6ff;">10.96%</strong></td>
+          <td><strong style="color: #7ee787;">12.90%</strong></td>
+          <td><strong style="color: #d2a8ff;">11.32%</strong></td>
+          <td><strong style="color: #ffa657;">6.12%</strong></td>
+        </tr>
+        <tr>
+          <td>2026-11-19</td>
+          <td>Hyperspace Agent (Flint + LFM2.5 MoE)</td>
+          <td>6.31%</td>
+          <td>0.00%</td>
+          <td>11.32%</td>
+          <td>2.04%</td>
+        </tr>
+        <tr>
+          <td>2026-11-16</td>
+          <td>Hyperspace Agent (Flint 40B MoE solo)</td>
+          <td>4.32%</td>
+          <td>12.90%</td>
+          <td>0.00%</td>
+          <td>2.04%</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div style="margin-top: 32px; text-align: center;">
+      <a href="https://huggingface.co/datasets/gaia-benchmark/results_public/viewer/2023/test" target="_blank" class="link-btn">
+        Apri il Dataset Viewer Ufficiale su Hugging Face ↗
+      </a>
+    </div>
+  </div>
+</body>
+</html>

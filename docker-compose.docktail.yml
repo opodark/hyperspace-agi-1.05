@@ -1,0 +1,55 @@
+# Estensione modulare per esporre i servizi containerizzati di HyperSpace
+# direttamente come Tailscale Services tramite DockTail (senza port mapping host).
+#
+# Prerequisiti:
+#   1. Creare un OAuth Client in Tailscale Admin Console (con permessi Services:Write, Devices Core:Write)
+#   2. Configurare TAILSCALE_OAUTH_CLIENT_ID e TAILSCALE_OAUTH_CLIENT_SECRET nel file .env
+#   3. Avviare con:
+#      docker compose -f docker-compose.windows.yml -f docker-compose.docktail.yml up -d
+#      (oppure su Linux: docker compose -f docker-compose.yml -f docker-compose.docktail.yml up -d)
+
+services:
+  docktail:
+    image: ghcr.io/marvinvr/docktail:latest
+    container_name: hyperspace-docktail
+    restart: ${RESTART_POLICY:-unless-stopped}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    environment:
+      - TAILSCALE_OAUTH_CLIENT_ID=${TAILSCALE_OAUTH_CLIENT_ID:?Set TAILSCALE_OAUTH_CLIENT_ID in .env}
+      - TAILSCALE_OAUTH_CLIENT_SECRET=${TAILSCALE_OAUTH_CLIENT_SECRET:?Set TAILSCALE_OAUTH_CLIENT_SECRET in .env}
+
+  # Gateway principale di HyperSpace (espone l'API mesh/reverse proxy su Tailscale)
+  hyperspace-gateway:
+    labels:
+      - "docktail.service.enable=true"
+      - "docktail.service.name=gateway"
+      - "docktail.service.port=8088"
+
+  # Interfaccia Chat Open WebUI
+  open-webui:
+    labels:
+      - "docktail.service.enable=true"
+      - "docktail.service.name=chat"
+      - "docktail.service.port=8080"
+
+  # IDE / Code Server (se attivo)
+  hyperspace-ide:
+    labels:
+      - "docktail.service.enable=true"
+      - "docktail.service.name=ide"
+      - "docktail.service.port=8080"
+
+  # Motore di ricerca locale SearXNG (se attivo)
+  hyperspace-searxng:
+    labels:
+      - "docktail.service.enable=true"
+      - "docktail.service.name=search"
+      - "docktail.service.port=8080"
+
+  # Web Node statico browser
+  hyperspace-web-node:
+    labels:
+      - "docktail.service.enable=true"
+      - "docktail.service.name=webnode"
+      - "docktail.service.port=80"
