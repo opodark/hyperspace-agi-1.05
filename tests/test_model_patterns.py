@@ -52,7 +52,9 @@ class ToolCapablePatternTests(unittest.TestCase):
         s = _load()
         for model in ("qwen3:8b", "gemma4:e4b", "huihui_ai/gemma-4-abliterated:12b",
                       "🕸️ huihui_ai/gemma-4-abliterated:12b", "deepseek-r1:8b",
-                      "llama3.1:8b", "phi4:14b"):
+                      "llama3.1:8b", "phi4:14b",
+                      "hf.co/unsloth/Inkling-2-Mini-GGUF:UD-Q4_K_M",
+                      "inkling-2-mini:latest", "lfm24b-clean:latest"):
             self.assertTrue(s["_model_supports_tools"](model), model)
 
     def test_vision_variants_are_excluded(self):

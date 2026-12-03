@@ -1,49 +1,67 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""gaia_bench.py — runner minimale GAIA (validazione) sul Control Plane HyperSpace.
+"""gaia_bench.py — runner GAIA (validazione e test, incluso L3 multimodale) per HyperSpace.
 
 GAIA e' gated: il file con le domande va scaricato a mano (account Hugging Face che
 accetta le condizioni) e NON si ripubblica. Questo script lo legge da un percorso locale
 e scrive solo task_id, risposta e punteggio: mai il testo delle domande.
 
-    python3 scripts/gaia_bench.py run --data /percorso/validation/metadata.jsonl \
-        --base-url http://100.104.238.125:8085/v1/chat/completions --model flint:latest \
-        --out benchmarks/public/runs/<data>/gaia_validation --limit 5
-    python3 scripts/gaia_bench.py score --out benchmarks/public/runs/<data>/gaia_validation
+    python3 scripts/gaia_bench.py run --data ~/datasets/gaia/2023/validation/metadata.jsonl \
+        --base-url http://100.64.31.18:11434/v1/chat/completions \
+        --model hf.co/unsloth/Inkling-2-Mini-GGUF:UD-Q4_K_M \
+        --out benchmarks/public/runs/latest/gaia_val_l3 --level 3 --allow-python
 
-Di default i tool li esegue il CP (nativi, surface=workbench). Con --client-tools si usano
-invece quelli del client (header X-Hyperspace-Tools: off, il CP non ne inietta): web_search (SearXNG, --searxng-url), fetch_url e,
-solo con --allow-python, run_python (sottoprocesso isolato, timeout, cartella temporanea).
-Gli allegati (file_name) non sono gestiti: quelle domande vengono marcate "allegato".
-Solo libreria standard.
+    HF_TOKEN=hf_... python3 scripts/gaia_bench.py download-attachments --root ~/datasets/gaia
+    python3 scripts/gaia_bench.py score --out benchmarks/public/runs/latest/gaia_val_l3
+
+Di default i tool li esegue il CP (nativi, surface=workbench) oppure in locale dal client
+(--client-tools o chiamata diretta a Ollama/OpenAI-compatible): web_search (SearXNG),
+fetch_url (Scrapling core senza bypass anti-bot + fallback regex), inspect_image (VLM) e,
+con --allow-python, run_python (sottoprocesso isolato con copia read-only dell'allegato).
 """
 from __future__ import annotations
 
 import argparse
+import base64
 import json
+import mimetypes
+import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
+import urllib.error
 import urllib.parse
 import urllib.request
+import zipfile
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp"}
+VIDEO_EXTS = {".mov", ".mp4", ".mkv", ".webm"}
+OFFICE_EXTS = {".xlsx", ".docx", ".pptx"}
+TEXT_EXTS = {".csv", ".txt", ".xml", ".json", ".jsonld", ".md", ".py", ".log", ".html", ".htm"}
+VISION_MODEL_HINTS = ("inkling", "vl", "gemma4", "gemma-4", "qwen3.5", "llava", "pixtral")
+
+SCRAPLING_SCRIPT = ROOT / "scripts" / "diagnostics" / "scrapling_extract.py"
+SCRAPLING_PY = Path.home() / ".local" / "share" / "hyperspace-tools" / "scrapling-venv" / "bin" / "python"
+
 SYSTEM = (
-    "You are a general AI assistant with web browsing and calculation tools. I will ask you a question.\n"
+    "You are a general AI assistant with web browsing, document/image inspection, and calculation tools. I will ask you a question.\n"
     "Rules to follow:\n"
     "1. Never ask the user for clarification. All questions are complete and must be answered autonomously.\n"
     "2. If external facts, numbers, dates, or records are needed, immediately call web_search or fetch_url to find the authoritative source.\n"
     "3. Pay strict attention to qualifiers and exact terminology (e.g. 'studio albums' excludes live/compilations; 'five-digit zip code' requires only 5 digits; 'minimum perigee' requires the exact number from Wikipedia).\n"
-    "4. For arithmetic or multi-step calculations, use run_python or verify your math carefully step by step.\n"
-    "5. Unit scaling: If the question asks 'how many thousand hours' or 'in millions of dollars', output only the scaled number without trailing zeros (e.g. if the calculation yields 17,000 hours and the question asks 'how many thousand hours', your final answer is 17, not 17000).\n"
-    "6. Every response that concludes your work MUST finish with the template on a new line: FINAL ANSWER: [YOUR FINAL ANSWER]\n"
-    "7. YOUR FINAL ANSWER should be as concise as possible: a single number, a word, or a comma-separated list. No explanations or conversational text after FINAL ANSWER."
+    "4. If an image, video frame, or file attachment is provided, inspect it carefully (using inspect_image or run_python on ATTACHMENT_FILE when available).\n"
+    "5. For arithmetic or multi-step calculations, use run_python or verify your math carefully step by step.\n"
+    "6. Unit scaling: If the question asks 'how many thousand hours' or 'in millions of dollars', output only the scaled number without trailing zeros (e.g. if the calculation yields 17,000 hours and the question asks 'how many thousand hours', your final answer is 17, not 17000).\n"
+    "7. Every response that concludes your work MUST finish with the template on a new line: FINAL ANSWER: [YOUR FINAL ANSWER]\n"
+    "8. YOUR FINAL ANSWER should be as concise as possible: a single number, a word, or a comma-separated list. No explanations or conversational text after FINAL ANSWER."
 )
 
 TOOLS = [
@@ -51,11 +69,16 @@ TOOLS = [
         "name": "web_search", "description": "Search the web (SearXNG). Returns titles, URLs and snippets.",
         "parameters": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}}},
     {"type": "function", "function": {
-        "name": "fetch_url", "description": "Download a web page and return its text (truncated).",
+        "name": "fetch_url", "description": "Download a web page and return its text/Markdown (truncated).",
         "parameters": {"type": "object", "properties": {"url": {"type": "string"}}, "required": ["url"]}}},
     {"type": "function", "function": {
-        "name": "run_python", "description": "Run a short Python 3 script, return stdout/stderr.",
+        "name": "run_python",
+        "description": "Run a short Python 3 script, return stdout/stderr. If the task has an attachment, it is copied into the working directory under env var ATTACHMENT_FILE (and ATTACHMENT_PATH).",
         "parameters": {"type": "object", "properties": {"code": {"type": "string"}}, "required": ["code"]}}},
+    {"type": "function", "function": {
+        "name": "inspect_image",
+        "description": "Inspect attached image(s) or video keyframes with a vision model to read text, numbers, charts, or visual details.",
+        "parameters": {"type": "object", "properties": {"prompt": {"type": "string"}}, "required": ["prompt"]}}},
 ]
 
 
@@ -93,9 +116,177 @@ def match(pred: Optional[str], gold: str) -> bool:
     return _norm(pred) == _norm(gold)
 
 
+def _find_officecli_bin() -> Optional[str]:
+    candidates = [
+        os.environ.get("OFFICECLI_BIN", ""),
+        "/Users/opo/.npm-global/bin/officecli",
+        shutil.which("officecli") or "",
+    ]
+    for c in candidates:
+        if c and Path(c).is_file():
+            return c
+    return None
+
+
+def _model_supports_inline_vision(model_name: str, inline_flag: bool = False) -> bool:
+    if inline_flag:
+        return True
+    low = (model_name or "").lower()
+    return any(h in low for h in VISION_MODEL_HINTS)
+
+
+def resolve_attachment_path(row: Dict[str, Any], attachments_dir: Optional[Path]) -> Optional[Path]:
+    """Cerca il file allegato sul disco provando sia `file_path` che `file_name`."""
+    file_name = (row.get("file_name") or "").strip()
+    file_path = (row.get("file_path") or "").strip()
+    if not file_name and not file_path:
+        return None
+    base = attachments_dir or Path(".")
+    candidates: List[Path] = []
+    for raw in (file_path, file_name):
+        if not raw:
+            continue
+        p = Path(raw)
+        if p.is_absolute():
+            candidates.append(p)
+        else:
+            candidates.append(base / p)
+            candidates.append(base / p.name)
+            candidates.append(base / "files" / p.name)
+    for cand in candidates:
+        if cand.is_file():
+            return cand
+    return None
+
+
+def build_image_data_uri(image_path: Path, max_bytes: int = 4 * 1024 * 1024) -> str:
+    """Codifica un'immagine in data URI base64; su macOS ridimensiona con `sips` se supera `max_bytes`."""
+    data = image_path.read_bytes()
+    ext = image_path.suffix.lower()
+    mime, _ = mimetypes.guess_type(str(image_path))
+    if not mime or not mime.startswith("image/"):
+        mime = "image/png" if ext == ".png" else "image/jpeg"
+
+    if len(data) > max_bytes and sys.platform == "darwin" and shutil.which("sips"):
+        with tempfile.TemporaryDirectory() as td:
+            out_jpg = Path(td) / "resized.jpg"
+            r = subprocess.run(
+                ["sips", "-Z", "1600", "-s", "format", "jpeg", "-s", "formatOptions", "85",
+                 str(image_path), "--out", str(out_jpg)],
+                capture_output=True, text=True, timeout=20,
+            )
+            if r.returncode == 0 and out_jpg.is_file():
+                data = out_jpg.read_bytes()
+                mime = "image/jpeg"
+
+    encoded = base64.b64encode(data).decode("ascii")
+    return f"data:{mime};base64,{encoded}"
+
+
+def extract_video_keyframes(video_path: Path, max_frames: int = 4) -> List[str]:
+    """Estrae fino a `max_frames` keyframe PNG in data URI da un video con `ffmpeg`."""
+    ffmpeg_bin = shutil.which("ffmpeg") or ("/opt/homebrew/bin/ffmpeg" if Path("/opt/homebrew/bin/ffmpeg").is_file() else None)
+    if not ffmpeg_bin:
+        return []
+    with tempfile.TemporaryDirectory() as td:
+        pattern = str(Path(td) / "frame_%02d.png")
+        r = subprocess.run(
+            [
+                ffmpeg_bin, "-y", "-i", str(video_path),
+                "-vf", "fps=1/2,scale='min(1280,iw)':-2",
+                "-frames:v", str(max_frames),
+                pattern,
+            ],
+            capture_output=True, text=True, timeout=45,
+        )
+        if r.returncode != 0:
+            return []
+        uris: List[str] = []
+        for frame in sorted(Path(td).glob("frame_*.png"))[:max_frames]:
+            uris.append(build_image_data_uri(frame))
+        return uris
+
+
+def _extract_pdf_text(pdf_path: Path, max_chars: int = 6000) -> str:
+    try:
+        import pypdf  # type: ignore
+        reader = pypdf.PdfReader(str(pdf_path))
+        chunks = [page.extract_text() or "" for page in reader.pages[:20]]
+        txt = "\n\n".join(c for c in chunks if c.strip())
+        if txt.strip():
+            return txt[:max_chars]
+    except Exception:
+        pass
+    if shutil.which("pdftotext"):
+        r = subprocess.run(["pdftotext", str(pdf_path), "-"], capture_output=True, text=True, timeout=20)
+        if r.returncode == 0 and r.stdout.strip():
+            return r.stdout[:max_chars]
+    return "[PDF allegato: usa run_python per ispezionare il file ATTACHMENT_FILE]"
+
+
+def prepare_attachment_context(attachment_path: Path) -> Tuple[str, List[str]]:
+    """Prepara contesto testuale e lista di image data-URI dall'allegato."""
+    ext = attachment_path.suffix.lower()
+    image_uris: List[str] = []
+    notes: List[str] = [f"Attachment filename: {attachment_path.name} ({attachment_path.stat().st_size} bytes, type={ext or 'unknown'})"]
+
+    if ext in IMAGE_EXTS:
+        image_uris.append(build_image_data_uri(attachment_path))
+        notes.append("The image is attached visually; examine it carefully and use inspect_image or run_python if measurements/crops are needed.")
+    elif ext in VIDEO_EXTS:
+        image_uris = extract_video_keyframes(attachment_path, max_frames=4)
+        if image_uris:
+            notes.append(f"Extracted {len(image_uris)} keyframe images from video attachment.")
+        else:
+            notes.append("Video attachment could not be sampled with ffmpeg; inspect metadata via run_python.")
+    elif ext in OFFICE_EXTS:
+        oc_bin = _find_officecli_bin()
+        if oc_bin:
+            env = {**os.environ, "OFFICECLI_NO_AUTO_RESIDENT": "1", "DISABLE_TELEMETRY": "1"}
+            r = subprocess.run([oc_bin, "view", str(attachment_path), "text"], capture_output=True, text=True, env=env, timeout=30)
+            if r.returncode == 0 and r.stdout.strip():
+                notes.append("OfficeCLI extracted text:\n" + r.stdout[:6000])
+            else:
+                notes.append("Use run_python with zipfile/xml.etree on ATTACHMENT_FILE to inspect Office document.")
+        else:
+            notes.append("Office attachment present as ATTACHMENT_FILE in run_python.")
+    elif ext == ".pdf":
+        notes.append("PDF extract:\n" + _extract_pdf_text(attachment_path))
+    elif ext in TEXT_EXTS:
+        txt = attachment_path.read_text(encoding="utf-8", errors="replace")
+        notes.append("File preview (first 5000 chars):\n" + txt[:5000])
+    elif ext == ".zip":
+        try:
+            with zipfile.ZipFile(attachment_path) as zf:
+                names = zf.namelist()[:60]
+            notes.append("ZIP contents:\n" + "\n".join(f"- {n}" for n in names))
+        except Exception as exc:
+            notes.append(f"ZIP inspection failed: {exc}")
+    else:
+        notes.append("Binary or custom attachment available as ATTACHMENT_FILE inside run_python.")
+
+    return "\n".join(notes), image_uris
+
+
 def fetch_url(url: str) -> str:
     if not url.startswith(("http://", "https://")):
         return "errore: solo http(s)"
+
+    # Se è disponibile Scrapling core isolato, estrae Markdown strutturato (tabelle incluse)
+    # rispettando rigorosamente il blocco BLOCKED_CHALLENGE (exit code 3, nessun bypass).
+    if SCRAPLING_SCRIPT.is_file() and SCRAPLING_PY.is_file():
+        try:
+            r = subprocess.run(
+                [str(SCRAPLING_PY), str(SCRAPLING_SCRIPT), "--url", url, "--format", "markdown", "--timeout", "15"],
+                capture_output=True, text=True, timeout=22,
+            )
+            if r.returncode == 3:
+                return f"errore fetch: risorsa protetta da challenge/anti-bot ({r.stdout.strip()[:200]})"
+            if r.returncode == 0 and r.stdout.strip():
+                return r.stdout.strip()[:4500]
+        except Exception:
+            pass
+
     import ssl
     ctx = ssl.create_default_context()
     ctx.check_hostname = False
@@ -117,17 +308,55 @@ def web_search(query: str, searxng_url: str) -> str:
     return "\n".join(f"{x['title']} | {x['url']} | {(x.get('content') or '')[:200]}" for x in res) or "nessun risultato"
 
 
-def run_python(code: str) -> str:
+def run_python(code: str, attachment_path: Optional[Path] = None) -> str:
     with tempfile.TemporaryDirectory() as d:
+        env = dict(os.environ)
+        if attachment_path and attachment_path.is_file():
+            dst = Path(d) / attachment_path.name
+            shutil.copy2(attachment_path, dst)
+            env["ATTACHMENT_FILE"] = attachment_path.name
+            env["ATTACHMENT_PATH"] = str(dst)
+            if attachment_path.suffix.lower() == ".zip":
+                extract_dir = Path(d) / "unzipped"
+                extract_dir.mkdir(exist_ok=True)
+                try:
+                    with zipfile.ZipFile(dst) as zf:
+                        for info in zf.infolist():
+                            target = (extract_dir / info.filename).resolve()
+                            if str(target).startswith(str(extract_dir.resolve())):
+                                zf.extract(info, extract_dir)
+                except Exception:
+                    pass
         try:
-            r = subprocess.run([sys.executable, "-I", "-c", code], cwd=d, capture_output=True,
-                               text=True, timeout=30)
+            r = subprocess.run([sys.executable, "-I", "-c", code], cwd=d, env=env,
+                               capture_output=True, text=True, timeout=30)
             return (r.stdout + r.stderr)[-4000:]
         except subprocess.TimeoutExpired:
             return "errore: timeout 30s"
 
 
-def chat(base_url: str, body: Dict[str, Any]) -> Dict[str, Any]:
+def inspect_image(
+    prompt: str,
+    image_uris: List[str],
+    base_url: str,
+    model: str,
+) -> str:
+    if not image_uris:
+        return "errore: nessuna immagine disponibile per questo task"
+    content_parts: List[Dict[str, Any]] = [{"type": "text", "text": prompt}]
+    for uri in image_uris[:4]:
+        content_parts.append({"type": "image_url", "image_url": {"url": uri}})
+    res = chat(base_url, {
+        "model": model,
+        "messages": [{"role": "user", "content": content_parts}],
+        "temperature": 0,
+        "max_tokens": 1024,
+    })
+    msg = (res.get("choices") or [{}])[0].get("message") or {}
+    return str(msg.get("content") or msg.get("reasoning") or "").strip()[:3000]
+
+
+def chat(base_url: str, body: Dict[str, Any], timeout: int = 900) -> Dict[str, Any]:
     headers = {"Content-Type": "application/json", "X-Hyperspace-Surface": "workbench"}
     body_bytes = json.dumps(body).encode("utf-8")
     if ":8081" in base_url:
@@ -139,15 +368,40 @@ def chat(base_url: str, body: Dict[str, Any]) -> Dict[str, Any]:
         except Exception:
             pass
     req = urllib.request.Request(base_url, data=body_bytes, headers=headers)
-    with urllib.request.urlopen(req, timeout=900) as r:
+    with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.load(r)
 
 
-def solve(question: str, args: argparse.Namespace) -> Dict[str, Any]:
+def solve(question: str, args: argparse.Namespace, attachment_path: Optional[Path] = None) -> Dict[str, Any]:
     print(f"-> Quesito: {question[:95]}...", flush=True)
-    tools = [t for t in TOOLS if args.allow_python or t["function"]["name"] != "run_python"]
+    attachment_text = ""
+    image_uris: List[str] = []
+    if attachment_path and attachment_path.is_file():
+        attachment_text, image_uris = prepare_attachment_context(attachment_path)
+
+    vision_url = getattr(args, "vision_base_url", None) or (args.base_url if image_uris and _model_supports_inline_vision(args.model, getattr(args, "inline_vision", False)) else None)
+    vision_model = getattr(args, "vision_model", None) or args.model
+
+    tools = []
+    for t in TOOLS:
+        name = t["function"]["name"]
+        if name == "run_python" and not args.allow_python:
+            continue
+        if name == "inspect_image" and not (image_uris and vision_url):
+            continue
+        tools.append(t)
+
+    user_prompt = question if not attachment_text else f"{question}\n\n[ATTACHMENT CONTEXT]\n{attachment_text}"
+    inline_vision = bool(image_uris) and _model_supports_inline_vision(args.model, getattr(args, "inline_vision", False))
+    if inline_vision:
+        user_content: Any = [{"type": "text", "text": user_prompt}]
+        for uri in image_uris[:4]:
+            user_content.append({"type": "image_url", "image_url": {"url": uri}})
+    else:
+        user_content = user_prompt
+
     msgs: List[Dict[str, Any]] = [{"role": "system", "content": SYSTEM},
-                                  {"role": "user", "content": question}]
+                                  {"role": "user", "content": user_content}]
     text = ""
     for turn in range(args.max_turns):
         # Pruning prudente per non sfondare il tetto dei token di contesto
@@ -178,14 +432,13 @@ def solve(question: str, args: argparse.Namespace) -> Dict[str, Any]:
         if not calls:
             print(f"   [Turn {turn+1}] Nessun tool call, convergenza/chiusura...", flush=True)
             ans = extract_final(text)
-            # LAYA Arbitrage: se attivo e il secondary model e' configurato
             if getattr(args, "enable_laya_arbitrage", False) and getattr(args, "secondary_base_url", None):
                 is_atom = ans and len(ans.split()) <= 5 and not any(w in ans.lower() for w in ["the user", "if you", "you should", "there is no", "cannot be determined"])
                 if not is_atom:
                     print(f"   [Turn {turn+1}] Chiusura LAYA/OMEN richiesta (risposta non atomica)...", flush=True)
                     laya_prompt = (
                         f"Original question: {question}\n\n"
-                        f"An explorer agent investigated using web and calculation tools, producing the following evidence:\n{text}\n\n"
+                        f"An explorer agent investigated using tools, producing the following evidence:\n{text}\n\n"
                         "Based on the evidence above, answer the original question directly and concisely.\n"
                         "Pay attention to units: if asked 'how many thousand hours' or 'in millions', output only the scaled number (e.g. 17 instead of 17000).\n"
                         "Provide only the final conclusion in the exact format:\nFINAL ANSWER: [YOUR FINAL ANSWER]"
@@ -195,7 +448,7 @@ def solve(question: str, args: argparse.Namespace) -> Dict[str, Any]:
                             "model": getattr(args, "secondary_model", "hf.co/AtomicChat/LFM2.5-24B-A2B-Uncensored-GGUF:Q4_K_M"),
                             "messages": [{"role": "user", "content": laya_prompt}],
                             "temperature": 0,
-                            "max_tokens": 512
+                            "max_tokens": 512,
                         })
                         laya_msg = res_laya["choices"][0]["message"]
                         laya_text = laya_msg.get("content") or laya_msg.get("reasoning") or ""
@@ -206,7 +459,6 @@ def solve(question: str, args: argparse.Namespace) -> Dict[str, Any]:
                     except Exception:
                         pass
             if not ans:
-                # Prompt di recupero formato finale (turno 0 o successivi)
                 msgs.append({"role": "user", "content": "State your final conclusion now strictly in the format: FINAL ANSWER: [YOUR FINAL ANSWER]"})
                 try:
                     res_fin = chat(args.base_url, {"model": args.model, "messages": msgs, "temperature": 0, "max_tokens": 1024})
@@ -224,13 +476,17 @@ def solve(question: str, args: argparse.Namespace) -> Dict[str, Any]:
             fn = c.get("function") or {}
             c_id = c.get("id") or f"call_{turn}_{idx}"
             try:
-                a = json.loads(fn.get("arguments") or "{}")
-                if fn.get("name") == "web_search":
+                raw_args = fn.get("arguments") or "{}"
+                a = json.loads(raw_args) if isinstance(raw_args, str) else dict(raw_args)
+                fname = fn.get("name")
+                if fname == "web_search":
                     out = web_search(a.get("query", ""), args.searxng_url)
-                elif fn.get("name") == "fetch_url":
+                elif fname == "fetch_url":
                     out = fetch_url(a.get("url", ""))
-                elif fn.get("name") == "run_python" and args.allow_python:
-                    out = run_python(a.get("code", ""))
+                elif fname == "run_python" and args.allow_python:
+                    out = run_python(a.get("code", ""), attachment_path=attachment_path)
+                elif fname == "inspect_image" and image_uris and vision_url:
+                    out = inspect_image(a.get("prompt", "Describe every detail relevant to the question."), image_uris, vision_url, vision_model)
                 else:
                     out = "errore: tool non disponibile"
             except Exception as exc:
@@ -250,10 +506,66 @@ def solve(question: str, args: argparse.Namespace) -> Dict[str, Any]:
     return {"turns": args.max_turns, "answer": ans, "raw_tail": text[-300:]}
 
 
+def cmd_download_attachments(args: argparse.Namespace) -> int:
+    token = (os.environ.get("HF_TOKEN") or os.environ.get("HUGGING_FACE_HUB_TOKEN") or "").strip()
+    if not token:
+        token_file = Path.home() / ".cache" / "huggingface" / "token"
+        if token_file.is_file():
+            token = token_file.read_text(encoding="utf-8").strip()
+    if not token:
+        sys.stderr.write(
+            "Token Hugging Face assente. Lancia con:\n"
+            "  HF_TOKEN=... .venv/bin/python scripts/gaia_bench.py download-attachments --root ~/datasets/gaia\n"
+        )
+        return 2
+
+    root = Path(args.root).expanduser()
+    downloaded = 0
+    already = 0
+    errors = 0
+
+    for split in ("validation", "test"):
+        meta_path = root / "2023" / split / "metadata.jsonl"
+        if not meta_path.is_file():
+            continue
+        rows = [json.loads(l) for l in meta_path.read_text(encoding="utf-8").splitlines() if l.strip()]
+        for row in rows:
+            rel_name = (row.get("file_name") or "").strip()
+            if not rel_name:
+                continue
+            dest = root / "2023" / split / Path(rel_name).name
+            if dest.is_file() and dest.stat().st_size > 0:
+                already += 1
+                continue
+            rel_url = (row.get("file_path") or f"2023/{split}/{rel_name}").lstrip("/")
+            if not rel_url.startswith("2023/"):
+                rel_url = f"2023/{split}/{rel_url}"
+            url = f"https://huggingface.co/datasets/gaia-benchmark/GAIA/resolve/main/{urllib.parse.quote(rel_url)}"
+            req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}", "User-Agent": "gaia-bench/1"})
+            try:
+                with urllib.request.urlopen(req, timeout=60) as resp:
+                    data = resp.read()
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_bytes(data)
+                downloaded += 1
+                print(f"[{split}] scaricato {dest.name} ({len(data)} byte)", flush=True)
+            except urllib.error.HTTPError as exc:
+                errors += 1
+                print(f"[{split}] ERRORE HTTP {exc.code} per {dest.name}", file=sys.stderr)
+            except Exception as exc:
+                errors += 1
+                print(f"[{split}] ERRORE per {dest.name}: {exc}", file=sys.stderr)
+
+    print(f"Allegati GAIA: scaricati={downloaded}, gia_presenti={already}, errori={errors}")
+    return 0 if errors == 0 else 1
+
+
 def cmd_run(args: argparse.Namespace) -> int:
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    rows = [json.loads(l) for l in Path(args.data).read_text(encoding="utf-8").splitlines() if l.strip()]
+    data_path = Path(args.data).expanduser()
+    attachments_dir = Path(args.attachments_dir).expanduser() if getattr(args, "attachments_dir", None) else data_path.parent
+    rows = [json.loads(l) for l in data_path.read_text(encoding="utf-8").splitlines() if l.strip()]
     if getattr(args, "level", None):
         rows = [r for r in rows if str(r.get("Level")) == str(args.level)]
     if getattr(args, "only_text", False):
@@ -268,7 +580,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     import time
     t_run_start = time.time()
     total_tasks = len(rows)
-    
+
     done_ids = set()
     ans_path = out / "answers.jsonl"
     if getattr(args, "resume", False) and ans_path.exists():
@@ -287,19 +599,28 @@ def cmd_run(args: argparse.Namespace) -> int:
                 continue
             t_task_start = time.time()
             rec: Dict[str, Any] = {"task_id": row["task_id"], "level": row.get("Level")}
-            if row.get("file_name"):
-                rec.update(model_answer=None, note="allegato")
-                task_dt = round(time.time() - t_task_start, 1)
-            else:
-                try:
-                    res = solve(row["Question"], args)
-                except Exception as exc:
-                    res = {"answer": None, "error": str(exc)[:200]}
-                task_dt = round(time.time() - t_task_start, 1)
-                rec.update(model_answer=res.get("answer"), elapsed_seconds=task_dt, **{k: v for k, v in res.items() if k != "answer"})
-                gold = row.get("Final answer")
-                if gold is not None and gold != "?":
-                    rec["correct"] = match(res.get("answer"), str(gold))
+            att_path: Optional[Path] = None
+            has_attachment = bool((row.get("file_name") or "").strip() or (row.get("file_path") or "").strip())
+            if has_attachment:
+                att_path = resolve_attachment_path(row, attachments_dir)
+                if att_path is None:
+                    rec.update(model_answer=None, note="allegato_mancante", file_name=row.get("file_name"))
+                    task_dt = round(time.time() - t_task_start, 1)
+                    f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+                    f.flush()
+                    print(f"[{idx}/{total_tasks}] Task: {rec['task_id']} | SKIP allegato_mancante ({row.get('file_name')})", flush=True)
+                    continue
+                rec["file_name"] = att_path.name
+
+            try:
+                res = solve(row["Question"], args, attachment_path=att_path)
+            except Exception as exc:
+                res = {"answer": None, "error": str(exc)[:200]}
+            task_dt = round(time.time() - t_task_start, 1)
+            rec.update(model_answer=res.get("answer"), elapsed_seconds=task_dt, **{k: v for k, v in res.items() if k != "answer"})
+            gold = row.get("Final answer")
+            if gold is not None and gold != "?":
+                rec["correct"] = match(res.get("answer"), str(gold))
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
             f.flush()
             tot_elapsed = time.time() - t_run_start
@@ -314,13 +635,12 @@ def cmd_run(args: argparse.Namespace) -> int:
 
 
 def cmd_score(args: argparse.Namespace) -> int:
-    recs = [json.loads(l) for l in (Path(args.out) / "answers.jsonl").read_text(encoding="utf-8").splitlines()]
+    recs = [json.loads(l) for l in (Path(args.out) / "answers.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
     scored = [r for r in recs if "correct" in r]
-    skipped = sum(1 for r in recs if r.get("note") == "allegato")
+    skipped = sum(1 for r in recs if r.get("note") in ("allegato", "allegato_mancante"))
     ok = sum(r["correct"] for r in scored)
     print(f"corrette {ok}/{len(scored)}  (allegati saltati: {skipped}, totale righe: {len(recs)})")
-    
-    # Se è fornito il dataset completo (--data), allinea submission.jsonl a tutti i task ufficiali
+
     sub_map = {r["task_id"]: r.get("model_answer") or "" for r in recs}
     data_path = getattr(args, "data", None)
     if data_path and Path(data_path).exists():
@@ -339,8 +659,12 @@ def main() -> int:
     sp = ap.add_subparsers(dest="cmd", required=True)
     r = sp.add_parser("run")
     r.add_argument("--data", required=True)
+    r.add_argument("--attachments-dir", help="cartella con i file allegati GAIA (default: cartella padre di --data)")
     r.add_argument("--base-url", required=True)
     r.add_argument("--model", default="flint:latest")
+    r.add_argument("--vision-base-url", help="endpoint VLM dedicato per inspect_image (opzionale)")
+    r.add_argument("--vision-model", help="modello VLM per inspect_image (es. inkling-2-mini o qwen3-vl:4b-instruct)")
+    r.add_argument("--inline-vision", action="store_true", help="invia sempre immagini base64 direttamente nel messaggio utente")
     r.add_argument("--out", required=True)
     r.add_argument("--level", type=int, choices=(1, 2, 3), help="filtra per livello GAIA (1, 2 o 3)")
     r.add_argument("--only-text", action="store_true", help="filtra solo i task testuali senza allegati")
@@ -360,6 +684,11 @@ def main() -> int:
     r.add_argument("--resume", action="store_true",
                    help="riprende l'esecuzione saltando i task già registrati in answers.jsonl")
     r.set_defaults(fn=cmd_run)
+
+    d = sp.add_parser("download-attachments", help="scarica i file allegati ufficiali GAIA (richiede HF_TOKEN)")
+    d.add_argument("--root", default=str(Path.home() / "datasets" / "gaia"))
+    d.set_defaults(fn=cmd_download_attachments)
+
     s = sp.add_parser("score")
     s.add_argument("--out", required=True)
     s.add_argument("--data", help="percorso metadata.jsonl per allineare tutti i 301 task della leaderboard")

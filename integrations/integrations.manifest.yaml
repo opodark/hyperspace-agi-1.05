@@ -124,7 +124,7 @@ integrations:
     description: Profili specializzati di ingegneria agentica (Architect, Code Reviewer,
       Tech Writer)
     upstream_url: https://github.com/msitarzewski/agency-agents.git
-    pinned_ref: 8ae6164602c95ca78828b148b9052460ee426885
+    pinned_ref: dca2ec4dfad654e7e0b355786aa79566ecdeb7d1
     active_branch: main
     test_command: .venv/bin/python -m pytest tests/test_forge_skills.py -k agency
       -q

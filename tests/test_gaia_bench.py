@@ -1,5 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
+import argparse
+import json
+import os
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -28,6 +33,91 @@ class GaiaBenchTests(unittest.TestCase):
 
     def test_fetch_rejects_non_http(self):
         self.assertIn("errore", g.fetch_url("file:///etc/passwd"))
+
+    def test_build_image_data_uri_and_inline_vision_detection(self):
+        with tempfile.TemporaryDirectory() as td:
+            png = Path(td) / "sample.png"
+            # 1x1 PNG minimo valido
+            png.write_bytes(
+                b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
+                b"\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\x0cIDATx\x9cc```\x00\x00"
+                b"\x00\x04\x00\x01\xf6\x178U\x00\x00\x00\x00IEND\xaeB`\x82"
+            )
+            uri = g.build_image_data_uri(png)
+            self.assertTrue(uri.startswith("data:image/png;base64,"))
+            ctx, uris = g.prepare_attachment_context(png)
+            self.assertEqual(uris, [uri])
+            self.assertIn("sample.png", ctx)
+        self.assertTrue(g._model_supports_inline_vision("hf.co/unsloth/Inkling-2-Mini-GGUF:UD-Q4_K_M"))
+        self.assertTrue(g._model_supports_inline_vision("gemma4-abliterated:12b"))
+        self.assertFalse(g._model_supports_inline_vision("flint:latest"))
+
+    def test_xlsx_attachment_via_officecli_and_run_python(self):
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td)
+            xlsx = td_path / "dati.xlsx"
+            oc_bin = g._find_officecli_bin()
+            if not oc_bin:
+                self.skipTest("officecli non presente in questo ambiente")
+            env = {**os.environ, "OFFICECLI_NO_AUTO_RESIDENT": "1", "DISABLE_TELEMETRY": "1"}
+            subprocess.run([oc_bin, "create", str(xlsx)], env=env, check=True, capture_output=True)
+            subprocess.run([oc_bin, "set", str(xlsx), "/Sheet1/A1", "--prop", "value=FatturatoPMI"], env=env, check=True, capture_output=True)
+            subprocess.run([oc_bin, "set", str(xlsx), "/Sheet1/B1", "--prop", "value=48200"], env=env, check=True, capture_output=True)
+
+            ctx, uris = g.prepare_attachment_context(xlsx)
+            self.assertEqual(uris, [])
+            self.assertIn("FatturatoPMI", ctx)
+            self.assertIn("48200", ctx)
+
+            py_out = g.run_python(
+                "import os, pathlib; p = pathlib.Path(os.environ['ATTACHMENT_FILE']); print(p.name, p.stat().st_size > 0)",
+                attachment_path=xlsx,
+            )
+            self.assertEqual(py_out.strip(), "dati.xlsx True")
+
+    def test_cmd_run_marks_missing_attachment_without_crash(self):
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td)
+            data_file = td_path / "metadata.jsonl"
+            out_dir = td_path / "out"
+            data_file.write_text(
+                json.dumps({
+                    "task_id": "t-missing-1",
+                    "Level": 3,
+                    "Question": "Read the missing file",
+                    "file_name": "nonexistent.png",
+                    "Final answer": "42",
+                }) + "\n",
+                encoding="utf-8",
+            )
+            args = argparse.Namespace(
+                data=str(data_file),
+                attachments_dir=str(td_path),
+                base_url="http://127.0.0.1:1/v1/chat/completions",
+                model="inkling-2-mini:latest",
+                vision_base_url=None,
+                vision_model=None,
+                inline_vision=False,
+                out=str(out_dir),
+                level=3,
+                only_text=False,
+                offset=0,
+                limit=1,
+                max_turns=2,
+                max_tokens=256,
+                searxng_url="http://localhost:8092",
+                client_tools=True,
+                allow_python=False,
+                secondary_base_url=None,
+                secondary_model="lfm",
+                enable_laya_arbitrage=False,
+                resume=False,
+            )
+            rc = g.cmd_run(args)
+            self.assertEqual(rc, 0)
+            rec = json.loads((out_dir / "answers.jsonl").read_text(encoding="utf-8").strip())
+            self.assertEqual(rec["note"], "allegato_mancante")
+            self.assertIsNone(rec["model_answer"])
 
 
 if __name__ == "__main__":

@@ -14269,3 +14269,41 @@ Su autorizzazione esplicita dell'utente (`"abbiamo un bel po' di commit e push i
 - Aggiornato `.gitignore` per escludere cache locali Android/WearOS/Gradle/SwiftPM (`.gradle/`, `.kotlin/`, `.build/`, `local.properties`, `*.apk`, `*.aab`).
 - Redatta stringa con pattern `AIza...` presente nel campo diagnostico `raw_tail` di `benchmarks/public/runs/2026-11-17/gaia_test_l2_triangular/answers.jsonl` prima dello stage.
 - Raggruppato il lavoro pendente in 5 commit tematici su `main` con verifica suite licenze (`tests/test_licensing.py`) e test delle nuove integrazioni prima del push su `origin/main`.
+
+
+## 2026-12-02 — Antigravity → Utente e Agenti (GAIA L3 Multimodale, Arena PMI & Setup `inkling-2-mini` su ASUS V16)
+
+Preparata l'infrastruttura di test per **GAIA Livello 3 con riconoscimento visivo/allegati** e **Arena comparativa PMI** in vista del confronto completo di domani su **ASUS V16** + **HP OMEN**:
+
+1. **Control Plane (`control-plane/cp/model_caps.py`)**:
+   - Aggiunti `"inkling"` e `"lfm"` in `_TOOL_CAPABLE_PATTERNS` così `Inkling-2-Mini` e `LFM2.5` ricevono regolarmente i tool passando dal CP `:8085` (lasciando intatto `_VISION_PATTERNS`). Aggiornato `tests/test_model_patterns.py`.
+2. **GAIA Multimodale & Visivo (`scripts/gaia_bench.py` + `tests/test_gaia_bench.py`)**:
+   - Aggiunto sottocomando `download-attachments` (legge `HF_TOKEN`/`HUGGING_FACE_HUB_TOKEN` senza stamparlo; per scaricare i file allegati fisici in `~/datasets/gaia/2023/{validation,test}/`).
+   - Aggiunto supporto completo agli allegati in `cmd_run`/`solve`:
+     - **Immagini** (`.png/.jpg/.webp/...`): data URI base64 (con resize `sips` oltre 4 MB) inline per modelli vision e/o tool `inspect_image` con `--vision-base-url`/`--vision-model`;
+     - **Video** (`.mov/.mp4`): estrazione fino a 4 keyframe PNG via `ffmpeg`;
+     - **Office** (`.xlsx/.docx/.pptx`): estrazione testo con `officecli view <file> text`;
+     - **PDF / CSV / TXT / XML / JSON / ZIP**: estrazione preview testuale e copia automatica nella sandbox `run_python` (`ATTACHMENT_FILE` / `ATTACHMENT_PATH`);
+     - `fetch_url` integrato con `scripts/diagnostics/scrapling_extract.py` (con arresto su `BLOCKED_CHALLENGE`).
+3. **Arena Comparativa PMI (`scripts/model_arena_pmi.py` + `tests/test_model_arena_pmi.py`)**:
+   - Suite a 4 prove (`vision_invoice` su fattura PNG sintetica generata in puro Python, `tool_calling_office`, `italian_pmi_prose` anti-slop e `gaia_l3_reasoning` con `run_python`).
+4. **Verifiche & Stato ASUS V16 (`100.64.31.18:11434`, Ollama `0.40.19`)**:
+   - Suite pytest locale (`test_model_patterns.py`, `test_gaia_bench.py`, `test_model_arena_pmi.py`, `test_licensing.py`): **`35 passed, 30 subtests passed`**.
+   - Vecchio GGUF `hf.co/unsloth/Inkling-2-Mini-GGUF:UD-Q4_K_M` su ASUS aveva dato `HTTP 500` (`llama-server exit status 1`); fermato subito il benchmark Arena e scaricati dalla RAM `gemma4-abliterated:12b` e `flint:latest` per preservare la batteria di ASUS V16.
+   - Avviato pull del modello ufficiale **`inkling-2-mini:latest`** (`16.42 GiB`): download in corso al `10%` (`1.64/16.42 GiB` in ~8 min, ritmo ~3.5 MB/s). **Nessun commit e nessun push** (Regola 3).
+
+
+## 2026-12-03 (sera) — Antigravity → Utente e Agenti (`inkling-2-mini:latest` completato + Primi 2 test reali su ASUS V16)
+
+Completato il pull del modello ufficiale **`inkling-2-mini:latest`** (`17.71 GiB`, `caps=['completion', 'vision', 'tools', 'thinking']`) su ASUS V16 (`100.64.31.18:11434`, Ollama `0.40.19`) ed eseguiti i primi due test reali:
+
+1. **Arena PMI + Visione (`benchmarks/public/runs/latest/asus_inkling_arena/`)**: **`3/4` PASS** (`312.4s` totali, `4.2–7.3 tok/s`):
+   - `vision_invoice`: **PASS** (`46.1s`) — estratto `NUMERO=2026-418, CODICE=PMI-884, TOTALE=1525.00 EUR` dalla fattura PNG.
+   - `tool_calling_office`: **PASS** (`32.2s`) — tool call JSON esatto `crea_preventivo_office({"cliente": "Rossi Meccanica Srl", "importo_netto": 4800, "scadenza_giorni": 30})`.
+   - `gaia_l3_reasoning`: **PASS** (`130.5s`) — `FINAL ANSWER='29,592.00 EUR'` via `run_python`.
+   - `italian_pmi_prose`: **FAIL** (`103.6s`) — esauriti i `512` `max_tokens` nel campo `reasoning` prima di scrivere la email finale (`think: false` sul CP o fine-tuning Unsloth necessario per task brevi).
+2. **GAIA Validation Livello 3 (`benchmarks/public/runs/latest/gaia_val_l3_inkling_smoke/`)**: **`0/2`** su `--limit 2 --max-turns 8`:
+   - In entrambi i quesiti (`676e5e31...`, `00d579ea...`) il modello ha scelto la strategia giusta (`web_search` → `fetch_url` → `run_python` su `archive.org` / YouTube), ma ha esaurito il tetto di `8` turni (`811s` e `845s`). Nota tecnica: `extract_final` ha catturato `[YOUR FINAL ANSWER]` dal ragionamento nel task 1 (da filtrare in `gaia_bench.py`).
+- **Nessun commit e nessun push** (Regola 3).
+
+
