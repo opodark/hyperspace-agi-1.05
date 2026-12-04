@@ -1,0 +1,3 @@
+{"task_id": "676e5e31-a554-4acc-9286-b60d90a92d26", "level": "3", "model_answer": null, "elapsed_seconds": 272.4, "turns": 10, "raw_tail": "Let me continue the research. I need to find all the unit identifiers. Let me query the archive.org search differently.", "correct": false}
+{"task_id": "00d579ea-0889-4fd9-a771-2c8d79835c8d", "level": "3", "model_answer": "Claude Shannon", "elapsed_seconds": 244.6, "turns": 10, "raw_tail": "FINAL ANSWER: Claude Shannon", "correct": true}
+{"task_id": "384d0dd8-e8a4-4cfe-963c-d37f256e7662", "level": "3", "model_answer": null, "elapsed_seconds": 176.7, "turns": 10, "raw_tail": "I'll read the parquet with pyarrow directly (no pandas) to extract the question text.", "correct": false}

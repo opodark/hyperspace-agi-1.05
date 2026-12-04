@@ -1,0 +1,96 @@
+{
+  "base_url": "http://100.64.31.18:11434/v1/chat/completions",
+  "models": [
+    {
+      "model": "flint-1.1:latest",
+      "score": 3,
+      "total_elapsed_s": 64.58,
+      "results": [
+        {
+          "task": "vision_invoice",
+          "passed": false,
+          "status": "no_vision",
+          "elapsed_s": 0.0,
+          "detail": "HTTP 400: {\"error\":{\"message\":\"Multimodal data provided, but model does not support multimodal requests.\",\"type\":\"invalid_request_error\",\"param\":null,\"code\":null}}\n"
+        },
+        {
+          "task": "tool_calling_office",
+          "passed": true,
+          "status": "ok",
+          "elapsed_s": 5.1,
+          "prompt_tokens": 252,
+          "completion_tokens": 149,
+          "tok_per_s": 29.2,
+          "detail": "crea_preventivo_office({\"cliente\": \"Rossi Meccanica Srl\", \"importo_netto\": 4800, \"scadenza_giorni\": 30})"
+        },
+        {
+          "task": "italian_pmi_prose",
+          "passed": true,
+          "status": "ok",
+          "elapsed_s": 28.44,
+          "prompt_tokens": 72,
+          "completion_tokens": 971,
+          "tok_per_s": 34.1,
+          "detail": "Oggetto: Conferma ordine ORD-772  Gentile team di Bianchi Impianti,  Confermo l'ordine ORD-772 e la consegna fissata per il 15 gennaio 2027.  Vi chiedo di confermare la data e i dettagli della consegna. Resto a disposizi"
+        },
+        {
+          "task": "gaia_l3_reasoning",
+          "passed": true,
+          "status": "ok",
+          "elapsed_s": 31.04,
+          "prompt_tokens": 1467,
+          "completion_tokens": 1018,
+          "tok_per_s": 32.8,
+          "detail": "FINAL ANSWER='29592' (expected 29592)"
+        }
+      ]
+    },
+    {
+      "model": "gemma4-abliterated:12b",
+      "score": 2,
+      "total_elapsed_s": 294.94,
+      "results": [
+        {
+          "task": "vision_invoice",
+          "passed": true,
+          "status": "ok",
+          "elapsed_s": 110.46,
+          "prompt_tokens": 180,
+          "completion_tokens": 398,
+          "tok_per_s": 3.6,
+          "detail": "NUMERO=2026-418, CODICE=PMI-884, TOTALE=1525.00 EUR"
+        },
+        {
+          "task": "tool_calling_office",
+          "passed": true,
+          "status": "ok",
+          "elapsed_s": 12.58,
+          "prompt_tokens": 190,
+          "completion_tokens": 188,
+          "tok_per_s": 14.9,
+          "detail": "crea_preventivo_office({\"cliente\": \"Rossi Meccanica Srl\", \"importo_netto\": 4800, \"scadenza_giorni\": 30})"
+        },
+        {
+          "task": "italian_pmi_prose",
+          "passed": false,
+          "status": "words=78,slop=[]",
+          "elapsed_s": 102.84,
+          "prompt_tokens": 80,
+          "completion_tokens": 1512,
+          "tok_per_s": 14.7,
+          "detail": "Ecco una proposta di email breve e diretta:  **Oggetto: Conferma ordine ORD-772**  Buongiorno,  confermiamo l'ordine ORD-772. La consegna è fissata per il 15 gennaio 2027.  Restiamo a vostra disposizione.  A presto,  [Tu"
+        },
+        {
+          "task": "gaia_l3_reasoning",
+          "passed": false,
+          "status": "mismatch",
+          "elapsed_s": 69.06,
+          "prompt_tokens": 219,
+          "completion_tokens": 1024,
+          "tok_per_s": 14.8,
+          "detail": "FINAL ANSWER='' (expected 29592)"
+        }
+      ]
+    }
+  ]
+}

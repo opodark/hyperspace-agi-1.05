@@ -18,6 +18,11 @@ class GaiaBenchTests(unittest.TestCase):
         self.assertEqual(g.extract_final("FINAL ANSWER: a\nFINAL ANSWER: b"), "b")
         self.assertIsNone(g.extract_final("niente"))
         self.assertEqual(g.extract_final("FINAL ANSWER: 1386</think>FINAL ANSWER: 1386"), "1386")
+        self.assertIsNone(g.extract_final("Devo rispondere con FINAL ANSWER: [YOUR FINAL ANSWER]"))
+        self.assertEqual(
+            g.extract_final("FINAL ANSWER: 99\nNota: formato FINAL ANSWER: [YOUR FINAL ANSWER]"),
+            "99",
+        )
 
     def test_match_numbers_lists_strings(self):
         self.assertTrue(g.match("1,000", "1000"))

@@ -19,6 +19,10 @@ superficie è la versione ripetibile di quel flusso.
 
 # la pagina: http://127.0.0.1:7872
 .venv/bin/python scripts/rea_surface.py
+
+# oppure contro il fork locale (/Users/opo/rea)
+REA_BIN=/Users/opo/rea/scripts/rea.mjs .venv/bin/python scripts/rea_surface.py --check
+REA_BIN=/Users/opo/rea/scripts/rea.mjs .venv/bin/python scripts/rea_surface.py
 ```
 
 `--check` stampa il workspace, le operazioni che esporrebbe e dove sta `rea`, e

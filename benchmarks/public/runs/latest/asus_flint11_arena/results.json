@@ -1,0 +1,49 @@
+{
+  "base_url": "http://100.64.31.18:11434/v1/chat/completions",
+  "models": [
+    {
+      "model": "flint-1.1:latest",
+      "score": 2,
+      "total_elapsed_s": 88.37,
+      "results": [
+        {
+          "task": "vision_invoice",
+          "passed": false,
+          "status": "no_vision",
+          "elapsed_s": 0.0,
+          "detail": "HTTP 400: {\"error\":{\"message\":\"Multimodal data provided, but model does not support multimodal requests.\",\"type\":\"invalid_request_error\",\"param\":null,\"code\":null}}\n"
+        },
+        {
+          "task": "tool_calling_office",
+          "passed": true,
+          "status": "ok",
+          "elapsed_s": 42.13,
+          "prompt_tokens": 252,
+          "completion_tokens": 149,
+          "tok_per_s": 3.5,
+          "detail": "crea_preventivo_office({\"cliente\": \"Rossi Meccanica Srl\", \"importo_netto\": 4800, \"scadenza_giorni\": 30})"
+        },
+        {
+          "task": "italian_pmi_prose",
+          "passed": false,
+          "status": "words=281,slop=[]",
+          "elapsed_s": 15.08,
+          "prompt_tokens": 72,
+          "completion_tokens": 512,
+          "tok_per_s": 34.0,
+          "detail": "The user wants me to write a short and concrete business email in Italian, maximum 90 words, human and direct style, without clichés. The email is to 'Bianchi Impianti' to confirm order ORD-772 and the delivery scheduled"
+        },
+        {
+          "task": "gaia_l3_reasoning",
+          "passed": true,
+          "status": "ok",
+          "elapsed_s": 31.16,
+          "prompt_tokens": 1467,
+          "completion_tokens": 1018,
+          "tok_per_s": 32.7,
+          "detail": "FINAL ANSWER='29592' (expected 29592)"
+        }
+      ]
+    }
+  ]
+}

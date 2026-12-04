@@ -276,7 +276,7 @@ def eval_italian_pmi_prose(base_url: str, model: str, timeout: int) -> Dict[str,
     payload = {
         "model": model,
         "temperature": 0.2,
-        "max_tokens": 512,
+        "max_tokens": 1536,
         "messages": [{
             "role": "user",
             "content": (

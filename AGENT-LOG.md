@@ -14307,3 +14307,26 @@ Completato il pull del modello ufficiale **`inkling-2-mini:latest`** (`17.71 GiB
 - **Nessun commit e nessun push** (Regola 3).
 
 
+## 2026-12-04 — Antigravity → Utente e Agenti (Aggiornamento Node 26 + REA, GAIA L3 `2/5` su Flint 1.1 e Benchmark Long-Context `5/5` su Inkling 2 Mini)
+
+1. **Fork `opodark/rea` & Toolchain Mac (`docs/rea-surface.md`, `integrations/integrations.manifest.yaml`)**:
+   - Clonato il fork parallelo [`opodark/rea`](https://github.com/opodark/rea) (`2f0bfa1`, `upstream` su `morluto/rea`) in `/Users/opo/rea` e registrato come `rea_reverse_engineer` in `integrations/integrations.manifest.yaml`.
+   - Installato **Node `v26.14.0`** via Homebrew e linkato in `/Users/opo/.local/bin` (`npm prefix=/Users/opo/.npm-global`).
+   - Compilato il runtime in `/Users/opo/rea` (`npm ci --ignore-scripts && npm run compile`): `scripts/rea_surface.py --check` è verde sia sul pacchetto globale (`/Users/opo/.npm-global/bin/rea`, `7.0.0`) sia sul fork locale (`REA_BIN=/Users/opo/rea/scripts/rea.mjs`, documentato in `docs/rea-surface.md`). Nota: `npm run artifacts:skills` in `/Users/opo/rea` richiede la versione esatta in `.nvmrc` (`24.22.1`), mentre il runtime `rea.mjs` supporta Node 26 (`>=26.12.1`).
+   - `scripts/upstream_auto_sync.py --json`: `rea_agents` (`7.0.0`), `agency_agents`, `anydoc_skills` risultano `UP_TO_DATE`; `hermes_memory` `HEALTHY`; `open_webui` segnala `v0.12.3 -> v0.13.5` (`UPDATE_AVAILABLE`).
+2. **Fix & Arena PMI (`scripts/gaia_bench.py`, `scripts/model_arena_pmi.py`)**:
+   - Filtrati i placeholder (`[YOUR FINAL ANSWER]`) in `extract_final()` di `scripts/gaia_bench.py` (coperti in `tests/test_gaia_bench.py`).
+   - Portato `max_tokens` di `italian_pmi_prose` da `512` a `1536` in `scripts/model_arena_pmi.py`. Confronto su ASUS V16 (`benchmarks/public/runs/latest/asus_flint_vs_gemma4_arena/`): **`flint-1.1:latest` 3/4** (`3/3` sui task testuali in `64.6s`, `29.2–34.1 tok/s`) vs **`gemma4-abliterated:12b` 2/4** (`294.9s`, `3.6–14.9 tok/s`).
+3. **GAIA Validation L3 esteso su ASUS (`benchmarks/public/runs/latest/gaia_val_l3_flint11_t15/`)**:
+   - `--level 3 --only-text --limit 5 --max-turns 15 --allow-python` su `flint-1.1:latest` + SearXNG ASUS (`:8092`): **`2/5` corrette** (`00d579ea-0889-4fd9-a771-2c8d79835c8d` → `Claude Shannon` in `362.7s`, `983bba7c-c092-455f-b6c9-7857003d48fc` → `Mice` in `395.1s`).
+4. **Benchmark Long-Context Orchestratore (`scripts/orchestrator_longctx_bench.py` + `tests/test_orchestrator_longctx_bench.py`)**:
+   - Nuovo benchmark deterministico multi-documento PMI (3 anomalie incrociate + piano di missione a 3 step con `human_review`, supporto `/api/chat` con `--num-ctx`, `--cpu-models`, `--no-think-models`).
+   - Run comparativo su ASUS (`benchmarks/public/runs/latest/asus_longctx_orchestrator/`, `19061` caratteri, `--num-ctx 16384 --max-tokens 6144`):
+     - **`inkling-2-mini:latest`** (CPU `num_gpu=0`, `think=False`): **`5/5` PASS** in `462.81s` (`7284` prompt tok, `498` gen tok, `1.1 tok/s`) — JSON perfetto al 100%.
+     - **`flint-1.1:latest`**: **`4/5`** in `134.11s` (`6783` prompt tok, `3185` gen tok, `23.7 tok/s`) — numeri corretti, unico neo un refuso chiave (`"riordine_unita": 28` invece di `"riordino_unita"`).
+   - Nota tecnica: via `/v1/chat/completions` senza `num_ctx`, Ollama provava ad allocare il contesto nativo da `1,048,576` token di `inkling-2-mini` in VRAM andando in `HTTP 500`; passando per `/api/chat` con `num_gpu=0` e `num_ctx` esplicito lavora regolarmente su CPU/RAM.
+5. **Verifiche & Stato Nodi**:
+   - Suite pytest verificata in `.venv`: **`106 passed, 122 subtests passed in 13.09s`** (`test_model_patterns`, `test_gaia_bench`, `test_model_arena_pmi`, `test_orchestrator_longctx_bench`, `test_rea_surface`, `test_upstream_auto_sync`, `test_forge_skills`, `test_licensing`).
+   - **HP OMEN (`100.104.238.125`) risultava spento/irraggiungibile** su `:8085`, `:8081` e `:11434`. **Nessun commit e nessun push** sui file odierni (Regola 3).
+
+

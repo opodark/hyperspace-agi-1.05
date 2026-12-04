@@ -1,0 +1,97 @@
+{
+  "base_url": "http://100.64.31.18:11434/api/chat",
+  "target_chars": 18000,
+  "actual_chars": 19061,
+  "max_tokens": 6144,
+  "num_ctx": 16384,
+  "cpu_models": [
+    "inkling-2-mini:latest"
+  ],
+  "no_think_models": [
+    "inkling-2-mini:latest"
+  ],
+  "models": [
+    {
+      "model": "flint-1.1:latest",
+      "status": "ok",
+      "score": 4,
+      "max_score": 5,
+      "checks": {
+        "discrepanza_fattura_eur": true,
+        "penale_sla_eur": true,
+        "riordino_unita": false,
+        "sku_critico": true,
+        "piano_missione": true
+      },
+      "elapsed_s": 134.11,
+      "prompt_tokens": 6783,
+      "completion_tokens": 3185,
+      "tok_per_s": 23.7,
+      "parsed": {
+        "discrepanza_fattura_eur": 2450,
+        "penale_sla_eur": 1080,
+        "riordine_unita": 28,
+        "sku_critico": "SKU-8841-VALVOLA",
+        "piano_missione": [
+          {
+            "step": 1,
+            "role": "extractor",
+            "target": "FATT-2026-0914, CTR-PMI-309, SKU-8841-VALVOLA"
+          },
+          {
+            "step": 2,
+            "role": "verifier",
+            "target": "discrepanza fattura/DDT e penale SLA"
+          },
+          {
+            "step": 3,
+            "role": "human_review",
+            "target": "riordino_unita per SKU-8841-VALVOLA"
+          }
+        ]
+      },
+      "content_preview": "{   \"discrepanza_fattura_eur\": 2450,   \"penale_sla_eur\": 1080,   \"riordine_unita\": 28,   \"sku_critico\": \"SKU-8841-VALVOLA\",   \"piano_missione\": [     {\"step\": 1, \"role\": \"extractor\", \"target\": \"FATT-2026-0914, CTR-PMI-309, SKU-8841-VALVOLA\""
+    },
+    {
+      "model": "inkling-2-mini:latest",
+      "status": "ok",
+      "score": 5,
+      "max_score": 5,
+      "checks": {
+        "discrepanza_fattura_eur": true,
+        "penale_sla_eur": true,
+        "riordino_unita": true,
+        "sku_critico": true,
+        "piano_missione": true
+      },
+      "elapsed_s": 462.81,
+      "prompt_tokens": 7284,
+      "completion_tokens": 498,
+      "tok_per_s": 1.1,
+      "parsed": {
+        "discrepanza_fattura_eur": 2450,
+        "penale_sla_eur": 1080,
+        "riordino_unita": 28,
+        "sku_critico": "SKU-8841-VALVOLA",
+        "piano_missione": [
+          {
+            "step": 1,
+            "role": "extractor",
+            "target": "FATT-2026-0914 / DDT 14800 EUR"
+          },
+          {
+            "step": 2,
+            "role": "verifier",
+            "target": "CTR-PMI-309 / TICKET-SLA-CRITICO-02"
+          },
+          {
+            "step": 3,
+            "role": "human_review",
+            "target": "SKU-8841-VALVOLA riordino 28 pezzi"
+          }
+        ]
+      },
+      "content_preview": "{   \"discrepanza_fattura_eur\": 2450,   \"penale_sla_eur\": 1080,   \"riordino_unita\": 28,   \"sku_critico\": \"SKU-8841-VALVOLA\",   \"piano_missione\": [     {\"step\": 1, \"role\": \"extractor\", \"target\": \"FATT-2026-0914 / DDT 14800 EUR\"},     {\"step\":"
+    }
+  ]
+}

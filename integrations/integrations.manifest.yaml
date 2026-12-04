@@ -428,3 +428,13 @@ integrations:
     test_command: .venv/bin/python -m pytest tests/test_recommended_repos_nov29.py
       -k scrapling -q
     auto_sync: false
+  rea_reverse_engineer:
+    name: REA Reverse Engineering Agent Toolkit (opodark fork)
+    category: external_tool
+    reference_path: /Users/opo/rea
+    description: Fork parallelo di morluto/rea (MIT) per reverse engineering agentico
+      da comportamento app a binari nativi, gestito come repo gemello separato
+    upstream_url: https://github.com/opodark/rea.git
+    pinned_ref: 2f0bfa1f3165d0551df3dad13c495dfa2eff724b
+    active_branch: main
+    auto_sync: false

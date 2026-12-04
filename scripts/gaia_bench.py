@@ -82,13 +82,17 @@ TOOLS = [
 ]
 
 
+_FINAL_PLACEHOLDERS = {"your final answer", "final answer", "answer", "..."}
+
+
 def extract_final(text: str) -> Optional[str]:
     m = re.findall(r"FINAL ANSWER:\s*(.+)", text or "", flags=re.IGNORECASE)
-    if not m:
-        return None
-    ans = re.split(r"</think>", m[-1])[0].strip().strip(".").strip()
-    ans = re.sub(r"^\[(.*)\]$", r"\1", ans).strip()
-    return ans
+    for raw in reversed(m):
+        ans = re.split(r"</think>", raw)[0].strip().strip(".").strip()
+        ans = re.sub(r"^\[(.*)\]$", r"\1", ans).strip()
+        if ans and ans.lower() not in _FINAL_PLACEHOLDERS:
+            return ans
+    return None
 
 
 def _num(s: str) -> Optional[float]:
