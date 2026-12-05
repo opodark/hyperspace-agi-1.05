@@ -14330,3 +14330,46 @@ Completato il pull del modello ufficiale **`inkling-2-mini:latest`** (`17.71 GiB
    - **HP OMEN (`100.104.238.125`) risultava spento/irraggiungibile** su `:8085`, `:8081` e `:11434`. **Nessun commit e nessun push** sui file odierni (Regola 3).
 
 
+## 2026-12-04 (pomeriggio/sera) — Antigravity → Utente e Agenti (Test Mesh a 3 nodi: Mac + HP OMEN + ASUS `Qwen4-35B-A3B-Heretic` vs `Flint 1.1`)
+
+1. **Supporto `qwen4` / `qwen-4` & `inkling` nel Control Plane (`control-plane/cp/model_caps.py`, `control-plane/cp/budget.py`, `tests/test_model_patterns.py`)**:
+   - Aggiunti `"qwen4"`, `"qwen-4"` a `_TOOL_CAPABLE_PATTERNS` e `_NATIVE_CHAT_FALLBACK_PATTERNS`, più `"qwen4"`, `"qwen-4"`, `"inkling"` a `_REASONING_PATTERNS` per il timeout reasoning.
+   - Aggiunto l'header `X-Hyperspace-Tools: off` in `_post_chat()` di `scripts/model_arena_pmi.py` e `scripts/orchestrator_longctx_bench.py` per testare i modelli tramite `/v1/chat/completions` su CP senza iniezione dei tool server-side.
+2. **Mac (`127.0.0.1:11434`) — `benchmarks/public/runs/latest/mac_node_arena/`**:
+   - `qwen3-vl:4b-instruct`: **2/4** in `37.9s` (`vision_invoice` PASS `14.1s`, `tool_calling_office` PASS `4.5s`).
+   - `qwen3-8b-abliterated-g8k:latest`: **2/4** in `243.8s` (`tool_calling_office` PASS `28.6s`, `italian_pmi_prose` PASS `31.2s`).
+3. **HP OMEN (`100.104.238.125:8085`) — `omen_node_arena/` & `omen_longctx_orchestrator/`**:
+   - Arena PMI: `huihui_ai/qwen3.5-abliterated:9b` **1/4** in `199.6s` (`italian_pmi_prose` PASS `12.2s`), `hf.co/mradermacher/Qwen3.5-9B-Coder-GGUF:Q4_K_M` **0/4** in `95.8s` (verificati `5.92/6.71 GiB` ~88% GPU VRAM su OMEN).
+   - Long-Context Orchestrator (`19.061` caratteri): `huihui_ai/qwen3.5-abliterated:9b` **`5/5` PASS in `27.92s`** (`6.8 tok/s`).
+4. **Confronto diretto ASUS V16 (`100.64.31.18:11434`): `hf.co/synthetic0x/Qwen4-35B-A3B-Heretic-GGUF:Q4_K_M` (`34.38 GiB`, `arch: qwen4exp`, `ctx=131072`, `3.25 GiB` GPU) vs `flint-1.1:latest`**:
+   - **Arena PMI Multimodale (`asus_qwen4_arena/`)**: `Qwen4` **3/4** in `108.2s` (`vision_invoice` PASS `30.3s` @ `3.9 tok/s`, `tool_calling_office` PASS `6.4s` @ `12.9 tok/s`, `gaia_l3_reasoning` PASS `33.1s` @ `17.4 tok/s`; T3 `words=76,slop=[]` `38.4s`).
+   - **Long-Context Orchestrator (`asus_qwen4_longctx/`)**: `Qwen4` **`5/5` PASS in `44.09s`** (`384` gen tok, `8.7 tok/s`), contro `flint-1.1` (`4/5` in `134.1s`) e `inkling-2-mini` CPU (`5/5` in `462.8s`).
+   - **GAIA Validation L3 Triangolare sui 3 nodi (`--level 3 --only-text --offset 5 --limit 3 --max-turns 14`, ASUS Explorer + Mac `qwen3-vl:4b-instruct` Vision + OMEN `huihui_ai/qwen3.5-abliterated:9b` LAYA Closer + ASUS SearXNG `:8092`)**:
+     - `Qwen4` (`gaia_val_l3_qwen4_triangular/`): **`2/3` corrette** in `739.5s` (`56db2318` = `7, 9` in `59.1s` in 3 turni; `8131e2c0` = `101.376, 84.348` in `349.1s`).
+     - `flint-1.1:latest` (`gaia_val_l3_flint11_triangular/`): **`2/3` corrette** in `876.0s` (`56db2318` = `7, 9` in `381.1s` con chiusura LAYA/OMEN; `8131e2c0` = `101.376, 84.348` in `301.9s`).
+5. **Verifiche**: suite pytest in `.venv` (`test_model_patterns`, `test_request_budget`, `test_gaia_bench`, `test_model_arena_pmi`, `test_orchestrator_longctx_bench`, `test_licensing`): **`60 passed, 41 subtests passed in 2.65s`**. **Nessun commit e nessun push** (Regola 3).
+
+
+## 2026-12-05 (notte) — Antigravity → Utente e Agenti (Run notturno ASUS + Mac LAYA: GAIA L3 completo `5/19` su `Qwen4` + Arena `4/4` su `inkling-2-mini`)
+
+1. **HP OMEN liberato**: verificato `/api/ps` su `100.104.238.125` (`{'models': []}`), lasciato completamente libero; LAYA spostato su Mac (`127.0.0.1:11434`, `qwen3-8b-abliterated-g8k:latest`).
+2. **GAIA Validation Level 3 completo (`--only-text`, 19/19 task) — `benchmarks/public/runs/latest/gaia_val_l3_qwen4_full19/`**:
+   - Configurazione: Explorer `hf.co/synthetic0x/Qwen4-35B-A3B-Heretic-GGUF:Q4_K_M` (ASUS) + LAYA `qwen3-8b-abliterated-g8k:latest` (Mac) + Vision `qwen3-vl:4b-instruct` (Mac) + SearXNG ASUS (`:8092`), `--max-turns 14 --allow-python --client-tools`.
+   - Risultato: **`5/19` corrette** (`56db2318` = `'7, 9'`, `8131e2c0` = `'101.376, 84.348'`, `e961a717` = `'12'`, `851e570a` = `'briniest'`, `0bdb7c40` = `'White; 5876'`).
+3. **Arena PMI Multimodale su `inkling-2-mini:latest` (`benchmarks/public/runs/latest/asus_inkling_arena_v2/`, `max_tokens=1536` su T3)**:
+   - **`4/4` (100% PASS)** in `595.35s`: `vision_invoice` PASS (`140.96s`, `1.4 tok/s`), `tool_calling_office` PASS (`34.38s`, `4.7 tok/s`), `italian_pmi_prose` PASS (`196.77s`, `3.4 tok/s`, `661` tok), `gaia_l3_reasoning` PASS (`223.24s`, `4.7 tok/s`, `'29,592.00 EUR'`).
+   - Modello scaricato da ASUS a fine run (`done_reason: "unload"`).
+4. **Nota allegati/vision GAIA**: `HF_TOKEN` non presente in `~/.cache/huggingface/token` (0 allegati scaricati su 38); **nessun commit e nessun push** (Regola 3).
+
+
+## 2026-12-05 (notte — allegati & vision GAIA) — Antigravity → Utente e Agenti (Download 109 allegati GAIA, Level 3 26/26 completo e Vision L1/L2 `3/9`)
+
+1. **Download allegati ufficiali GAIA (`scripts/gaia_bench.py download-attachments`)**:
+   - Scaricati in `~/datasets/gaia` **109/109 allegati** (0 errori, usando `SSL_CERT_FILE` da `certifi` per Python 3.14 macOS; nessun token salvato su disco).
+2. **GAIA Validation Level 3 completo 26/26 (`benchmarks/public/runs/latest/gaia_val_l3_qwen4_full19/`)**:
+   - Ripreso con `--resume` sui 7 task L3 con allegato (`--inline-vision`, `Qwen4-35B-A3B-Heretic` su ASUS + `qwen3-vl:4b-instruct` e `qwen3-8b-abliterated-g8k:latest` LAYA su Mac): **`5/26` corrette totali** (`0` allegati saltati).
+3. **GAIA Validation Vision L1/L2 (`.png`/`.jpg`, 9 task) — `benchmarks/public/runs/latest/gaia_val_vision_l1_l2_qwen4/`**:
+   - **`3/9` corrette** (`0` allegati saltati): `cca70ce6` (`'85'`), `b7f857e4` (`'47'`), `d8152ad6` (`'0.03'`).
+4. **Pulizia**: scaricato `Qwen4` dalla RAM di ASUS (`keep_alive: 0`). **Nessun commit e nessun push** (Regola 3).
+
+

@@ -1,0 +1,52 @@
+{
+  "base_url": "http://100.64.31.18:11434/v1/chat/completions",
+  "models": [
+    {
+      "model": "hf.co/synthetic0x/Qwen4-35B-A3B-Heretic-GGUF:Q4_K_M",
+      "score": 3,
+      "total_elapsed_s": 108.16,
+      "results": [
+        {
+          "task": "vision_invoice",
+          "passed": true,
+          "status": "ok",
+          "elapsed_s": 30.31,
+          "prompt_tokens": 303,
+          "completion_tokens": 117,
+          "tok_per_s": 3.9,
+          "detail": "NUMERO=2026-418, CODICE=PMI-884, TOTALE=1525.00 EUR"
+        },
+        {
+          "task": "tool_calling_office",
+          "passed": true,
+          "status": "ok",
+          "elapsed_s": 6.35,
+          "prompt_tokens": 286,
+          "completion_tokens": 82,
+          "tok_per_s": 12.9,
+          "detail": "crea_preventivo_office({\"cliente\": \"Rossi Meccanica Srl\", \"importo_netto\": 4800, \"scadenza_giorni\": 30})"
+        },
+        {
+          "task": "italian_pmi_prose",
+          "passed": false,
+          "status": "words=76,slop=[]",
+          "elapsed_s": 38.37,
+          "prompt_tokens": 84,
+          "completion_tokens": 725,
+          "tok_per_s": 18.9,
+          "detail": "**Oggetto:** Conferma ordine ORD-772 – consegna 15 gennaio 2027  Buongiorno,  vi confermo l'ordine ORD-772. La consegna è fissata per il 15 gennaio 2027, al mattino, presso il vostro magazzino di [città/indirizzo].  Il m"
+        },
+        {
+          "task": "gaia_l3_reasoning",
+          "passed": true,
+          "status": "ok",
+          "elapsed_s": 33.13,
+          "prompt_tokens": 842,
+          "completion_tokens": 576,
+          "tok_per_s": 17.4,
+          "detail": "FINAL ANSWER='29592.00' (expected 29592)"
+        }
+      ]
+    }
+  ]
+}

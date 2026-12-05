@@ -54,7 +54,8 @@ class ToolCapablePatternTests(unittest.TestCase):
                       "🕸️ huihui_ai/gemma-4-abliterated:12b", "deepseek-r1:8b",
                       "llama3.1:8b", "phi4:14b",
                       "hf.co/unsloth/Inkling-2-Mini-GGUF:UD-Q4_K_M",
-                      "inkling-2-mini:latest", "lfm24b-clean:latest"):
+                      "inkling-2-mini:latest", "lfm24b-clean:latest",
+                      "qwen4:latest", "qwen-4:14b"):
             self.assertTrue(s["_model_supports_tools"](model), model)
 
     def test_vision_variants_are_excluded(self):
@@ -88,7 +89,7 @@ class NativeChatFallbackPatternTests(unittest.TestCase):
     def test_default_patterns_cover_qwen3_family(self):
         s = _load()
         f = s["_use_native_chat_fallback"]
-        for model in ("qwen3:8b", "qwen3-16k", "qwen3.8-16k"):
+        for model in ("qwen3:8b", "qwen3-16k", "qwen3.8-16k", "qwen4:latest", "qwen-4:14b"):
             self.assertTrue(f(model), model)
 
     def test_default_patterns_do_not_cover_other_models(self):

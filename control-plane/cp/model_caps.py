@@ -28,7 +28,7 @@ from cp.log import push_log
 # ── TOOL CAPABLE MODELS ────────────────────────────────────────────────────────
 _TOOL_CAPABLE_OVERRIDE = os.getenv("TOOL_CAPABLE_MODELS", "")
 _TOOL_CAPABLE_PATTERNS = [
-    "qwen3", "qwen2.5", "llama3.1", "llama3.2", "llama3.3",
+    "qwen4", "qwen-4", "qwen3", "qwen2.5", "llama3.1", "llama3.2", "llama3.3",
     "mistral-nemo", "mistral-small", "mixtral",
     "command-r", "firefunction", "functionary",
     "hermes", "nexusraven", "gorilla", "gemma4", "gemma-4", "deepseek-r1",
@@ -65,7 +65,7 @@ def _model_supports_tools(model_name: str) -> bool:
 # in fretta. Override da env NATIVE_CHAT_FALLBACK_MODELS (lista separata da
 # virgole, "*" = tutti i modelli), modificabile da tab Setup.
 _NATIVE_CHAT_FALLBACK_OVERRIDE  = os.getenv("NATIVE_CHAT_FALLBACK_MODELS", "")
-_NATIVE_CHAT_FALLBACK_PATTERNS  = ["qwen3"]
+_NATIVE_CHAT_FALLBACK_PATTERNS  = ["qwen4", "qwen-4", "qwen3"]
 
 
 # ── MODELLI CHE RAGIONANO SEMPRE ──────────────────────────────────────────────

@@ -1,0 +1,52 @@
+{
+  "base_url": "http://100.64.31.18:11434/v1/chat/completions",
+  "target_chars": 18000,
+  "actual_chars": 19061,
+  "max_tokens": 6144,
+  "num_ctx": 0,
+  "cpu_models": [],
+  "no_think_models": [],
+  "models": [
+    {
+      "model": "hf.co/synthetic0x/Qwen4-35B-A3B-Heretic-GGUF:Q4_K_M",
+      "status": "ok",
+      "score": 5,
+      "max_score": 5,
+      "checks": {
+        "discrepanza_fattura_eur": true,
+        "penale_sla_eur": true,
+        "riordino_unita": true,
+        "sku_critico": true,
+        "piano_missione": true
+      },
+      "elapsed_s": 44.09,
+      "prompt_tokens": 6895,
+      "completion_tokens": 384,
+      "tok_per_s": 8.7,
+      "parsed": {
+        "discrepanza_fattura_eur": 2450,
+        "penale_sla_eur": 1080,
+        "riordino_unita": 28,
+        "sku_critico": "SKU-8841-VALVOLA",
+        "piano_missione": [
+          {
+            "step": 1,
+            "role": "extractor",
+            "target": "Officine Valpadana Srl - FATT-2026-0914 (17250 vs DDT 14800 = 2450 EUR) + CTR-PMI-309 ticket #882 (6gg x 180 = 1080 EUR) + SKU-8841-VALVOLA (12 vs 40 pz = 28 pz)"
+          },
+          {
+            "step": 2,
+            "role": "verifier",
+            "target": "Controllo incrociato importi fattura/DDT, clausola penale SLA e giacenza scorta minima nel registro magazzino"
+          },
+          {
+            "step": 3,
+            "role": "human_review",
+            "target": "Approvazione pagamento/contestazione fattura, riconoscimento penale e ordine di riordino 28 pz SKU-8841-VALVOLA"
+          }
+        ]
+      },
+      "content_preview": "{   \"discrepanza_fattura_eur\": 2450,   \"penale_sla_eur\": 1080,   \"riordino_unita\": 28,   \"sku_critico\": \"SKU-8841-VALVOLA\",   \"piano_missione\": [     {\"step\": 1, \"role\": \"extractor\", \"target\": \"Officine Valpadana Srl - FATT-2026-0914 (17250"
+    }
+  ]
+}

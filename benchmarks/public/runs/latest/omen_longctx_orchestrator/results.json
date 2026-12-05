@@ -1,0 +1,52 @@
+{
+  "base_url": "http://100.104.238.125:8085/v1/chat/completions",
+  "target_chars": 18000,
+  "actual_chars": 19061,
+  "max_tokens": 4096,
+  "num_ctx": 0,
+  "cpu_models": [],
+  "no_think_models": [],
+  "models": [
+    {
+      "model": "huihui_ai/qwen3.5-abliterated:9b",
+      "status": "ok",
+      "score": 5,
+      "max_score": 5,
+      "checks": {
+        "discrepanza_fattura_eur": true,
+        "penale_sla_eur": true,
+        "riordino_unita": true,
+        "sku_critico": true,
+        "piano_missione": true
+      },
+      "elapsed_s": 27.92,
+      "prompt_tokens": 6884,
+      "completion_tokens": 191,
+      "tok_per_s": 6.8,
+      "parsed": {
+        "discrepanza_fattura_eur": 2450,
+        "penale_sla_eur": 1080,
+        "riordino_unita": 28,
+        "sku_critico": "SKU-8841-VALVOLA",
+        "piano_missione": [
+          {
+            "step": 1,
+            "role": "extractor",
+            "target": "FATT-2026-0914 vs DDT 14800"
+          },
+          {
+            "step": 2,
+            "role": "verifier",
+            "target": "CTR-PMI-309 6 giorni ritardo"
+          },
+          {
+            "step": 3,
+            "role": "human_review",
+            "target": "Riordino SKU-8841 a 40 pz"
+          }
+        ]
+      },
+      "content_preview": "{   \"discrepanza_fattura_eur\": 2450,   \"penale_sla_eur\": 1080,   \"riordino_unita\": 28,   \"sku_critico\": \"SKU-8841-VALVOLA\",   \"piano_missione\": [     {\"step\": 1, \"role\": \"extractor\", \"target\": \"FATT-2026-0914 vs DDT 14800\"},     {\"step\": 2,"
+    }
+  ]
+}

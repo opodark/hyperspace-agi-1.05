@@ -71,8 +71,8 @@ REQUEST_DEADLINE_S = max(
 # stessa semantica di TOOL_CAPABLE_MODELS, cosi' un modello nuovo non richiede
 # una patch. deepseek-v4/glm-5/qwen3.8 sono gli alias che usa ds4.
 _REASONING_OVERRIDE = os.getenv("REASONING_MODELS", "")
-_REASONING_PATTERNS = ["qwen3", "deepseek-r1", "deepseek-v4", "deepseek-r1-pro",
-                       "magistral", "glm-5", "qwen3.8", "lfm2", "lfm", "flint"]
+_REASONING_PATTERNS = ["qwen4", "qwen-4", "qwen3", "deepseek-r1", "deepseek-v4", "deepseek-r1-pro",
+                       "magistral", "glm-5", "qwen3.8", "lfm2", "lfm", "flint", "inkling"]
 
 def _is_reasoning_model(model_name: str) -> bool:
     override = _REASONING_OVERRIDE.strip()

@@ -1,0 +1,96 @@
+{
+  "base_url": "http://127.0.0.1:11434/v1/chat/completions",
+  "models": [
+    {
+      "model": "qwen3-vl:4b-instruct",
+      "score": 2,
+      "total_elapsed_s": 37.87,
+      "results": [
+        {
+          "task": "vision_invoice",
+          "passed": true,
+          "status": "ok",
+          "elapsed_s": 14.14,
+          "prompt_tokens": 1121,
+          "completion_tokens": 35,
+          "tok_per_s": 2.5,
+          "detail": "NUMERO=2026-418, CODICE=PMI-884, TOTALE=1525.00 EUR"
+        },
+        {
+          "task": "tool_calling_office",
+          "passed": true,
+          "status": "ok",
+          "elapsed_s": 4.45,
+          "prompt_tokens": 282,
+          "completion_tokens": 56,
+          "tok_per_s": 12.6,
+          "detail": "crea_preventivo_office({\"cliente\": \"Rossi Meccanica Srl\", \"importo_netto\": 4800, \"scadenza_giorni\": 30})"
+        },
+        {
+          "task": "italian_pmi_prose",
+          "passed": false,
+          "status": "words=50,slop=[]",
+          "elapsed_s": 8.09,
+          "prompt_tokens": 82,
+          "completion_tokens": 130,
+          "tok_per_s": 16.1,
+          "detail": "Grazie per l’ordine ORD-772. Confermiamo la consegna fissata il 15 gennaio 2027.   Per favore, conferma la disponibilità del carico e i dettagli logistici.   Richiediamo la documentazione di spedizione entro 48 ore.   In"
+        },
+        {
+          "task": "gaia_l3_reasoning",
+          "passed": false,
+          "status": "mismatch",
+          "elapsed_s": 11.19,
+          "prompt_tokens": 766,
+          "completion_tokens": 165,
+          "tok_per_s": 14.7,
+          "detail": "FINAL ANSWER='5775.0' (expected 29592)"
+        }
+      ]
+    },
+    {
+      "model": "qwen3-8b-abliterated-g8k:latest",
+      "score": 2,
+      "total_elapsed_s": 243.81,
+      "results": [
+        {
+          "task": "vision_invoice",
+          "passed": false,
+          "status": "no_vision",
+          "elapsed_s": 0.0,
+          "detail": "HTTP 500: {\"error\":{\"message\":\"image input is not supported - hint: if this is unexpected, you may need to provide the mmproj\",\"type\":\"api_error\",\"param\":null,\"code\":null}}\n"
+        },
+        {
+          "task": "tool_calling_office",
+          "passed": true,
+          "status": "ok",
+          "elapsed_s": 28.64,
+          "prompt_tokens": 282,
+          "completion_tokens": 280,
+          "tok_per_s": 9.8,
+          "detail": "crea_preventivo_office({\"cliente\": \"Rossi Meccanica Srl\", \"importo_netto\": 4800, \"scadenza_giorni\": 30})"
+        },
+        {
+          "task": "italian_pmi_prose",
+          "passed": true,
+          "status": "ok",
+          "elapsed_s": 31.16,
+          "prompt_tokens": 82,
+          "completion_tokens": 319,
+          "tok_per_s": 10.2,
+          "detail": "**Oggetto:** Conferma Ordine ORD-772 e Data Consegna    Gentile Bianchi Impianti,    Confermo l’ordine ORD-772 e la consegna fissata per il 15 gennaio 2027. Verifica la disponibilità del prodotto e la data. Se hai dubbi,"
+        },
+        {
+          "task": "gaia_l3_reasoning",
+          "passed": false,
+          "status": "mismatch",
+          "elapsed_s": 184.01,
+          "prompt_tokens": 727,
+          "completion_tokens": 1844,
+          "tok_per_s": 10.0,
+          "detail": "FINAL ANSWER='' (expected 29592)"
+        }
+      ]
+    }
+  ]
+}

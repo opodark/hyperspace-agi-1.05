@@ -1,0 +1,10 @@
+{
+  "base_url": "http://100.64.31.18:11434/v1/chat/completions",
+  "model": "flint-1.1:latest",
+  "max_turns": 14,
+  "max_tokens": 4096,
+  "client_tools": true,
+  "allow_python": true,
+  "searxng_url": "http://100.64.31.18:8092",
+  "limit": 3
+}

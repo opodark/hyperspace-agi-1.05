@@ -1,0 +1,52 @@
+{
+  "base_url": "http://100.64.31.18:11434/v1/chat/completions",
+  "models": [
+    {
+      "model": "inkling-2-mini:latest",
+      "score": 4,
+      "total_elapsed_s": 595.35,
+      "results": [
+        {
+          "task": "vision_invoice",
+          "passed": true,
+          "status": "ok",
+          "elapsed_s": 140.96,
+          "prompt_tokens": 241,
+          "completion_tokens": 196,
+          "tok_per_s": 1.4,
+          "detail": "NUMERO=2026-418, CODICE=PMI-884, TOTALE=1525.00 EUR"
+        },
+        {
+          "task": "tool_calling_office",
+          "passed": true,
+          "status": "ok",
+          "elapsed_s": 34.38,
+          "prompt_tokens": 242,
+          "completion_tokens": 162,
+          "tok_per_s": 4.7,
+          "detail": "crea_preventivo_office({\"cliente\": \"Rossi Meccanica Srl\", \"importo_netto\": 4800, \"scadenza_giorni\": 30})"
+        },
+        {
+          "task": "italian_pmi_prose",
+          "passed": true,
+          "status": "ok",
+          "elapsed_s": 196.77,
+          "prompt_tokens": 81,
+          "completion_tokens": 661,
+          "tok_per_s": 3.4,
+          "detail": "Oggetto: ORD-772 – conferma e consegna  Buongiorno Bianchi Impianti, confermiamo l’ordine ORD-772. La consegna è fissata per il 15 gennaio 2027. Se non è possibile rispettare questa data, diccelo entro 48 ore. Grazie, [N"
+        },
+        {
+          "task": "gaia_l3_reasoning",
+          "passed": true,
+          "status": "ok",
+          "elapsed_s": 223.24,
+          "prompt_tokens": 1902,
+          "completion_tokens": 1049,
+          "tok_per_s": 4.7,
+          "detail": "FINAL ANSWER='29,592.00 EUR' (expected 29592)"
+        }
+      ]
+    }
+  ]
+}

@@ -140,7 +140,11 @@ def generate_synthetic_invoice_png(out_path: Optional[Path] = None, scale: int =
 
 
 def _post_chat(base_url: str, payload: Dict[str, Any], timeout: int = 300) -> Tuple[Dict[str, Any], float]:
-    headers = {"Content-Type": "application/json", "X-Hyperspace-Surface": "workbench"}
+    headers = {
+        "Content-Type": "application/json",
+        "X-Hyperspace-Surface": "workbench",
+        "X-Hyperspace-Tools": "off",
+    }
     body = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(base_url, data=body, headers=headers)
     t0 = time.perf_counter()

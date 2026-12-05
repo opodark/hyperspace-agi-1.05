@@ -116,7 +116,7 @@ def _post_chat(base_url: str, payload: Dict[str, Any], timeout: int = 600) -> Tu
     req = urllib.request.Request(
         base_url,
         data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
+        headers={"Content-Type": "application/json", "X-Hyperspace-Tools": "off"},
     )
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         data = json.loads(resp.read().decode("utf-8"))
