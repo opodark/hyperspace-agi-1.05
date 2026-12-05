@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import gaia_bench as g  # noqa: E402
@@ -123,6 +124,28 @@ class GaiaBenchTests(unittest.TestCase):
             rec = json.loads((out_dir / "answers.jsonl").read_text(encoding="utf-8").strip())
             self.assertEqual(rec["note"], "allegato_mancante")
             self.assertIsNone(rec["model_answer"])
+
+    def test_audio_attachment_uses_whisper_transcript(self):
+        with tempfile.TemporaryDirectory() as td:
+            mp3 = Path(td) / "clip.mp3"
+            mp3.write_bytes(b"ID3")
+            with mock.patch.object(g, "_transcribe_audio", return_value="hello world transcript"):
+                notes, uris = g.prepare_attachment_context(mp3)
+            self.assertEqual(uris, [])
+            self.assertIn("hello world transcript", notes)
+
+    def test_fetch_url_uses_playwright_fallback_when_sparse(self):
+        with mock.patch.object(g, "SCRAPLING_SCRIPT", Path("/nonexistent")), \
+             mock.patch("urllib.request.urlopen") as m_open, \
+             mock.patch.object(g, "_fetch_url_playwright", return_value="Rendered JS content " * 20) as m_pw:
+            m_open.return_value.__enter__.return_value.read.return_value = b"<html><body>Please enable JavaScript</body></html>"
+            out = g.fetch_url("https://example.com/app")
+        m_pw.assert_called_once_with("https://example.com/app")
+        self.assertIn("Rendered JS content", out)
+
+    def test_system_prompt_lists_preinstalled_packages(self):
+        self.assertIn("pypdf", g.SYSTEM)
+        self.assertIn("openpyxl", g.SYSTEM)
 
 
 if __name__ == "__main__":

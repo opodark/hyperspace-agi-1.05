@@ -44,6 +44,7 @@ if str(ROOT) not in sys.path:
 
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp"}
 VIDEO_EXTS = {".mov", ".mp4", ".mkv", ".webm"}
+AUDIO_EXTS = {".mp3", ".wav", ".m4a", ".ogg", ".flac", ".aac"}
 OFFICE_EXTS = {".xlsx", ".docx", ".pptx"}
 TEXT_EXTS = {".csv", ".txt", ".xml", ".json", ".jsonld", ".md", ".py", ".log", ".html", ".htm"}
 VISION_MODEL_HINTS = ("inkling", "vl", "gemma4", "gemma-4", "qwen3.5", "llava", "pixtral")
@@ -58,7 +59,7 @@ SYSTEM = (
     "2. If external facts, numbers, dates, or records are needed, immediately call web_search or fetch_url to find the authoritative source.\n"
     "3. Pay strict attention to qualifiers and exact terminology (e.g. 'studio albums' excludes live/compilations; 'five-digit zip code' requires only 5 digits; 'minimum perigee' requires the exact number from Wikipedia).\n"
     "4. If an image, video frame, or file attachment is provided, inspect it carefully (using inspect_image or run_python on ATTACHMENT_FILE when available).\n"
-    "5. For arithmetic or multi-step calculations, use run_python or verify your math carefully step by step.\n"
+    "5. For arithmetic, data parsing, or multi-step calculations, use run_python. Note: pypdf, pdfplumber, openpyxl, xlrd, PIL (Pillow), and numpy are ALREADY pre-installed in run_python — NEVER run pip install or spawn a python3 subprocess.\n"
     "6. Unit scaling: If the question asks 'how many thousand hours' or 'in millions of dollars', output only the scaled number without trailing zeros (e.g. if the calculation yields 17,000 hours and the question asks 'how many thousand hours', your final answer is 17, not 17000).\n"
     "7. Every response that concludes your work MUST finish with the template on a new line: FINAL ANSWER: [YOUR FINAL ANSWER]\n"
     "8. YOUR FINAL ANSWER should be as concise as possible: a single number, a word, or a comma-separated list. No explanations or conversational text after FINAL ANSWER."
@@ -228,6 +229,25 @@ def _extract_pdf_text(pdf_path: Path, max_chars: int = 6000) -> str:
     return "[PDF allegato: usa run_python per ispezionare il file ATTACHMENT_FILE]"
 
 
+def _transcribe_audio(media_path: Path, timeout: int = 120) -> str:
+    """Trascrive allegati audio/video con whisper locale (senza rete)."""
+    whisper_bin = shutil.which("whisper") or ("/opt/homebrew/bin/whisper" if Path("/opt/homebrew/bin/whisper").is_file() else None)
+    if not whisper_bin:
+        return ""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        try:
+            r = subprocess.run(
+                [whisper_bin, str(media_path), "--model", "tiny", "--output_format", "txt", "--output_dir", tmpdir, "--verbose", "False"],
+                capture_output=True, text=True, timeout=timeout,
+            )
+            txt_file = Path(tmpdir) / f"{media_path.stem}.txt"
+            if r.returncode == 0 and txt_file.is_file():
+                return txt_file.read_text(encoding="utf-8", errors="replace").strip()[:6000]
+        except Exception:
+            pass
+    return ""
+
+
 def prepare_attachment_context(attachment_path: Path) -> Tuple[str, List[str]]:
     """Prepara contesto testuale e lista di image data-URI dall'allegato."""
     ext = attachment_path.suffix.lower()
@@ -237,12 +257,21 @@ def prepare_attachment_context(attachment_path: Path) -> Tuple[str, List[str]]:
     if ext in IMAGE_EXTS:
         image_uris.append(build_image_data_uri(attachment_path))
         notes.append("The image is attached visually; examine it carefully and use inspect_image or run_python if measurements/crops are needed.")
+    elif ext in AUDIO_EXTS:
+        transcript = _transcribe_audio(attachment_path)
+        if transcript:
+            notes.append("Audio transcript (whisper):\n" + transcript)
+        else:
+            notes.append("Audio attachment present as ATTACHMENT_FILE in run_python.")
     elif ext in VIDEO_EXTS:
         image_uris = extract_video_keyframes(attachment_path, max_frames=4)
         if image_uris:
             notes.append(f"Extracted {len(image_uris)} keyframe images from video attachment.")
         else:
             notes.append("Video attachment could not be sampled with ffmpeg; inspect metadata via run_python.")
+        transcript = _transcribe_audio(attachment_path)
+        if transcript:
+            notes.append("Video audio transcript (whisper):\n" + transcript)
     elif ext in OFFICE_EXTS:
         oc_bin = _find_officecli_bin()
         if oc_bin:
@@ -272,12 +301,43 @@ def prepare_attachment_context(attachment_path: Path) -> Tuple[str, List[str]]:
     return "\n".join(notes), image_uris
 
 
+def _fetch_url_playwright(url: str) -> Optional[str]:
+    """Fallback JS headless via node_modules/playwright (rispetta blocchi anti-bot/CAPTCHA)."""
+    if not (ROOT / "node_modules" / "playwright").is_dir() or not shutil.which("node"):
+        return None
+    js = (
+        "const { chromium } = require('playwright');"
+        "(async () => {"
+        "  const b = await chromium.launch({ headless: true });"
+        "  try {"
+        "    const p = await b.newPage();"
+        "    await p.goto(process.argv[1], { waitUntil: 'domcontentloaded', timeout: 15000 });"
+        "    await p.waitForTimeout(1200);"
+        "    const txt = await p.evaluate(() => (document.body && document.body.innerText) ? document.body.innerText : '');"
+        "    console.log(txt.slice(0, 6000));"
+        "  } finally { await b.close(); }"
+        "})().catch(e => { console.error(e.message || e); process.exit(1); });"
+    )
+    try:
+        r = subprocess.run(["node", "-e", js, url], cwd=str(ROOT), capture_output=True, text=True, timeout=25)
+        if r.returncode == 0 and r.stdout.strip():
+            out = r.stdout.strip()
+            low = out.lower()
+            if any(m in low for m in ("verify you are human", "cloudflare", "captcha", "cf-turnstile")):
+                return "errore fetch: risorsa protetta da challenge/anti-bot"
+            return out[:4500]
+    except Exception:
+        pass
+    return None
+
+
 def fetch_url(url: str) -> str:
     if not url.startswith(("http://", "https://")):
         return "errore: solo http(s)"
 
     # Se è disponibile Scrapling core isolato, estrae Markdown strutturato (tabelle incluse)
     # rispettando rigorosamente il blocco BLOCKED_CHALLENGE (exit code 3, nessun bypass).
+    static_text = ""
     if SCRAPLING_SCRIPT.is_file() and SCRAPLING_PY.is_file():
         try:
             r = subprocess.run(
@@ -287,22 +347,30 @@ def fetch_url(url: str) -> str:
             if r.returncode == 3:
                 return f"errore fetch: risorsa protetta da challenge/anti-bot ({r.stdout.strip()[:200]})"
             if r.returncode == 0 and r.stdout.strip():
-                return r.stdout.strip()[:4500]
+                static_text = r.stdout.strip()[:4500]
         except Exception:
             pass
 
-    import ssl
-    ctx = ssl.create_default_context()
-    ctx.check_hostname = False
-    ctx.verify_mode = ssl.CERT_NONE
-    req = urllib.request.Request(url, headers={"User-Agent": "gaia-bench/1"})
-    try:
-        with urllib.request.urlopen(req, timeout=15, context=ctx) as r:
-            raw = r.read(300_000).decode("utf-8", "replace")
-        text = re.sub(r"<(script|style)[\s\S]*?</\1>|<[^>]+>", " ", raw)
-        return re.sub(r"\s+", " ", text)[:3000]
-    except Exception as exc:
-        return f"errore fetch: {exc}"
+    if not static_text:
+        import ssl
+        ctx = ssl.create_default_context()
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+        req = urllib.request.Request(url, headers={"User-Agent": "gaia-bench/1"})
+        try:
+            with urllib.request.urlopen(req, timeout=15, context=ctx) as r:
+                raw = r.read(300_000).decode("utf-8", "replace")
+            text = re.sub(r"<(script|style)[\s\S]*?</\1>|<[^>]+>", " ", raw)
+            static_text = re.sub(r"\s+", " ", text)[:3000].strip()
+        except Exception as exc:
+            pw_text = _fetch_url_playwright(url)
+            return pw_text if pw_text else f"errore fetch: {exc}"
+
+    if len(static_text) < 300 or "enable javascript" in static_text.lower():
+        pw_text = _fetch_url_playwright(url)
+        if pw_text and len(pw_text) > len(static_text):
+            return pw_text
+    return static_text
 
 
 def web_search(query: str, searxng_url: str) -> str:
@@ -315,6 +383,11 @@ def web_search(query: str, searxng_url: str) -> str:
 def run_python(code: str, attachment_path: Optional[Path] = None) -> str:
     with tempfile.TemporaryDirectory() as d:
         env = dict(os.environ)
+        try:
+            import certifi
+            env.setdefault("SSL_CERT_FILE", certifi.where())
+        except Exception:
+            pass
         if attachment_path and attachment_path.is_file():
             dst = Path(d) / attachment_path.name
             shutil.copy2(attachment_path, dst)

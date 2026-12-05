@@ -14373,3 +14373,16 @@ Completato il pull del modello ufficiale **`inkling-2-mini:latest`** (`17.71 GiB
 4. **Pulizia**: scaricato `Qwen4` dalla RAM di ASUS (`keep_alive: 0`). **Nessun commit e nessun push** (Regola 3).
 
 
+## 2026-12-05 (pomeriggio) — Antigravity → Utente e Agenti (Test L1 `23/30`, upgrade `gaia_bench.py`, OMEN Inkling e Vision L1/L2 `0/9` su Inkling)
+
+1. **GAIA Test Level 1 (`benchmarks/public/runs/latest/gaia_test_l1_missing30/`)**:
+   - Eseguiti i 30 task Test L1 mancanti su `Qwen4-35B-A3B-Heretic` + Mac `qwen3-vl:4b-instruct` + `LAYA`: **`23/30`** risposte non vuote unite in `benchmarks/public/runs/latest/gaia_submission_all_levels_hf.jsonl` (**`123/301` compilate**: `L1=86/93`, `L2=32/159`, `L3=5/49`).
+2. **Upgrade `scripts/gaia_bench.py` & `tests/test_gaia_bench.py`**:
+   - Aggiunti fallback JS headless **Playwright** (`node_modules/playwright`, con rispetto blocchi CAPTCHA/anti-bot) in `fetch_url()`, trascrizione **Whisper** locale (`_transcribe_audio`) per `.mp3/.wav/.m4a/.mov/.mp4`, nota librerie pre-installate (`pypdf`, `pdfplumber`, `openpyxl`, `xlrd`, `PIL`, `numpy`) in `SYSTEM` e `SSL_CERT_FILE` da `certifi` in `run_python`.
+   - Verificato `tests/test_gaia_bench.py` + `tests/test_licensing.py`: **`17 passed`**.
+3. **Probe `hf.co/unsloth/Inkling-2-Mini-GGUF:UD-Q4_K_M` su HP OMEN (`100.104.238.125`)**:
+   - Caricato a `23.18 GiB` (`7.19 GiB` in VRAM = 31% GPU / 69% CPU): `71.41s` per `1` solo token con `content=''` (scaricato con `keep_alive: 0`; consigliata la rimozione e l'eventuale uso di `inkling-2-mini:latest` ufficiale solo su CPU).
+4. **Confronto Vision GAIA L1/L2 (9 task, senza LAYA) — `benchmarks/public/runs/latest/gaia_val_vision_l1_l2_inkling/`**:
+   - **`inkling-2-mini:latest` (ASUS CPU):** **`0/9`** in ~5h 20m (`0` allegati saltati), contro **`3/9`** di `Qwen4-35B-A3B-Heretic + qwen3-vl:4b-instruct`. Confermato che `inkling-2-mini` rende bene solo su singoli turni (`4/4` Arena, `5/5` Long-Context), mentre su loop multi-turno GAIA Vision è nettamente inferiore a `Qwen4 + qwen3-vl:4b-instruct`. **Nessun commit e nessun push** (Regola 3).
+
+

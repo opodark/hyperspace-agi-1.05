@@ -1,0 +1,10 @@
+{
+  "base_url": "http://100.64.31.18:11434/v1/chat/completions",
+  "model": "inkling-2-mini:latest",
+  "max_turns": 10,
+  "max_tokens": 4096,
+  "client_tools": true,
+  "allow_python": true,
+  "searxng_url": "http://100.64.31.18:8092",
+  "limit": null
+}
