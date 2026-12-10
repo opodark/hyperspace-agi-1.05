@@ -947,7 +947,8 @@ def _channel_reply(*, channel: str, surface: str, context: list, max_chars: int,
                "options": {"num_ctx": _contesto.channel_num_ctx()}}
     base = _contesto.advanced_config["ollama"]["url"].rstrip("/")
     try:
-        if ollama_native.needs_native_path(payload):
+        if (os.getenv("INFERENCE_BACKEND", "ollama").strip().lower() == "ollama"
+                and ollama_native.needs_native_path(payload)):
             # Il percorso OpenAI-compatibile IGNORA think=false: misurato, con
             # questo modello la risposta torna con `content` VUOTO e tutto il
             # ragionamento in `reasoning` (che _assistant_text ripiega nel

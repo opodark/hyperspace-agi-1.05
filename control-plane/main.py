@@ -445,7 +445,7 @@ def _proponi_identita(prompt: str) -> str:
                "options": {"num_ctx": _channel_num_ctx()}}
     base = advanced_config["ollama"]["url"].rstrip("/")
     try:
-        if ollama_native.needs_native_path(payload):
+        if INFERENCE_BACKEND.strip().lower() == "ollama" and ollama_native.needs_native_path(payload):
             risposta = _local_model_post(f"{base}/api/chat",
                                      json=ollama_native.to_native_chat(payload),
                                      timeout=_inference_timeout(payload["model"]))
@@ -1075,26 +1075,43 @@ def _fetch_models():
     errors = []
     found = []
     backend = INFERENCE_BACKEND
+    openai_first = backend.strip().lower() in ("strata", "ds4", "vllm", "lmstudio")
+    api_key = os.getenv("STRATA_API_KEY", "").strip()
+    openai_headers = {"Authorization": f"Bearer {api_key}"} if (backend.strip().lower() == "strata" and api_key) else {}
+
+    def _try_ollama(url):
+        r = requests.get(f"{url}/api/tags", timeout=4)
+        if r.status_code == 200:
+            data = r.json()
+            if "models" in data:
+                found.extend(m["name"] for m in data["models"] if m.get("name"))
+                return "ollama"
+        return None
+
+    def _try_openai(url):
+        r = requests.get(f"{url}/v1/models", headers=openai_headers, timeout=4)
+        if r.status_code == 200:
+            data = r.json()
+            if "data" in data:
+                items = [m for m in data["data"] if isinstance(m, dict) and m.get("id")]
+                found.extend(m["id"] for m in items)
+                if any(m.get("owned_by") == "strata" for m in items) or backend.strip().lower() == "strata":
+                    return "strata"
+                if backend.strip().lower() in ("ds4", "vllm"):
+                    return backend.strip().lower()
+                return "lmstudio"
+        return None
+
     for url in _inference_urls():
-        try:
-            r = requests.get(f"{url}/api/tags", timeout=4)
-            if r.status_code == 200:
-                data = r.json()
-                if "models" in data:
-                    found.extend(m["name"] for m in data["models"] if m.get("name"))
-                    backend = "ollama"
-                    continue
-        except Exception as e:
-            errors.append(f"ollama-style {url}: {e}")
-        try:
-            r = requests.get(f"{url}/v1/models", timeout=4)
-            if r.status_code == 200:
-                data = r.json()
-                if "data" in data:
-                    found.extend(m["id"] for m in data["data"] if m.get("id"))
-                    backend = "lmstudio"
-        except Exception as e:
-            errors.append(f"lmstudio-style {url}: {e}")
+        order = (("openai", _try_openai), ("ollama", _try_ollama)) if openai_first else (("ollama", _try_ollama), ("openai", _try_openai))
+        for label, probe in order:
+            try:
+                detected = probe(url)
+                if detected:
+                    backend = detected
+                    break
+            except Exception as e:
+                errors.append(f"{label}-style {url}: {e}")
     if found:
         return {"ok": True, "backend": backend, "url": _inference_urls()[0],
                 "models": sorted(set(found))}
@@ -1867,7 +1884,7 @@ def _genera_post(prompt: str, *, max_tokens: int | None = None) -> str:
                "options": {"num_ctx": _channel_num_ctx()}}
     base = advanced_config["ollama"]["url"].rstrip("/")
     try:
-        if ollama_native.needs_native_path(payload):
+        if INFERENCE_BACKEND.strip().lower() == "ollama" and ollama_native.needs_native_path(payload):
             risposta = _local_model_post(f"{base}/api/chat",
                                      json=ollama_native.to_native_chat(payload),
                                      timeout=_inference_timeout(payload["model"]))
@@ -3599,15 +3616,18 @@ def _apply_env_runtime(meta: dict, cv) -> None:
     changed_weights = False
     if key == "OLLAMA_URL":
         OLLAMA_URL = str(cv).rstrip("/")
+        _config.OLLAMA_URL = OLLAMA_URL
         advanced_config["ollama"]["url"] = OLLAMA_URL
     elif key == "OLLAMA_MODEL":
         DEFAULT_MODEL = str(cv)
+        _config.DEFAULT_MODEL = DEFAULT_MODEL
         advanced_config["ollama"]["defaultModel"] = DEFAULT_MODEL
     elif key == "CHANNEL_MODEL":
         # Vuoto = modello di default del control-plane (vedi `_channel_model`).
         _canali.imposta_modello(str(cv))
     elif key == "INFERENCE_BACKEND":
         INFERENCE_BACKEND = str(cv)
+        _config.INFERENCE_BACKEND = INFERENCE_BACKEND
     elif key == "MEMORY_TTL_DAYS":
         MEMORY_TTL_DAYS = int(cv)
     elif key == "MEMORY_MAX_ENTRIES":

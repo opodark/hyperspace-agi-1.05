@@ -34,9 +34,11 @@
 #   `_stream_gen` è annidata dentro la rotta.
 
 import json
+import os
 
 import requests
 
+from cp import config as _cp_config
 from cp.budget import _inference_timeout
 from cp.log import push_log
 from shared.identity import make_request_headers
@@ -99,12 +101,33 @@ def _local_model_post(url: str, **kwargs):
         _gate_memoria.leave_chat()
 # ── la chiamata vera, con o senza firma ───────────────────────────────────────
 
+def _direct_backend() -> str:
+    return (getattr(_cp_config, "INFERENCE_BACKEND", "") or os.getenv("INFERENCE_BACKEND", "ollama")).strip().lower()
+
+
+def _direct_headers() -> dict:
+    api_key = (getattr(_cp_config, "STRATA_API_KEY", "") or os.getenv("STRATA_API_KEY", "")).strip()
+    if _direct_backend() == "strata" and api_key:
+        return {"Authorization": f"Bearer {api_key}"}
+    return {}
+
+
+def _prepare_direct_payload(payload: dict) -> dict:
+    """Adatta il payload per inferenza diretta non-Ollama (es. Strata)."""
+    if not isinstance(payload, dict) or _direct_backend() != "strata":
+        return payload
+    out = dict(payload)
+    if out.get("think") is False and "reasoning_effort" not in out:
+        out["reasoning_effort"] = "none"
+    return out
+
+
 def _call_ollama_one(ollama_base: str, payload: dict, sign: bool = False, node_id: str = "") -> dict:
     """Chiama /v1/chat/completions. Se sign=True (target = un nodo della
     mesh), firma la richiesta con l'identita' ECDSA del CP — il nodo ora
     richiede questa firma su questo path (vedi node/main.py SIGNED_PATHS).
-    Se sign=False (target = Ollama diretto, fallback), nessuna firma:
-    Ollama non la capirebbe comunque.
+    Se sign=False (target = backend diretto, fallback), nessuna firma:
+    Ollama/Strata diretto non la capirebbe comunque.
 
     Se il nodo risponde 503 node_busy_timeout (la sua coda interna è rimasta
     satura oltre il timeout), solleva NodeBusyError invece di trattarlo come
@@ -117,8 +140,12 @@ def _call_ollama_one(ollama_base: str, payload: dict, sign: bool = False, node_i
         r = requests.post(f"{ollama_base}/v1/chat/completions", data=body, headers=headers,
                           timeout=_inference_timeout(payload.get("model", "")))
     else:
-        r = _local_model_post(f"{ollama_base}/v1/chat/completions", json=payload,
-                          timeout=_inference_timeout(payload.get("model", "")))
+        direct_payload = _prepare_direct_payload(payload)
+        direct_headers = _direct_headers()
+        kwargs = {"json": direct_payload, "timeout": _inference_timeout(direct_payload.get("model", ""))}
+        if direct_headers:
+            kwargs["headers"] = direct_headers
+        r = _local_model_post(f"{ollama_base}/v1/chat/completions", **kwargs)
 
     if r.status_code == 503:
         try:

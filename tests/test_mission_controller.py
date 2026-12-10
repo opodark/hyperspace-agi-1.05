@@ -83,6 +83,31 @@ class MissionControllerTests(unittest.TestCase):
         self.assertEqual(set(worker.calls), {"a", "b"})
         self.assertFalse(controller.running)
 
+    def test_worker_failure_reason_carries_the_error_code(self):
+        # Un task fallito deve dire PERCHE': il codice del tool ([workspace_full],
+        # [path_missing], ...) viaggia dentro il motivo salvato, non solo nei log.
+        mission = self.mission()
+
+        def worker(task, mission):
+            return {"ok": False, "error": "workspace limit reached",
+                    "error_code": "workspace_full", "tokens": 0}
+
+        controller = self.controller(FakePlanner([linear_plan()]), worker, FakeVerifier())
+        controller.run(mission["id"])
+        state = self.store.get(mission["id"])
+        task_a = next(t for t in state["tasks"] if t["task_id"] == "a")
+        self.assertIn("[workspace_full]", task_a["error"])
+
+    def test_empty_plan_fails_with_model_invalid_output(self):
+        # Il planner che non produce task usaibili fallisce la missione con un
+        # motivo specifico, non con l'errore generico di validazione dello store.
+        mission = self.mission()
+        controller = self.controller(FakePlanner([]), FakeWorker(), FakeVerifier())
+        summary = controller.run(mission["id"])
+        self.assertEqual(summary["status"], "failed")
+        state = self.store.get(mission["id"])
+        self.assertIn("[model_invalid_output]", state.get("error", ""))
+
     def test_worker_failure_is_retried_then_succeeds(self):
         mission = self.mission()
         worker = FakeWorker(behaviors={"a": [False, True]})

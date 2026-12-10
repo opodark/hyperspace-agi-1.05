@@ -19,7 +19,9 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parents[1]
 SCOUT_SCRIPT = BASE_DIR / "scripts" / "diagnostics" / "trend_scout_reach.py"
-PYTHON_BIN = BASE_DIR / ".venv" / "bin" / "python"
+_WIN_PYTHON = BASE_DIR / ".venv" / "Scripts" / "python.exe"
+_POSIX_PYTHON = BASE_DIR / ".venv" / "bin" / "python"
+PYTHON_BIN = _WIN_PYTHON if _WIN_PYTHON.is_file() else _POSIX_PYTHON
 LOG_FILE = BASE_DIR / "data" / "trend-scout.log"
 
 
@@ -43,13 +45,23 @@ def run_scout_once() -> bool:
 
     log("Avvio ciclo di scouting trend tematici...")
     cmd = [py, str(SCOUT_SCRIPT), "--save"]
+    env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
     try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=90, cwd=str(BASE_DIR))
+        proc = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            env=env,
+            timeout=180,
+            cwd=str(BASE_DIR),
+        )
         if proc.returncode == 0:
-            log("Ciclo di scouting completato con successo.")
+            log(f"Ciclo di scouting completato con successo. {(proc.stdout or '').strip()[-160:]}")
             return True
         else:
-            log(f"Scout fallito (exit {proc.returncode}): {proc.stderr[:300]}")
+            log(f"Scout fallito (exit {proc.returncode}): {(proc.stderr or proc.stdout or '')[:300]}")
             return False
     except Exception as exc:
         log(f"Errore esecuzione scout: {exc}")

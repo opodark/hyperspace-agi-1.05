@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+﻿# SPDX-License-Identifier: Apache-2.0
 # HyperSpace AGI 1.05 - avvio completo con un comando (Windows/PowerShell)
 #
 # Perché esiste: su macOS lo stack si avvia in un colpo con
@@ -149,6 +149,7 @@ Log "TikTok editor e scheduler Reel: solo macOS (loopback 127.0.0.1:7860 sul Mac
 
 Head "Riepilogo"
 Log "dashboard:  http://127.0.0.1:8085/dashboard"
+Log "cockpit/RD: http://127.0.0.1:8090/research.html (e /missions.html, /devstudio.html)"
 Log "web-node:   http://127.0.0.1:8790"
 Log "grafo repo: http://127.0.0.1:7871 (se il grafo e' stato generato)"
 Log "REA:        http://127.0.0.1:7872 (se rea-agents installato)"

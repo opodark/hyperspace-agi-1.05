@@ -45,17 +45,61 @@ MAC_OLLAMA_URL = os.getenv("MAC_OLLAMA_URL", "http://localhost:11434")
 CP_URL = os.getenv("HYPERSPACE_CP_URL", "http://localhost:8085")
 STATIC_DIR = REPO_ROOT / "web-node" / "apps" / "playground"
 
-# Token per Mission Control
-try:
-    from dotenv import load_dotenv
-    load_dotenv(REPO_ROOT / ".env")
-except Exception:
-    pass
+# Caricamento .env locale (stdlib puro: non dipende da python-dotenv)
+def _load_dotenv_file(env_path: Path) -> None:
+    if not env_path.is_file():
+        return
+    try:
+        for raw in env_path.read_text(encoding="utf-8").splitlines():
+            line = raw.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            k = k.strip()
+            v = v.strip().strip('"').strip("'")
+            if k and v:
+                os.environ.setdefault(k, v)
+    except Exception:
+        pass
+
+
+_load_dotenv_file(REPO_ROOT / ".env")
 
 DREAM_REVIEW_TOKEN = os.getenv("DREAM_REVIEW_TOKEN", "")
+DEFAULT_LOCAL_MODEL = (os.getenv("OLLAMA_MODEL") or os.getenv("HS_MODEL_GENERAL") or "qwen4-35b-a3b-ud-iq3_xxs").strip()
+INFERENCE_BACKEND = os.getenv("INFERENCE_BACKEND", "ollama").strip().lower()
 MISSIONS_FILE = REPO_ROOT / "data" / "missions.jsonl"
 _NIGHTLY_DAEMON_THREAD = None
 _NIGHTLY_DAEMON_STOP = None
+
+
+def call_local_cp_chat(messages: list, model: str = "", max_tokens: int = 1500,
+                       timeout: float = 120.0, think: bool = False) -> tuple[str, str, str]:
+    """Chiama /v1/chat/completions sul Control Plane locale (Strata/Mesh).
+    Restituisce (thought, content, used_model)."""
+    used_model = (model if (model and INFERENCE_BACKEND != "strata") else DEFAULT_LOCAL_MODEL) or DEFAULT_LOCAL_MODEL
+    payload = json.dumps({
+        "model": used_model,
+        "messages": messages,
+        "stream": False,
+        "think": think,
+        "max_tokens": max_tokens,
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        f"{CP_URL}/v1/chat/completions",
+        data=payload,
+        headers={"Content-Type": "application/json", "X-Hyperspace-Tools": "off"},
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+    msg = ((data.get("choices") or [{}])[0] or {}).get("message") or {}
+    content = str(msg.get("content") or "").strip()
+    thought = str(msg.get("reasoning_content") or msg.get("reasoning") or msg.get("thinking") or "").strip()
+    if not thought and "</think>" in content:
+        parts = content.split("</think>")
+        thought = parts[0].replace("<think>", "").strip()
+        content = parts[-1].strip()
+    return thought, content, data.get("model", used_model)
 
 
 def fetch_json(url: str, headers: dict | None = None, timeout: float = 3.0) -> dict | None:
@@ -373,7 +417,7 @@ class CockpitHandler(SimpleHTTPRequestHandler):
                     "power": mac_power.get("source", "AC Power"),
                     "battery_pct": mac_power.get("battery_pct", 36),
                     "ac_line": mac_power.get("ac_line", True),
-                    "active_model": "LFM2.5-8B-A1B-Abliterated",
+                    "active_model": DEFAULT_LOCAL_MODEL if INFERENCE_BACKEND == "strata" else "flint-1.1:latest",
                     "endpoint": "http://127.0.0.1:8085"
                 },
                 "omen": {
@@ -385,7 +429,7 @@ class CockpitHandler(SimpleHTTPRequestHandler):
                     "power": "AC Line Power" if (omen_status and omen_status.get("ac_line")) else "Battery",
                     "battery_pct": omen_status.get("battery_pct", 100) if omen_status else 100,
                     "ac_line": omen_status.get("ac_line", True) if omen_status else True,
-                    "active_model": "LFM2.5-24B-A2B-Uncensored (64k)",
+                    "active_model": "hf.co/synthetic0x/Qwen4-35B-A3B-Heretic-GGUF:Q4_K_M",
                     "saturation": omen_status.get("saturation", 0.0) if omen_status else 0.0,
                     "uptime_s": omen_status.get("uptime_s", 0) if omen_status else 0,
                     "endpoint": OMEN_URL
@@ -393,13 +437,13 @@ class CockpitHandler(SimpleHTTPRequestHandler):
                 "asus": {
                     "id": "asus",
                     "name": "ASUS V16",
-                    "role": "Lead Coder (40B MoE @ 128k)",
-                    "status": "ONLINE" if asus_status else "STANDBY / SLEEP",
-                    "hardware": f"RTX 5060 {asus_status.get('vram_gb', 8.0)}GB + 48GB RAM" if asus_status else "48GB RAM + RTX 5060 8GB",
+                    "role": "Primary Brain (Strata Qwen4 35B MoE)" if INFERENCE_BACKEND == "strata" else "Lead Coder (40B MoE @ 128k)",
+                    "status": "ONLINE" if (asus_status or cp_health) else "STANDBY / SLEEP",
+                    "hardware": f"RTX {asus_status.get('vram_gb', 8.0)}GB + 48GB RAM" if asus_status else "48GB RAM + 8GB VRAM",
                     "power": "AC Power" if (asus_status and asus_status.get("ac_line", True)) else "Battery",
                     "battery_pct": asus_status.get("battery_pct", 100) if asus_status else 100,
                     "ac_line": asus_status.get("ac_line", True) if asus_status else True,
-                    "active_model": "Flint-40B-MoE (128k, NVFP4)",
+                    "active_model": f"{DEFAULT_LOCAL_MODEL} (Strata)" if INFERENCE_BACKEND == "strata" else "Flint-40B-MoE (128k, NVFP4)",
                     "endpoint": ASUS_URL
                 }
             },
@@ -443,7 +487,7 @@ class CockpitHandler(SimpleHTTPRequestHandler):
 
         prompt = body.get("prompt", "").strip()
         target = body.get("target", "omen").lower()
-        model = body.get("model", "hf.co/DuoNeural/LFM2.5-8B-A1B-Abliterated-GGUF:Q4_K_M")
+        model = body.get("model", DEFAULT_LOCAL_MODEL)
 
         if not prompt:
             self.send_json({"error": "Prompt vuoto"}, status=400)
@@ -481,7 +525,45 @@ class CockpitHandler(SimpleHTTPRequestHandler):
                     "response": content
                 })
             except Exception as exc:
+                if INFERENCE_BACKEND == "strata":
+                    try:
+                        thought, content, used_model = call_local_cp_chat(
+                            [{"role": "user", "content": prompt}],
+                            model=DEFAULT_LOCAL_MODEL,
+                            max_tokens=1500,
+                            timeout=180,
+                        )
+                        self.send_json({
+                            "status": "ok",
+                            "target": "strata-cp",
+                            "model": used_model,
+                            "elapsed_s": round(time.time() - t0, 2),
+                            "thought": thought,
+                            "response": content,
+                        })
+                        return
+                    except Exception:
+                        pass
                 self.send_json({"error": f"Errore inferenza Omen: {exc}", "elapsed_s": round(time.time() - t0, 2)}, status=502)
+        elif target in ("asus", "strata", "cp", "local") and INFERENCE_BACKEND == "strata":
+            try:
+                thought, content, used_model = call_local_cp_chat(
+                    [{"role": "user", "content": prompt}],
+                    model=DEFAULT_LOCAL_MODEL,
+                    max_tokens=1500,
+                    timeout=180,
+                    think=True,
+                )
+                self.send_json({
+                    "status": "ok",
+                    "target": "strata-cp",
+                    "model": used_model,
+                    "elapsed_s": round(time.time() - t0, 2),
+                    "thought": thought,
+                    "response": content,
+                })
+            except Exception as exc:
+                self.send_json({"error": f"Errore inferenza Strata/CP: {exc}", "elapsed_s": round(time.time() - t0, 2)}, status=502)
         elif target == "asus":
             # Chiamata ad ASUS V16 (Flint 40B @ 128k su Ollama o Node Worker)
             asus_model = model if model != "hf.co/DuoNeural/LFM2.5-8B-A1B-Abliterated-GGUF:Q4_K_M" else "flint:latest"
@@ -555,7 +637,7 @@ class CockpitHandler(SimpleHTTPRequestHandler):
             '{"tasks":[{"key":"kebab-id","role":"coder","title":"short title","instruction":"precise work order","dependencies":[],"max_attempts":2}]}\n'
         )
 
-        model = "hf.co/DuoNeural/LFM2.5-8B-A1B-Abliterated-GGUF:Q4_K_M"
+        model = DEFAULT_LOCAL_MODEL
         payload = json.dumps({"task_id": f"plan-{int(time.time()*1000)}", "model": model, "prompt": plan_prompt}).encode("utf-8")
         hdrs = {"Content-Type": "application/json"}
         if NODE_IDENTITY:
@@ -588,6 +670,32 @@ class CockpitHandler(SimpleHTTPRequestHandler):
                 "plan": parsed_plan
             })
         except Exception as exc:
+            try:
+                thought, content, used_model = call_local_cp_chat(
+                    [{"role": "user", "content": plan_prompt}],
+                    model=DEFAULT_LOCAL_MODEL,
+                    max_tokens=1500,
+                    timeout=90,
+                )
+                json_match = re.search(r"(\{.*\})", content, re.DOTALL)
+                parsed_plan = {}
+                if json_match:
+                    try:
+                        parsed_plan = json.loads(json_match.group(1))
+                    except Exception:
+                        parsed_plan = {"raw": content}
+                else:
+                    parsed_plan = {"raw": content}
+                self.send_json({
+                    "status": "ok",
+                    "model": used_model,
+                    "elapsed_s": round(time.time() - t0, 2),
+                    "thought": thought,
+                    "plan": parsed_plan,
+                })
+                return
+            except Exception:
+                pass
             self.send_json({"error": f"Errore pianificazione: {exc}"}, status=502)
 
     def handle_api_missions(self):
@@ -642,9 +750,42 @@ class CockpitHandler(SimpleHTTPRequestHandler):
     def handle_api_mesh_scouting_refresh(self):
         try:
             import subprocess
-            cmd = [str(REPO_ROOT / ".venv" / "bin" / "python"), str(REPO_ROOT / "scripts" / "diagnostics" / "trend_scout_reach.py"), "--save"]
-            res = subprocess.run(cmd, cwd=str(REPO_ROOT), capture_output=True, text=True, timeout=60)
-            self.send_json({"ok": True, "message": "Scansione radar completata con successo", "output": res.stdout[:500]})
+            cmd = [sys.executable, str(REPO_ROOT / "scripts" / "diagnostics" / "trend_scout_reach.py"), "--save"]
+            env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
+            res = subprocess.run(
+                cmd,
+                cwd=str(REPO_ROOT),
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                env=env,
+                timeout=150,
+            )
+            if res.returncode != 0:
+                detail = (res.stderr or res.stdout or f"exit {res.returncode}").strip()[-400:]
+                self.send_json({"ok": False, "error": f"Scouting fallito: {detail}"}, status=500)
+                return
+            scout_file = REPO_ROOT / "data" / "control-plane" / "trend_inspirations.json"
+            total_items = 0
+            scouted_at = None
+            if scout_file.exists():
+                try:
+                    saved = json.loads(scout_file.read_text(encoding="utf-8"))
+                    total_items = int(saved.get("total_items") or len(saved.get("items") or []))
+                    scouted_at = saved.get("scouted_at")
+                except Exception:
+                    pass
+            if total_items == 0:
+                self.send_json({"ok": False, "error": "Scansione eseguita ma nessun riferimento raccolto dai canali."}, status=502)
+                return
+            self.send_json({
+                "ok": True,
+                "total_items": total_items,
+                "scouted_at": scouted_at,
+                "message": f"Scansione radar completata: {total_items} riferimenti raccolti",
+                "output": (res.stdout or "")[-500:],
+            })
         except Exception as exc:
             self.send_json({"ok": False, "error": str(exc)}, status=500)
 
@@ -783,10 +924,10 @@ class CockpitHandler(SimpleHTTPRequestHandler):
 
         t0 = time.time()
 
-        # 1. Target ASUS (Flint 40B / Granite 3.3 8B)
-        if target == "asus":
+        # 1. Target ASUS (Flint 1.1 / Qwen4 35B Heretic su Ollama) — saltato su Strata (usa CP /v1 sotto)
+        if target == "asus" and INFERENCE_BACKEND != "strata":
             asus_url = "http://100.64.31.18:11434"
-            for model_candidate in ("granite3.3:8b", "flint:latest", "gemma4-abliterated:12b"):
+            for model_candidate in ("flint-1.1:latest", "hf.co/synthetic0x/Qwen4-35B-A3B-Heretic-GGUF:Q4_K_M"):
                 try:
                     asus_payload = json.dumps({
                         "model": model_candidate,
@@ -822,7 +963,7 @@ class CockpitHandler(SimpleHTTPRequestHandler):
         if target == "omen" and NODE_IDENTITY:
             omen_payload = json.dumps({
                 "task_id": f"devstudio-{int(time.time() * 1000)}",
-                "model": "hf.co/DuoNeural/LFM2.5-8B-A1B-Abliterated-GGUF:Q4_K_M",
+                "model": DEFAULT_LOCAL_MODEL,
                 "prompt": full_prompt
             }).encode("utf-8")
             hdrs = {"Content-Type": "application/json"}
@@ -854,27 +995,24 @@ class CockpitHandler(SimpleHTTPRequestHandler):
             except Exception:
                 pass
 
-        # 3. Target Mac: Prova Control Plane /v1 poi Ollama Locale
+        # 3. Target Control Plane /v1 (Strata / Mesh) poi Ollama Locale
         try:
-            cp_payload = json.dumps({
-                "model": "qwen3-8b-abliterated-g8k:latest",
-                "messages": [
+            cp_model = DEFAULT_LOCAL_MODEL if INFERENCE_BACKEND == "strata" else (DEFAULT_LOCAL_MODEL or "qwen3-8b-abliterated-g8k:latest")
+            thought, content, used_model = call_local_cp_chat(
+                [
                     {"role": "system", "content": system_instruction},
-                    {"role": "user", "content": prompt}
+                    {"role": "user", "content": prompt},
                 ],
-                "stream": False
-            }).encode("utf-8")
-            req = urllib.request.Request("http://127.0.0.1:8085/v1/chat/completions", data=cp_payload, headers={"Content-Type": "application/json"})
-            with urllib.request.urlopen(req, timeout=60) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
+                model=cp_model,
+                max_tokens=1500,
+                timeout=90,
+            )
             elapsed = time.time() - t0
-            raw_resp = data["choices"][0]["message"].get("content", "")
-            thought, content = self._split_thought(raw_resp)
             diff = self._extract_diff(content)
             tasks = self._extract_tasks(content)
             self.send_json({
                 "ok": True,
-                "target": "mac (Control Plane /v1)",
+                "target": f"Control Plane /v1 ({used_model})",
                 "elapsed_s": round(elapsed, 2),
                 "thought": thought,
                 "response": content,
@@ -953,31 +1091,35 @@ class CockpitHandler(SimpleHTTPRequestHandler):
         return tasks
 
     def _exec_pytest(self, target=None) -> dict:
+        import importlib.util
         import subprocess
-        base_cmd = [
-            str(REPO_ROOT / ".venv" / "bin" / "python"),
-            "-m", "pytest",
+        has_pytest = importlib.util.find_spec("pytest") is not None
+        default_targets = [
+            "tests/test_task_scheduler_rfc0043.py",
+            "tests/test_resumable_state_machine_rfc0044.py",
         ]
-        if target and target.strip():
-            cmd = base_cmd + target.strip().split() + ["-q"]
+        if (REPO_ROOT / "dist" / "web-node-aruba").exists():
+            default_targets.append("tests/test_missions_dashboard.py")
         else:
-            cmd = base_cmd + [
-                "tests/test_task_scheduler_rfc0043.py",
-                "tests/test_resumable_state_machine_rfc0044.py",
-                "tests/test_missions_dashboard.py",
-                "-q"
-            ]
+            default_targets.append("tests/test_rd_digest.py")
+        chosen = target.strip().split() if (target and target.strip()) else default_targets
+        if has_pytest:
+            cmd = [sys.executable, "-m", "pytest"] + chosen + ["-q"]
+        else:
+            cmd = [sys.executable, "-m", "unittest"] + chosen
 
         try:
             res = subprocess.run(cmd, cwd=str(REPO_ROOT), capture_output=True, text=True, timeout=35)
+            combined = ((res.stdout or "") + ("\n" + res.stderr if res.stderr else "")).strip()
             summary = ""
-            for line in reversed(res.stdout.split("\n")):
-                if "passed" in line or "failed" in line or "error" in line or "skipped" in line:
+            for line in reversed(combined.split("\n")):
+                low = line.lower()
+                if any(tok in low for tok in ("passed", "failed", "error", "skipped", "ran ", "ok")):
                     summary = line.strip()
                     break
             return {
                 "exit_code": res.returncode,
-                "stdout": res.stdout,
+                "stdout": combined if not has_pytest else res.stdout,
                 "stderr": res.stderr,
                 "summary": summary
             }

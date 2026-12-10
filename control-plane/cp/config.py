@@ -120,6 +120,8 @@ INSTAGRAM_LANGUAGE_CODEX = os.getenv("INSTAGRAM_LANGUAGE_CODEX", "").strip() or 
 
 NODE_ENDPOINTS     = [e.strip() for e in os.getenv("NODE_ENDPOINTS", "node:8084").split(",") if e.strip()]
 OLLAMA_URL         = os.getenv("OLLAMA_URL", "http://host.docker.internal:11434")
+STRATA_URL         = os.getenv("STRATA_URL", "").strip().rstrip("/")
+STRATA_API_KEY     = os.getenv("STRATA_API_KEY", "").strip()
 DEFAULT_MODEL      = os.getenv("OLLAMA_MODEL", "")
 INFERENCE_BACKEND  = os.getenv("INFERENCE_BACKEND", "ollama")
 REGISTRY_URL       = os.getenv("REGISTRY_URL", "http://registry:8086")

@@ -1,0 +1,62 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  // Regole condivise del repository multi-agente (AGENTS.md + AGENT-LOG.md)
+  "instructions": ["AGENTS.md"],
+  // Default: connessione diretta a Strata Desktop locale (zero latenza extra,
+  // tool-calling OpenAI nativo, 131K di contesto operativo su 524K massimi).
+  // Per passare dal Control Plane HyperSpace seleziona
+  // "hyperspace/qwen4-35b-a3b-ud-iq3_xxs" dal selettore modelli di OpenCode.
+  "model": "strata/qwen4-35b-a3b-ud-iq3_xxs",
+  "providers": {
+    "strata": {
+      "name": "Strata Local (Windows Desktop)",
+      "env": ["STRATA_API_KEY"],
+      "package": "aisdk:@ai-sdk/openai-compatible",
+      "settings": {
+        "baseURL": "http://127.0.0.1:47831/v1",
+        "apiKey": "{env:STRATA_API_KEY}"
+      },
+      "models": {
+        "qwen4-35b-a3b-ud-iq3_xxs": {
+          "name": "Qwen4 35B A3B (UD-IQ3_XXS · Strata)",
+          "limit": {
+            "context": 131072,
+            "output": 16384
+          }
+        }
+      }
+    },
+    "hyperspace": {
+      "name": "HyperSpace Control Plane (:8085)",
+      "package": "aisdk:@ai-sdk/openai-compatible",
+      "settings": {
+        "baseURL": "http://127.0.0.1:8085/v1",
+        "apiKey": "hyperspace-local"
+      },
+      "models": {
+        "qwen4-35b-a3b-ud-iq3_xxs": {
+          "name": "Qwen4 35B A3B (via HyperSpace Mesh)",
+          "limit": {
+            "context": 131072,
+            "output": 16384
+          }
+        }
+      }
+    }
+  }
+  // Server MCP del Control Plane HyperSpace: decommenta dopo aver configurato
+  // MCP_TOKEN (o MCP_CLIENTS="openwork=<token-32-char>") in .env ed esportato
+  // HYPERSPACE_MCP_TOKEN nell'ambiente utente.
+  // ,"mcp": {
+  //   "servers": {
+  //     "hyperspace": {
+  //       "type": "remote",
+  //       "url": "http://127.0.0.1:8085/mcp",
+  //       "oauth": false,
+  //       "headers": {
+  //         "Authorization": "Bearer {env:HYPERSPACE_MCP_TOKEN}"
+  //       }
+  //     }
+  //   }
+  // }
+}

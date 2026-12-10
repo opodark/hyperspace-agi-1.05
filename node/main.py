@@ -76,6 +76,8 @@ _private_key = _identity["_private_key"]
 NODE_HOSTNAME        = os.getenv("NODE_HOSTNAME", "localhost")
 NODE_PORT            = int(os.getenv("NODE_PORT", 8084))
 OLLAMA_URL           = os.getenv("OLLAMA_URL", "http://ollama:11434")
+STRATA_URL           = os.getenv("STRATA_URL", "").strip().rstrip("/")
+STRATA_API_KEY       = os.getenv("STRATA_API_KEY", "").strip()
 # ollama-proxy gira nello stesso container (vedi node/Dockerfile, entrambi
 # avviati dallo stesso CMD) sulla porta 11435. /v1/chat/completions instrada
 # qui, non direttamente a OLLAMA_URL, cosi' ogni conversazione passa dalla
@@ -329,7 +331,7 @@ _qos_monitor  = QoSMonitor(
 )
 
 NODE_CAPABILITIES = ["execute"]
-if VRAM_GB > 0 or os.getenv("OLLAMA_URL"):
+if VRAM_GB > 0 or os.getenv("OLLAMA_URL") or os.getenv("STRATA_URL"):
     NODE_CAPABILITIES.append("ollama")
 NODE_CAPABILITIES.append("ollama-proxy")
 NODE_CAPABILITIES.append("v1-chat-completions")
@@ -474,13 +476,53 @@ def _execute_options(raw) -> dict:
     return {k: raw[k] for k in EXECUTE_ALLOWED_OPTIONS if isinstance(raw.get(k), int) and raw[k] > 0}
 
 
+def _backend_url() -> str:
+    if INFERENCE_BACKEND == "strata" and STRATA_URL:
+        return STRATA_URL
+    return OLLAMA_URL.rstrip("/")
+
+
+def _backend_headers() -> dict:
+    if INFERENCE_BACKEND == "strata" and STRATA_API_KEY:
+        return {"Authorization": f"Bearer {STRATA_API_KEY}"}
+    return {}
+
+
 async def ollama_generate_full(prompt: str, model: str = DEFAULT_MODEL, options: "dict | None" = None) -> dict:
+    base = _backend_url()
+    hdrs = _backend_headers()
+    if INFERENCE_BACKEND != "ollama":
+        payload = {
+            "model": model,
+            "messages": [{"role": "user", "content": prompt}],
+            "stream": False,
+        }
+        if options and options.get("num_predict"):
+            payload["max_tokens"] = options["num_predict"]
+        if INFERENCE_BACKEND == "strata":
+            payload["reasoning_effort"] = "none"
+        try:
+            async with httpx.AsyncClient(timeout=NODE_INFERENCE_TIMEOUT_S) as client:
+                r = await client.post(f"{base}/v1/chat/completions", json=payload, headers=hdrs)
+                r.raise_for_status()
+                data = r.json()
+                msg = ((data.get("choices") or [{}])[0] or {}).get("message") or {}
+                text = (msg.get("content") or msg.get("reasoning_content") or msg.get("reasoning") or "").strip()
+                usage = data.get("usage") or {}
+                return {
+                    "response": text,
+                    "prompt_eval_count": usage.get("prompt_tokens"),
+                    "eval_count": usage.get("completion_tokens"),
+                }
+        except Exception as e:
+            return {"response": f"[{INFERENCE_BACKEND.upper()} ERROR] {e}"}
+
     payload = {"model": model, "prompt": prompt, "stream": False}
     if options:
         payload["options"] = options
     try:
         async with httpx.AsyncClient(timeout=NODE_INFERENCE_TIMEOUT_S) as client:
-            r = await client.post(f"{OLLAMA_URL}/api/generate", json=payload)
+            r = await client.post(f"{base}/api/generate", json=payload, headers=hdrs)
             r.raise_for_status()
             data = r.json()
             data["response"] = data.get("response", "").strip()
@@ -493,10 +535,22 @@ async def ollama_generate(prompt: str, model: str = DEFAULT_MODEL) -> str:
     return (await ollama_generate_full(prompt, model))["response"]
 
 async def ollama_health() -> dict:
+    base = _backend_url()
+    hdrs = _backend_headers()
     try:
         async with httpx.AsyncClient(timeout=5.0) as client:
-            r = await client.get(f"{OLLAMA_URL}/api/tags")
-            return {"ok": True, "models": [m["name"] for m in r.json().get("models", [])]}
+            if INFERENCE_BACKEND == "ollama":
+                r = await client.get(f"{base}/api/tags", headers=hdrs)
+                if r.status_code == 200:
+                    data = r.json()
+                    if "models" in data:
+                        return {"ok": True, "models": [m["name"] for m in data.get("models", []) if m.get("name")]}
+            r = await client.get(f"{base}/v1/models", headers=hdrs)
+            if r.status_code == 200:
+                data = r.json()
+                if "data" in data:
+                    return {"ok": True, "models": [m["id"] for m in data.get("data", []) if isinstance(m, dict) and m.get("id")]}
+            return {"ok": False, "error": f"HTTP {r.status_code}"}
     except Exception as e:
         return {"ok": False, "error": str(e)}
 
@@ -868,7 +922,7 @@ async def startup_event():
     print(f"[NODE:{NODE_ID[:10]}] qos: healthy_pct={LOAD_HEALTHY_PCT} degraded_pct={LOAD_DEGRADED_PCT} tps_collapse_pct={LOAD_TPS_COLLAPSE_PCT} poll_s={LOAD_QOS_POLL_S}")
     print(f"[NODE:{NODE_ID[:10]}] registry={REGISTRY_URL}")
     print(f"[NODE:{NODE_ID[:10]}] registry_public={REGISTRY_PUBLIC_URL}")
-    print(f"[NODE:{NODE_ID[:10]}] ollama -> {OLLAMA_URL}")
+    print(f"[NODE:{NODE_ID[:10]}] backend ({INFERENCE_BACKEND}) -> {_backend_url()}")
 
 # ── MIDDLEWARE firma ───────────────────────────────────────
 # /v1/chat/completions NON passa da qui, di proposito: verifica la firma
@@ -1342,7 +1396,8 @@ async def v1_chat_completions_proxy(request: Request):
                             if chunk:
                                 yield chunk
             except Exception as e:
-                yield f'data: {{"error": "{e}"}}\n\n'.encode()
+                err_payload = json.dumps({"error": {"message": str(e), "type": "server_error"}}, ensure_ascii=False)
+                yield f"data: {err_payload}\n\n".encode()
             finally:
                 await _release_slot(model)
         return StreamingResponse(_stream_gen(), media_type="text/event-stream")
@@ -1360,7 +1415,7 @@ async def v1_chat_completions_proxy(request: Request):
         # strumentazione (log sul CP, memoria condivisa, peer) resta identica.
         # Solo non-stream: tradurre un flusso SSE nativo è un lavoro a sé e qui
         # non serve (il tool loop del CP e il bot di canale chiamano non-stream).
-        if ollama_native.needs_native_path(payload):
+        if INFERENCE_BACKEND == "ollama" and ollama_native.needs_native_path(payload):
             async with httpx.AsyncClient(timeout=NODE_INFERENCE_TIMEOUT_S) as client:
                 nativo_resp = await client.post(
                     f"{OLLAMA_PROXY_URL}/api/chat",

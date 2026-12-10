@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+﻿# SPDX-License-Identifier: Apache-2.0
 # HyperSpace AGI 1.04 - avvio delle SUPERFICI ESTERNE (Windows/PowerShell)
 #
 # Perché esiste: il driver Telegram, il ponte di ComfyUI e il gateway immagini di
@@ -26,6 +26,8 @@ param(
     [switch]$Graphify,
     [switch]$Power,
     [switch]$Kokoro,
+    [switch]$Cockpit,
+    [switch]$Scout,
     [switch]$Bonsai,
     [switch]$Check,
     [switch]$Stop
@@ -41,7 +43,7 @@ function Warn($m) { Write-Host "[warn]     $m" -ForegroundColor Yellow }
 function Fail($m) { Write-Host "[error]    $m" -ForegroundColor Red }
 function Head($m) { Write-Host ""; Write-Host "== $m ==" -ForegroundColor Cyan }
 
-if (-not $Telegram -and -not $Comfy -and -not $Gateway -and -not $Laya -and -not $Graphify -and -not $Power -and -not $Bonsai -and -not $Kokoro -and -not $Stop) {
+if (-not $Telegram -and -not $Comfy -and -not $Gateway -and -not $Laya -and -not $Graphify -and -not $Power -and -not $Bonsai -and -not $Kokoro -and -not $Cockpit -and -not $Scout -and -not $Stop) {
     # Nessuna scelta = tutte le superfici essenziali abilitate per default
     $Telegram = $true
     $Comfy = $true
@@ -50,7 +52,9 @@ if (-not $Telegram -and -not $Comfy -and -not $Gateway -and -not $Laya -and -not
     $Graphify = $true
     $Power = $true
     $Kokoro = $true
-    # Bonsai 2 dismesso/disarmato a favore del runtime LFM 2.5 / Ollama nativo
+    $Cockpit = $true
+    $Scout = $true
+    # Bonsai 2 dismesso/disarmato a favore del runtime LFM 2.5 / Strata / Ollama nativo
     $Bonsai = $false
 }
 
@@ -77,6 +81,8 @@ $gatewayImmagini = Join-Path $Root 'integrations\comfyui\start-gateway.ps1'
 $scriptGraphify = Join-Path $Root 'scripts\graphify_surface.py'
 $scriptPower = Join-Path $Root 'scripts\power_monitor.py'
 $scriptKokoro = Join-Path $Root 'scripts\kokoro_tts_service.py'
+$scriptCockpit = Join-Path $Root 'scripts\cockpit_service.py'
+$scriptScout = Join-Path $Root 'scripts\auto_trend_scout.py'
 $python = Join-Path $Root '.venv\Scripts\python.exe'
 if (-not (Test-Path $python)) { $python = 'python' }
 
@@ -87,11 +93,13 @@ $layaAttivi = Get-Processi 'laya_service.py'
 $graphifyAttivi = Get-Processi 'graphify_surface.py'
 $powerAttivi = Get-Processi 'power_monitor.py'
 $kokoroAttivi = Get-Processi 'kokoro_tts_service.py'
+$cockpitAttivi = Get-Processi 'cockpit_service.py'
+$scoutAttivi = Get-Processi 'auto_trend_scout.py'
 $bonsaiAttivi = @(Get-Process -Name 'llama-server' -ErrorAction SilentlyContinue)
 
 if ($Stop) {
     Head "Stop Superfici Esterne"
-    $tutti = @($telegramAttivi; $comfyAttivi; $gatewayAttivi; $layaAttivi; $graphifyAttivi; $powerAttivi; $kokoroAttivi) |
+    $tutti = @($telegramAttivi; $comfyAttivi; $gatewayAttivi; $layaAttivi; $graphifyAttivi; $powerAttivi; $kokoroAttivi; $cockpitAttivi; $scoutAttivi) |
              Where-Object { $_ -and $_.ProcessId }
     foreach ($processo in $tutti) {
         Stop-Process -Id $processo.ProcessId -Force -ErrorAction SilentlyContinue
@@ -159,6 +167,12 @@ else { Warn "Hermes Memory Bridge: porta 8098 non in ascolto" }
 
 if ($kokoroAttivi.Count) { Log "servizio Kokoro TTS: attivo (PID $($kokoroAttivi.ProcessId -join ', '), porta 8880)" }
 else { Warn "servizio Kokoro TTS: spento su porta 8880" }
+
+if ($cockpitAttivi.Count) { Log "Cockpit & Laboratorio R&D: attivo (PID $($cockpitAttivi.ProcessId -join ', '), http://127.0.0.1:8090)" }
+else { Warn "Cockpit & Laboratorio R&D: spento su porta 8090" }
+
+if ($scoutAttivi.Count) { Log "Trend Scout R&D Daemon: attivo (PID $($scoutAttivi.ProcessId -join ', '), data\control-plane\trend_inspirations.json)" }
+else { Warn "Trend Scout R&D Daemon: spento (auto_trend_scout.py non attivo)" }
 
 if ($bonsaiAttivi.Count) { Log "Bonsai 2 server (llama-server): attivo (PID $($bonsaiAttivi.Id -join ', '), porta 8082)" }
 else { Warn "Bonsai 2 server (llama-server): spento su porta 8082" }
@@ -241,6 +255,32 @@ if ($Kokoro -and -not $kokoroAttivi.Count) {
         -RedirectStandardOutput $logKokoro `
         -RedirectStandardError $logKokoroErr | Out-Null
     Log "servizio Kokoro TTS avviato (log: data\kokoro-tts.log, http://127.0.0.1:8880)"
+}
+if ($Cockpit -and -not $cockpitAttivi.Count) {
+    $dirData = Join-Path $Root "data"
+    if (-not (Test-Path $dirData)) { New-Item -ItemType Directory -Path $dirData -Force | Out-Null }
+    $logCockpit = Join-Path $dirData 'cockpit.log'
+    $logCockpitErr = Join-Path $dirData 'cockpit.err.log'
+    Start-Process -FilePath $python `
+        -ArgumentList @('-u', $scriptCockpit) `
+        -WorkingDirectory $Root `
+        -WindowStyle Hidden `
+        -RedirectStandardOutput $logCockpit `
+        -RedirectStandardError $logCockpitErr | Out-Null
+    Log "Cockpit & Laboratorio R&D avviato (log: data\cockpit.log, http://127.0.0.1:8090/research.html)"
+}
+if ($Scout -and -not $scoutAttivi.Count) {
+    $dirData = Join-Path $Root "data"
+    if (-not (Test-Path $dirData)) { New-Item -ItemType Directory -Path $dirData -Force | Out-Null }
+    $logScout = Join-Path $dirData 'trend-scout-daemon.log'
+    $logScoutErr = Join-Path $dirData 'trend-scout.err.log'
+    Start-Process -FilePath $python `
+        -ArgumentList @('-u', $scriptScout, '--interval', '21600') `
+        -WorkingDirectory $Root `
+        -WindowStyle Hidden `
+        -RedirectStandardOutput $logScout `
+        -RedirectStandardError $logScoutErr | Out-Null
+    Log "Trend Scout R&D Daemon avviato (log: data\trend-scout.log, intervallo 6h)"
 }
 if ($Bonsai -and -not $bonsaiAttivi.Count) {
     $scriptBonsai = Join-Path $Root 'scripts\start_bonsai_daemon.ps1'

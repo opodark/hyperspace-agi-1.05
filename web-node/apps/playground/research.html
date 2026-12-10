@@ -534,7 +534,7 @@
               <span>📟</span> Console di Debug Sovrana: Stream Distribuito dei Nodi
               <span id="nodeStreamCountBadge" class="text-xs px-2.5 py-0.5 rounded-full bg-slate-800 text-emerald-400 font-mono border border-emerald-900/60 font-bold">0 eventi</span>
             </h3>
-            <p class="text-xs text-slate-400 mt-0.5">Feed real-time delle comunicazioni inter-nodo, token CoT 40B/24B, audit Pytest e gate AST.</p>
+            <p class="text-xs text-slate-400 mt-0.5">Feed real-time delle comunicazioni inter-nodo, inferenza Strata (Qwen4 35B MoE) &amp; Ollama (Flint 1.1 / Qwen4 Heretic), audit Pytest e gate AST.</p>
           </div>
         </div>
 
@@ -551,35 +551,35 @@
 
       <!-- NODE HEALTH CARDS INSIDE CONSOLE -->
       <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-        <!-- OMEN -->
+        <!-- PRIMARY BRAIN STRATA -->
         <div class="p-3 rounded-2xl bg-slate-950/70 border border-emerald-500/20 flex items-center justify-between">
           <div class="flex items-center gap-2.5">
             <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
             <div>
-              <div class="text-xs font-bold text-white font-mono">HP OMEN 16</div>
-              <div class="text-[10px] text-slate-400">100.104.238.125:8081 • GPU RTX 8GB</div>
+              <div class="text-xs font-bold text-white font-mono">Primary Brain (Strata)</div>
+              <div class="text-[10px] text-slate-400">127.0.0.1:47831 • Qwen4 35B A3B MoE (RTX 5060 8GB)</div>
             </div>
           </div>
           <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-950 text-emerald-400 border border-emerald-800 font-bold">ONLINE</span>
         </div>
-        <!-- ASUS -->
+        <!-- OLLAMA CHAMPIONS -->
         <div class="p-3 rounded-2xl bg-slate-950/70 border border-cyan-500/20 flex items-center justify-between">
           <div class="flex items-center gap-2.5">
             <span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span>
             <div>
-              <div class="text-xs font-bold text-white font-mono">ASUS V16 (High VRAM)</div>
-              <div class="text-[10px] text-slate-400">100.64.31.18:11434 • Flint 40B & LFM 24B</div>
+              <div class="text-xs font-bold text-white font-mono">Ollama Champions</div>
+              <div class="text-[10px] text-slate-400">127.0.0.1:11434 • Flint 1.1 &amp; Qwen4 35B Heretic</div>
             </div>
           </div>
-          <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-950 text-cyan-400 border border-cyan-800 font-bold">ONLINE</span>
+          <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-950 text-cyan-400 border border-cyan-800 font-bold">READY</span>
         </div>
-        <!-- MAC -->
+        <!-- COCKPIT & CONTROL PLANE -->
         <div class="p-3 rounded-2xl bg-slate-950/70 border border-purple-500/20 flex items-center justify-between">
           <div class="flex items-center gap-2.5">
             <span class="w-2.5 h-2.5 rounded-full bg-purple-400"></span>
             <div>
-              <div class="text-xs font-bold text-white font-mono">Mac M5 Hub</div>
-              <div class="text-[10px] text-slate-400">Localhost:8090 • Cockpit & AST Gate</div>
+              <div class="text-xs font-bold text-white font-mono">Control Plane &amp; Cockpit</div>
+              <div class="text-[10px] text-slate-400">Localhost:8085 / :8090 • AST Gate &amp; Auto-Promote</div>
             </div>
           </div>
           <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-purple-950 text-purple-400 border border-purple-800 font-bold">MASTER</span>
@@ -591,7 +591,7 @@
         <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[280px]">
           <!-- Text Search Filter -->
           <div class="relative flex-1 min-w-[180px] max-w-[320px]">
-            <input id="consoleSearchInput" oninput="renderNodeStream()" type="text" placeholder="🔍 Filtra stream (es. flint, LFM, AST, audit, error)..." 
+            <input id="consoleSearchInput" oninput="renderNodeStream()" type="text" placeholder="🔍 Filtra stream (es. qwen4, flint, PROMOTE, AST, audit)..." 
                    class="w-full bg-slate-950 border border-slate-700 rounded-lg pl-3 pr-8 py-1.5 text-xs text-white font-mono focus:border-brand-cyan focus:outline-none placeholder:text-slate-600">
             <button onclick="document.getElementById('consoleSearchInput').value=''; renderNodeStream();" class="absolute right-2.5 top-2 text-slate-500 hover:text-white text-xs">✕</button>
           </div>
@@ -599,9 +599,9 @@
           <!-- Node Filter -->
           <select id="nodeFilterSelect" onchange="renderNodeStream()" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-200 font-mono focus:border-brand-cyan focus:outline-none">
             <option value="all">Tutti i Nodi</option>
+            <option value="PRIMARY-BRAIN">Solo Primary Brain (Strata)</option>
+            <option value="LOCAL_STRATA_CP">Solo Strata CP</option>
             <option value="OMEN">Solo OMEN 16</option>
-            <option value="ASUS">Solo ASUS (40B/24B)</option>
-            <option value="Mac">Solo Mac Hub</option>
           </select>
 
           <!-- Tag Filter -->

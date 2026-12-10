@@ -442,7 +442,7 @@
             <span>Turno Notturno Sovrano (HP OMEN 16 & RTX GPU)</span>
             <span id="daemonStatusBadge" class="text-xs px-2.5 py-0.5 rounded-full bg-emerald-950/80 text-emerald-400 border border-emerald-800/80 font-mono font-bold animate-pulse">● DAEMON PRONTO</span>
           </h2>
-          <p class="text-xs text-slate-400">Ciclo continuo 24/7 per tutta la notte: audit invarianti, distillazione CoT (Qwen 9B / LFM 24B), sogni e rendering ComfyUI</p>
+          <p class="text-xs text-slate-400">Ciclo continuo 24/7: audit invarianti, sviluppo autonomo &amp; validazione AST (Qwen4 35B Strata / Flint 1.1 / Qwen4 Heretic), sogni e auto-promozione</p>
         </div>
 
         <!-- Controls -->
@@ -460,16 +460,16 @@
       <!-- Live Hardware Card -->
       <div class="p-4 rounded-xl bg-slate-900/90 border border-slate-800 grid grid-cols-1 md:grid-cols-4 gap-4 text-xs">
         <div class="flex flex-col gap-1">
-          <span class="text-slate-400 font-mono">Nodo OMEN 16 Target:</span>
+          <span class="text-slate-400 font-mono">Nodo Primary Brain:</span>
           <span class="text-sm font-bold text-white flex items-center gap-1.5 font-mono">
-            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span> 100.104.238.125:8081
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span> 127.0.0.1:8085 (Strata :47831)
           </span>
-          <span class="text-[11px] text-slate-500">Tier: Root | AC Continua (100%)</span>
+          <span class="text-[11px] text-slate-500">Tier: Primary Brain | AC Continua</span>
         </div>
         <div class="flex flex-col gap-1">
           <span class="text-slate-400 font-mono">Compute Engine:</span>
-          <span class="text-sm font-bold text-brand-purple font-mono">RTX 8GB VRAM</span>
-          <span class="text-[11px] text-slate-500">Qwen 9B Coder + LFM 24B Uncensored</span>
+          <span class="text-sm font-bold text-brand-purple font-mono">RTX 5060 8GB VRAM</span>
+          <span class="text-[11px] text-slate-500">Qwen4 35B (Strata / Heretic) + Flint 1.1</span>
         </div>
         <div class="flex flex-col gap-1">
           <span class="text-slate-400 font-mono">Motore Visivo:</span>
@@ -1067,22 +1067,29 @@
       spinner.classList.remove('hidden');
 
       let success = false;
+      let lastError = '';
       const endpoints = ['/api/mesh-scouting/refresh', 'http://127.0.0.1:8090/api/mesh-scouting/refresh'];
       for (const ep of endpoints) {
         try {
           const res = await fetch(ep, { method: 'POST' });
-          if (res.ok) {
-            const data = await res.json();
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data.ok !== false) {
             alert(data.message || 'Scouting radar completato con successo!');
             success = true;
             await loadAllData();
             break;
+          } else if (data.error) {
+            lastError = data.error;
           }
         } catch (_) {}
       }
 
       if (!success) {
-        alert("Lo scouting live in background richiede il demone locale Cockpit (:8090) o l'esecuzione manuale da terminale:\n\n.venv/bin/python scripts/auto_trend_scout.py --once\n\nVengono visualizzate le ispirazioni dell'ultimo snapshot sincronizzato.");
+        if (lastError) {
+          alert(`Scouting radar non riuscito:\n\n${lastError}`);
+        } else {
+          alert("Lo scouting live in background richiede il demone locale Cockpit (:8090) o l'esecuzione manuale da terminale:\n\n.\\.venv\\Scripts\\python.exe scripts\\auto_trend_scout.py --once\n\nVengono visualizzate le ispirazioni dell'ultimo snapshot sincronizzato.");
+        }
         await loadAllData();
       }
 

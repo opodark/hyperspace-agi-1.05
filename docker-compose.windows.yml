@@ -106,9 +106,11 @@ services:
       LOG_LEVEL: ${LOG_LEVEL}
       # schema attuale letto da control-plane/main.py
       OLLAMA_URL: ${OLLAMA_RAW_BASE_URL}
+      STRATA_URL: "${STRATA_URL:-}"
+      STRATA_API_KEY: "${STRATA_API_KEY:-}"
       DIRECT_INFERENCE_URLS: "${DIRECT_INFERENCE_URLS:-}"
       OLLAMA_MODEL: ${HS_MODEL_GENERAL}
-      INFERENCE_BACKEND: ollama
+      INFERENCE_BACKEND: "${INFERENCE_BACKEND:-ollama}"
       REGISTRY_URL: http://hyperspace-registry:${REGISTRY_PORT:-8086}
       REGISTRY_PUBLIC_URL: "${REGISTRY_PUBLIC_URL:-}"
       NODE_ENDPOINTS: "${NODE_ENDPOINTS:-hyperspace-node-1:8084}"
@@ -348,8 +350,11 @@ services:
       PEER_MAX_AGE_S: "${PEER_MAX_AGE_S:-120}"
       NODE_TTL: "${NODE_TTL:-300}"
       OLLAMA_URL: ${OLLAMA_RAW_BASE_URL}
+      STRATA_URL: "${STRATA_URL:-}"
+      STRATA_API_KEY: "${STRATA_API_KEY:-}"
       OLLAMA_MODEL: ${HS_MODEL_GENERAL}
-      INFERENCE_BACKEND: ollama
+      INFERENCE_BACKEND: "${INFERENCE_BACKEND:-ollama}"
+      LOAD_SEED_CONCURRENCY: "${LOAD_SEED_CONCURRENCY:-4}"
       VRAM_GB: ${VRAM_GB:-0.0}
       SIGN_REQUESTS: ${SIGN_REQUESTS:-true}
       PYTHONUNBUFFERED: "1"

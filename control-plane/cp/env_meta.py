@@ -20,16 +20,16 @@
 _ENV_META = [
     # Inferenza e modelli
     {"section": "Inferenza e modelli", "key": "OLLAMA_URL", "type": "str",
-     "label": "Ollama / LM Studio URL",
-     "hint": "URL del backend di inferenza locale. In Docker usa http://host.docker.internal:11434 (Ollama) o http://host.docker.internal:1234 (LM Studio).",
+     "label": "URL backend inferenza (Ollama / Strata / LM Studio)",
+     "hint": "URL del backend di inferenza locale. In Docker usa http://host.docker.internal:47831 (Strata Desktop), :8080 (Strata CLI), :11434 (Ollama) o :1234 (LM Studio).",
      "default": "http://host.docker.internal:11434"},
     {"section": "Inferenza e modelli", "key": "OLLAMA_MODEL", "type": "str",
      "label": "Modello di default",
-     "hint": "Modello usato quando una richiesta non ne specifica uno esplicitamente (es. qwen3:8b)."},
+     "hint": "Modello usato quando una richiesta non ne specifica uno esplicitamente (es. qwen4-35b-a3b-ud-iq3_xxs su Strata o qwen3:8b su Ollama)."},
     {"section": "Inferenza e modelli", "key": "INFERENCE_BACKEND", "type": "str",
      "label": "Backend di inferenza",
-     "options": ["ollama", "lmstudio", "vllm"],
-     "hint": "Motore che serve l'inferenza su questa installazione. Letto sia dal nodo sia dal CP (per il fallback ollama-direct).",
+     "options": ["ollama", "strata", "lmstudio", "vllm", "ds4"],
+     "hint": "Motore che serve l'inferenza su questa installazione. Letto sia dal nodo sia dal CP (per il fallback diretto).",
      "default": "ollama"},
     # Routing e scoring
     {"section": "Routing e scoring", "key": "ROUTING_WEIGHT_VRAM", "type": "float",

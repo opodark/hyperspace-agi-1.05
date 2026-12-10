@@ -31,14 +31,45 @@ from fastapi import FastAPI, Request, Response
 from fastapi.responses import StreamingResponse
 
 OLLAMA_URL        = os.getenv("OLLAMA_URL", "http://host.docker.internal:11434").rstrip("/")
+INFERENCE_BACKEND = os.getenv("INFERENCE_BACKEND", "ollama").strip().lower()
+STRATA_URL        = os.getenv("STRATA_URL", "").strip().rstrip("/")
+STRATA_API_KEY    = os.getenv("STRATA_API_KEY", "").strip()
 CONTROL_PLANE_URL = os.getenv("CONTROL_PLANE_URL", "").rstrip("/")
 NODE_TIER         = os.getenv("NODE_TIER", "leaf")
 PUBLIC_ENDPOINT   = os.getenv("PUBLIC_ENDPOINT", "").rstrip("/")
 PROXY_PORT        = int(os.getenv("PROXY_PORT", 11435))
-# Ultimo hop verso Ollama: sopra il timeout del nodo e del control-plane,
+# Ultimo hop verso il backend locale: sopra il timeout del nodo e del control-plane,
 # altrimenti taglia per primo e i livelli sopra interpretano un backend lento
 # come un backend assente. Vedi NODE_INFERENCE_TIMEOUT_S in node/main.py.
 OLLAMA_TIMEOUT_S  = float(os.getenv("OLLAMA_TIMEOUT_S", "600"))
+
+
+def _upstream_url() -> str:
+    """Endpoint reale del motore locale (Strata quando INFERENCE_BACKEND=strata)."""
+    if INFERENCE_BACKEND == "strata" and STRATA_URL:
+        return STRATA_URL
+    return OLLAMA_URL
+
+
+def _upstream_headers() -> dict:
+    """Header opzionali verso il backend (es. Bearer token per Strata)."""
+    if INFERENCE_BACKEND == "strata" and STRATA_API_KEY:
+        return {"Authorization": f"Bearer {STRATA_API_KEY}"}
+    return {}
+
+
+def _prepare_openai_body(body: dict) -> dict:
+    """Normalizza i campi specifici del backend prima di inoltrare a /v1/chat/completions.
+
+    Strata ignora `think: false` (flag Ollama) ma rispetta `reasoning_effort: "none"`,
+    evitando di bruciare token di reasoning quando il CP ha deciso reasoning OFF.
+    """
+    if not isinstance(body, dict) or INFERENCE_BACKEND != "strata":
+        return body
+    out = dict(body)
+    if out.get("think") is False and "reasoning_effort" not in out:
+        out["reasoning_effort"] = "none"
+    return out
 
 DATA_DIR   = Path(os.getenv("DATA_DIR", "/app/data"))
 INTERACTION_LOG_FILE = DATA_DIR / "interactions.jsonl"
@@ -172,16 +203,21 @@ def _message_text(message, native: bool = False) -> str:
             return value
     return ""
 
-def _metrics_from_usage(usage: dict, wall_ms: int) -> dict:
-    """OpenAI-compat (/v1/chat/completions): niente eval_duration nativo, quindi
-    tok/s è approssimato dal wall-clock della richiesta (include un filo di
-    overhead di rete/coda rispetto al valore native)."""
+def _metrics_from_usage(usage: dict, wall_ms: int, timings: dict = None) -> dict:
+    """OpenAI-compat (/v1/chat/completions): usa `timings` (Strata / llama.cpp)
+    quando presente per avere tok/s reali di generazione e prefill; altrimenti
+    approssima da wall-clock + usage."""
     usage = usage or {}
-    tok_in  = usage.get("prompt_tokens") or 0
-    tok_out = usage.get("completion_tokens") or 0
+    timings = timings or {}
+    tok_in  = usage.get("prompt_tokens") or timings.get("prompt_n") or 0
+    tok_out = usage.get("completion_tokens") or timings.get("predicted_n") or 0
     m = {"tokens_in": tok_in, "tokens_out": tok_out, "duration_ms": wall_ms}
-    if tok_out and wall_ms:
+    if timings.get("predicted_per_second"):
+        m["tokens_per_sec"] = round(float(timings["predicted_per_second"]), 2)
+    elif tok_out and wall_ms:
         m["tokens_per_sec"] = round(tok_out / (wall_ms / 1000), 2)
+    if timings.get("prompt_per_second"):
+        m["prompt_tokens_per_sec"] = round(float(timings["prompt_per_second"]), 2)
     return m
 
 # ── INTERCETTA E LOGGA ───────────────────────────────────
@@ -217,11 +253,21 @@ async def _record_interaction(
 
 @app.get("/api/tags")
 async def proxy_tags():
-    """Lista modelli — pass-through diretto."""
+    """Lista modelli — pass-through Ollama o traduzione da /v1/models per Strata/OpenAI."""
+    base = _upstream_url()
+    hdrs = _upstream_headers()
     try:
         async with httpx.AsyncClient(timeout=5.0) as client:
-            r = await client.get(f"{OLLAMA_URL}/api/tags")
-            return Response(content=r.content, media_type="application/json")
+            if INFERENCE_BACKEND == "ollama":
+                r = await client.get(f"{base}/api/tags", headers=hdrs)
+                if r.status_code == 200:
+                    return Response(content=r.content, media_type="application/json")
+            r = await client.get(f"{base}/v1/models", headers=hdrs)
+            if r.status_code == 200:
+                models = [{"name": m["id"], "model": m["id"]}
+                          for m in (r.json().get("data") or []) if isinstance(m, dict) and m.get("id")]
+                return Response(content=json.dumps({"models": models}), media_type="application/json")
+            return Response(content=r.content, status_code=r.status_code, media_type="application/json")
     except Exception as e:
         return Response(content=json.dumps({"error": str(e)}),
                         status_code=503, media_type="application/json")
@@ -387,10 +433,14 @@ async def proxy_openai_chat(request: Request):
     # causa del bug "risposta vuota dopo web_search". Un solo percorso, quello
     # OpenAI-compatibile.
 
+    body = _prepare_openai_body(body)
+    base = _upstream_url()
+    hdrs = _upstream_headers()
+
     if stream:
 
-        # Chiediamo a Ollama di riportare gli usage token nell'ultimo chunk SSE
-        # (supportato dal suo endpoint OpenAI-compatibile). Se il backend non lo
+        # Chiediamo al backend di riportare gli usage token nell'ultimo chunk SSE
+        # (supportato sia da Ollama sia da Strata). Se il backend non lo
         # supporta, l'unico effetto collaterale è che quel campo resta assente:
         # nessuna rottura del framing per il client a valle.
         body = {**body, "stream_options": {**body.get("stream_options", {}), "include_usage": True}}
@@ -398,11 +448,12 @@ async def proxy_openai_chat(request: Request):
         async def stream_and_log():
             full_response = ""
             usage = None
+            timings = None
             tick = _tick_state(iid)
             try:
                 async with httpx.AsyncClient(timeout=OLLAMA_TIMEOUT_S) as client:
                     async with client.stream(
-                        "POST", f"{OLLAMA_URL}/v1/chat/completions", json=body
+                        "POST", f"{base}/v1/chat/completions", json=body, headers=hdrs
                     ) as resp:
                         async for raw_chunk in resp.aiter_bytes():
                             if not raw_chunk:
@@ -419,7 +470,10 @@ async def proxy_openai_chat(request: Request):
                                         chunk = json.loads(line[len("data: "):])
                                         if chunk.get("usage"):
                                             usage = chunk["usage"]
-                                        delta = chunk.get("choices", [{}])[0].get("delta", {})
+                                        if chunk.get("timings"):
+                                            timings = chunk["timings"]
+                                        choices = chunk.get("choices") or []
+                                        delta = choices[0].get("delta", {}) if choices else {}
                                         content = _message_text(delta)
                                         if content:
                                             full_response += content
@@ -428,10 +482,11 @@ async def proxy_openai_chat(request: Request):
                             except Exception:
                                 pass
             except Exception as e:
-                yield f'data: {{"error": "{e}"}}\n\n'.encode()
+                err_payload = json.dumps({"error": {"message": str(e), "type": "server_error"}}, ensure_ascii=False)
+                yield f"data: {err_payload}\n\n".encode()
             finally:
                 dur = int((time.time() - t0) * 1000)
-                metrics = _metrics_from_usage(usage, dur)
+                metrics = _metrics_from_usage(usage, dur, timings)
                 await _record_interaction(prompt_summary, full_response, model, duration_ms=dur,
                                           interaction_id=iid, metrics=metrics)
 
@@ -439,15 +494,16 @@ async def proxy_openai_chat(request: Request):
     else:
         try:
             async with httpx.AsyncClient(timeout=OLLAMA_TIMEOUT_S) as client:
-                r = await client.post(f"{OLLAMA_URL}/v1/chat/completions", json=body)
+                r = await client.post(f"{base}/v1/chat/completions", json=body, headers=hdrs)
                 dur = int((time.time() - t0) * 1000)
                 try:
                     data    = r.json()
                     content = _message_text((data.get("choices") or [{}])[0].get("message") or {})
                     usage   = data.get("usage")
+                    timings = data.get("timings")
                 except Exception:
-                    content, usage = "", None
-                metrics = _metrics_from_usage(usage, dur)
+                    content, usage, timings = "", None, None
+                metrics = _metrics_from_usage(usage, dur, timings)
                 await _record_interaction(prompt_summary, content, model, duration_ms=dur,
                                           interaction_id=iid, metrics=metrics)
                 return Response(content=r.content, status_code=r.status_code,

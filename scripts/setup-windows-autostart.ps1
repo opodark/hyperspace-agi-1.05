@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+﻿# SPDX-License-Identifier: Apache-2.0
 # HyperSpace AGI 1.05 - Configurazione Esecuzione Automatica su Windows 11
 #
 # Perché esiste: su Windows 11 diversi servizi essenziali girano nativamente
@@ -144,7 +144,28 @@ function Get-AutostartStatus {
         InEsecuzione = if ($powerRunning) { "Attivo" } else { "Spento" }
     }
 
-    # 10. Bonsai 2 LLM Server
+    # 10. Cockpit & Laboratorio R&D
+    $cockpitPortOpen = [bool](Get-NetTCPConnection -LocalPort 8090 -State Listen -ErrorAction SilentlyContinue)
+    $results += [PSCustomObject]@{
+        Servizio     = "Cockpit & Laboratorio R&D"
+        Metodo       = "via start-tutto"
+        Configurato  = "Incluso"
+        Porta        = "8090"
+        InEsecuzione = if ($cockpitPortOpen) { "Attivo" } else { "Spento" }
+    }
+
+    # 11. Trend Scout R&D Daemon
+    $scoutRunning = [bool](Get-CimInstance Win32_Process -Filter "Name like '%python%'" -ErrorAction SilentlyContinue |
+        Where-Object { $_.CommandLine -and $_.CommandLine -match "auto_trend_scout.py" })
+    $results += [PSCustomObject]@{
+        Servizio     = "Trend Scout R&D Daemon"
+        Metodo       = "via start-tutto"
+        Configurato  = "Incluso"
+        Porta        = "N/A (trend_inspirations.json)"
+        InEsecuzione = if ($scoutRunning) { "Attivo" } else { "Spento" }
+    }
+
+    # 11. Bonsai 2 LLM Server
     $bonsaiRunning = [bool](Get-Process -Name 'llama-server' -ErrorAction SilentlyContinue)
     $results += [PSCustomObject]@{
         Servizio     = "Bonsai 2 Server (27B)"

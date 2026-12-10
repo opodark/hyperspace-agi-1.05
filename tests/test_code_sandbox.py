@@ -289,6 +289,68 @@ class RunnerTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.create()
 
+    def test_workspace_full_gets_its_own_error_code_and_hint(self):
+        # La quota esausta non e' un errore generico: il modello deve essere
+        # invitato a scartare un workspace, non a ritentare la stessa create.
+        runner.MAX_WORKSPACES = 1
+        self.create()
+        result = self.process("full", {"action": "create", "label": "x"})
+        self.assertEqual(result["error_code"], "workspace_full")
+        self.assertIn("discard", result["hint"])
+
+    def test_read_many_reads_multiple_files_in_one_call(self):
+        # Letture aggregate: un briefing su piu' documenti non deve bruciare un
+        # turno del tool loop per ogni file.
+        workspace_id = self.create()
+        runner._write({"workspace_id": workspace_id, "path": "docs/one.md",
+                       "content": "uno\n"})
+        runner._write({"workspace_id": workspace_id, "path": "docs/two.md",
+                       "content": "due\n"})
+        result = runner._read_many({"workspace_id": workspace_id,
+                                    "paths": ["docs/one.md", "docs/two.md"]})
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["files"]["docs/one.md"]["content"], "uno\n")
+        self.assertEqual(result["files"]["docs/two.md"]["content"], "due\n")
+        self.assertEqual(result["total_chars"], 8)
+        self.assertFalse(result["failed"])
+
+    def test_read_many_reports_a_missing_file_without_hiding_others(self):
+        workspace_id = self.create()
+        runner._write({"workspace_id": workspace_id, "path": "keep.md",
+                       "content": "x\n"})
+        result = runner._read_many({"workspace_id": workspace_id,
+                                    "paths": ["keep.md", "gone.md"]})
+        self.assertFalse(result["ok"])
+        self.assertTrue(result["files"]["keep.md"]["ok"])
+        missing = result["files"]["gone.md"]
+        self.assertFalse(missing["ok"])
+        self.assertEqual(missing["error_code"], "path_missing")
+        self.assertEqual(result["failed"], ["gone.md"])
+
+    def test_read_many_rejects_empty_or_oversized_path_lists(self):
+        workspace_id = self.create()
+        for paths in ([], "docs/one.md", [f"f{i}.md" for i in range(33)]):
+            with self.assertRaises(ValueError):
+                runner._read_many({"workspace_id": workspace_id, "paths": paths})
+
+    def test_read_many_enforces_the_aggregate_output_limit(self):
+        workspace_id = self.create()
+        runner._write({"workspace_id": workspace_id, "path": "a.md",
+                       "content": "a" * 100})
+        runner._write({"workspace_id": workspace_id, "path": "b.md",
+                       "content": "b" * 100})
+        original = runner.MAX_OUTPUT_BYTES
+        runner.MAX_OUTPUT_BYTES = 150
+        try:
+            result = runner._read_many({"workspace_id": workspace_id,
+                                        "paths": ["a.md", "b.md"]})
+        finally:
+            runner.MAX_OUTPUT_BYTES = original
+        self.assertFalse(result["ok"])
+        self.assertTrue(result["files"]["a.md"]["ok"])
+        self.assertEqual(result["files"]["b.md"]["error_code"], "read_limit")
+        self.assertEqual(result["failed"], ["b.md"])
+
     def check(self, tool, source, path="sample.py", **kwargs):
         workspace_id = self.create()
         runner._write({"workspace_id": workspace_id, "path": path, "content": source})

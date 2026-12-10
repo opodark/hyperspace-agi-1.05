@@ -22,6 +22,7 @@ from pathlib import Path
 # Paths
 DEFAULT_OUT_PATH = Path("data/control-plane/trend_inspirations.json")
 AGENT_REACH_BIN = os.getenv("AGENT_REACH_BIN") or shutil.which("agent-reach") or "/Users/opo/.local/bin/agent-reach"
+SEARXNG_LOCAL_URL = (os.getenv("SEARXNG_LOCAL_URL") or "http://127.0.0.1:8092").rstrip("/")
 
 # Default thematic queries for dream, creative inspiration & biomimetic mesh research
 DEFAULT_THEMES = [
@@ -227,6 +228,83 @@ def harvest_scholar_academic(query: str, limit: int = 3, channel_label: str = "s
     return items
 
 
+def harvest_searxng(query: str, limit: int = 3, channel_label: str = "web", site_filter: str = "") -> list[dict]:
+    """Fallback self-hosted via SearXNG locale (:8092) quando agent-reach non e' installato (es. Windows)."""
+    items = []
+    try:
+        import urllib.parse
+        import urllib.request
+
+        full_q = f"site:{site_filter} {query}" if site_filter else query
+        q = urllib.parse.quote(full_q)
+        url = f"{SEARXNG_LOCAL_URL}/search?q={q}&format=json"
+        req = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "HyperSpace-TrendScout/1.0"})
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        for r in (data.get("results") or [])[: max(limit * 2, 6)]:
+            title = clean_snippet(r.get("title") or "", max_chars=130)
+            snippet = clean_snippet(r.get("content") or "", max_chars=220)
+            link = str(r.get("url") or "").strip()
+            if not (title or snippet) or not link.startswith(("http://", "https://")):
+                continue
+            summary = f"{title}: {snippet}" if title and snippet else (title or snippet)
+            items.append({
+                "channel": channel_label,
+                "title": title,
+                "snippet": snippet,
+                "summary": summary,
+                "url": link,
+                "ts": int(time.time()),
+            })
+            if len(items) >= limit:
+                break
+    except Exception:
+        pass
+    return items
+
+
+def harvest_github_public(query: str, limit: int = 3) -> list[dict]:
+    """Ricerca repository pubblici GitHub senza token (fallback SearXNG se rate-limited)."""
+    items = []
+    try:
+        import ssl
+        import urllib.parse
+        import urllib.request
+        import certifi
+
+        ctx = ssl.create_default_context(cafile=certifi.where())
+        q = urllib.parse.quote(query)
+        url = f"https://api.github.com/search/repositories?q={q}&sort=updated&per_page={limit}"
+        req = urllib.request.Request(
+            url,
+            headers={
+                "Accept": "application/vnd.github+json",
+                "User-Agent": "HyperSpace-TrendScout/1.0",
+            },
+        )
+        with urllib.request.urlopen(req, context=ctx, timeout=8) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        for repo in (data.get("items") or [])[:limit]:
+            full_name = clean_snippet(repo.get("full_name") or repo.get("name") or "", max_chars=120)
+            desc = clean_snippet(repo.get("description") or "", max_chars=200)
+            html_url = str(repo.get("html_url") or "").strip()
+            if full_name and html_url:
+                summary = f"[GitHub] {full_name}: {desc}" if desc else f"[GitHub] {full_name}"
+                items.append({
+                    "channel": "github",
+                    "title": full_name,
+                    "snippet": desc or full_name,
+                    "summary": summary,
+                    "url": html_url,
+                    "ts": int(time.time()),
+                })
+        if items:
+            return items
+    except Exception:
+        pass
+    return harvest_searxng(query, limit=limit, channel_label="github", site_filter="github.com")
+
+
 def harvest_trend(channel: str, query: str, limit: int = 3) -> list[dict]:
     """Harvest snippets from a single channel query."""
     ch = str(channel or "web").strip().lower()
@@ -238,22 +316,36 @@ def harvest_trend(channel: str, query: str, limit: int = 3) -> list[dict]:
     args = [ch, "search", query, "--limit", str(limit)]
     raw = run_agent_reach(args, timeout=25)
     items = []
-    if not raw.get("ok"):
-        return items
-    for it in raw.get("items") or []:
-        title = clean_snippet(it.get("title", ""), max_chars=120)
-        snippet = clean_snippet(it.get("text", ""), max_chars=200)
-        if title or snippet:
-            summary = f"{title}: {snippet}" if title and snippet else (title or snippet)
-            items.append({
-                "channel": ch,
-                "title": title,
-                "snippet": snippet,
-                "summary": summary,
-                "url": it.get("url", ""),
-                "ts": int(time.time()),
-            })
-    return items
+    if raw.get("ok") and raw.get("items"):
+        for it in raw.get("items") or []:
+            title = clean_snippet(it.get("title", ""), max_chars=120)
+            snippet = clean_snippet(it.get("text", ""), max_chars=200)
+            if title or snippet:
+                summary = f"{title}: {snippet}" if title and snippet else (title or snippet)
+                items.append({
+                    "channel": ch,
+                    "title": title,
+                    "snippet": snippet,
+                    "summary": summary,
+                    "url": it.get("url", ""),
+                    "ts": int(time.time()),
+                })
+        if items:
+            return items
+
+    # Fallback multipiattaforma (Windows / ambienti senza agent-reach): SearXNG locale + API pubbliche
+    if ch == "github":
+        return harvest_github_public(query, limit=limit)
+    if ch == "reddit":
+        return harvest_searxng(query, limit=limit, channel_label="reddit", site_filter="reddit.com")
+    if ch == "youtube":
+        return harvest_searxng(query, limit=limit, channel_label="youtube", site_filter="youtube.com")
+    if ch == "v2ex":
+        return harvest_searxng(query, limit=limit, channel_label="v2ex", site_filter="v2ex.com")
+    found = harvest_searxng(query, limit=limit, channel_label=ch)
+    if found:
+        return found
+    return harvest_scholar_academic(query, limit=limit, channel_label=ch)
 
 
 def harvest_all_themes(themes: list[dict] | None = None, limit_per_theme: int = 2) -> dict:
@@ -313,6 +405,12 @@ def doctor() -> dict:
 
 
 def main():
+    if hasattr(sys.stdout, "reconfigure"):
+        try:
+            sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+            sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
     parser = argparse.ArgumentParser(description="HyperSpace Trend Scout via Agent-Reach")
     parser.add_argument("--doctor", action="store_true", help="Esegui agent-reach doctor")
     parser.add_argument("--query", "-q", type=str, help="Query personalizzata da cercare")
@@ -323,14 +421,15 @@ def main():
     args = parser.parse_args()
 
     bin_path = find_agent_reach()
-    if not bin_path:
-        print(f"❌ agent-reach non trovato in {AGENT_REACH_BIN} o PATH.", file=sys.stderr)
-        sys.exit(1)
-
     if args.doctor:
+        if not bin_path:
+            print(f"❌ agent-reach non trovato in {AGENT_REACH_BIN} o PATH.", file=sys.stderr)
+            sys.exit(1)
         doc = doctor()
         print(json.dumps(doc, indent=2, ensure_ascii=False))
         sys.exit(0 if doc.get("ok") else 1)
+    if not bin_path:
+        print(f"[i] agent-reach non installato: uso fallback nativo (SearXNG {SEARXNG_LOCAL_URL} + arXiv/OpenAlex/GitHub).", file=sys.stderr)
 
     if args.query:
         print(f"[*] Scouting su '{args.channel}': {args.query}...")
@@ -348,10 +447,14 @@ def main():
 
     if args.save:
         ok = save_inspirations(payload)
-        if ok:
-            print(f"✅ Ispirazioni salvate con successo in {DEFAULT_OUT_PATH} ({len(payload.get('inspirations', []))} elementi)")
+        if ok and payload.get("ok"):
+            print(f"✅ Ispirazioni salvate con successo in {DEFAULT_OUT_PATH} ({payload.get('total_items', 0)} riferimenti totali, {len(payload.get('inspirations', []))} dream)")
+        elif not ok:
+            print(f"❌ Fallito salvataggio in {DEFAULT_OUT_PATH}", file=sys.stderr)
+            sys.exit(1)
         else:
-            print(f"❌ Fallito salvataggio in {DEFAULT_OUT_PATH}")
+            print(f"❌ Nessun riferimento raccolto (controlla connessione o SearXNG locale)", file=sys.stderr)
+            sys.exit(1)
 
     if args.json or not args.save:
         print(json.dumps(payload, indent=2, ensure_ascii=False))

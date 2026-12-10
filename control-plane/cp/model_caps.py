@@ -100,7 +100,10 @@ def _model_thinking_only(model_name: str) -> bool:
         return cached[0]
     try:
         import requests
-        from cp.config import OLLAMA_URL
+        from cp.config import INFERENCE_BACKEND, OLLAMA_URL
+        if (INFERENCE_BACKEND or os.getenv("INFERENCE_BACKEND", "ollama")).strip().lower() != "ollama":
+            _THINKING_ONLY_CACHE[name] = (False, now)
+            return False
         r = requests.post(f"{OLLAMA_URL.rstrip('/')}/api/show", json={"model": name}, timeout=3)
         thinking = (r.json() or {}).get("thinking") if r.ok else None
         values = thinking.get("values") if isinstance(thinking, dict) else None

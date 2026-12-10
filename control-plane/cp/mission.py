@@ -693,7 +693,11 @@ def _mission_worker(task, mission):
             output = _mission_llm(prompt, model, temperature=0.2, system=system,
                                   mission=mission, execution=execution)
     except Exception as error:
-        return {"ok": False, "error": str(error) or type(error).__name__, "role": role,
+        # `code` is set on ExecutionStopped (cancelled, deadline_exceeded,
+        # token_budget_exhausted): keep it so the task failure says WHY.
+        code = str(getattr(error, "code", "") or "")
+        return {"ok": False, "error": str(error) or type(error).__name__,
+                "error_code": code, "role": role,
                 "tokens": execution.tokens, "charged_tokens": execution.reserved_tokens,
                 "tool_evidence": execution.results, "usage_known": execution.usage_known}
     artifacts = (_mission_sandbox_artifacts(workspaces_before, chain_workspace)

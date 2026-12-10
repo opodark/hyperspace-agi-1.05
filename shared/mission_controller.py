@@ -101,7 +101,8 @@ class MissionController:
         try:
             outcome = self.worker(task_view, self._view(self.store.get(mission_id))) or {}
         except Exception as error:  # a worker crash is a task failure, not a crash
-            outcome = {"ok": False, "error": str(error) or type(error).__name__}
+            outcome = {"ok": False, "error": str(error) or type(error).__name__,
+                       "error_code": str(getattr(error, "code", "") or "")}
         if not isinstance(outcome, dict):
             outcome = {"ok": False, "error": "worker returned a non-dict outcome"}
         if outcome.get("ok"):
@@ -161,6 +162,12 @@ class MissionController:
         self.store.record_attempt_usage(mission_id, task["task_id"], outcome)
         if not outcome.get("ok"):
             reason = outcome.get("error") or "worker reported failure"
+            # Keep the failure specific: the runner/tool codes ([workspace_full],
+            # [path_missing], [token_budget_exhausted], ...) travel inside the
+            # stored reason so a failed mission can be triaged without logs.
+            code = str(outcome.get("error_code") or "")
+            if code and not reason.startswith(f"[{code}]"):
+                reason = f"[{code}] {reason}"
             verdict = {"verdict": "retry", "reason": reason}
         else:
             verdict = self._verify("task", mission, task=task, outcome=outcome)
@@ -200,6 +207,13 @@ class MissionController:
             tasks = self.planner(self._view(mission), "") or []
         except Exception as error:
             self._finish_mission(mission_id, "failed", f"planner error: {error}")
+            return False
+        if not tasks:
+            # The planner answered without usable tasks: a specific reason, not
+            # the generic store validation error.
+            self._finish_mission(
+                mission_id, "failed",
+                "[model_invalid_output] planner returned no usable plan")
             return False
         caps = {t.get("role", "worker"): t.get("tools", []) for t in tasks if isinstance(t, dict)}
         try:

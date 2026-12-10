@@ -140,6 +140,19 @@ _CAPABILITY_PROFILES = {
         "model_persistence":   True,
         "streaming":           True,
     },
+    # Strata (github.com/niko1221/strata): motore di inferenza locale con tiering
+    # VRAM/RAM/NVMe per modelli MoE grandi (es. Qwen4 35B A3B) su hardware consumer.
+    # Espone API OpenAI-compatibile (/v1/models, /v1/chat/completions) su porta
+    # 47831 (Desktop) o 8080 (CLI) e mantiene il modello caricato residente: il
+    # cambio modello avviene dall'app/CLI Strata, non on-demand per richiesta.
+    "strata": {
+        "backend_type":        "inference_server",
+        "continuous_batching": True,
+        "paged_attention":     False,
+        "dynamic_loading":     False,
+        "model_persistence":   True,
+        "streaming":           True,
+    },
 }
 
 def capability_profile(engine: str) -> dict:
@@ -443,6 +456,66 @@ class DS4MetricsProvider:
         }
         return {"server": server, "runtime": runtime}
 
+
+# ── PROVIDER: STRATA ─────────────────────────────────────
+class StrataMetricsProvider:
+    """Strata (github.com/niko1221/strata): inferenza locale OpenAI-compatibile
+    con tiering VRAM/RAM/NVMe e modello residente.
+
+    Endpoint usati:
+      GET /v1/models -> lista modelli con `status.value` ("loaded"),
+                        `context_length`, `architecture.input_modalities`.
+    Default Desktop Windows: http://127.0.0.1:47831 (CLI: http://127.0.0.1:8080).
+    Throughput e latenza restano OSSERVATI dal log interazioni locale.
+    """
+
+    def __init__(self, base_url: str, api_key: str = ""):
+        self.base = base_url.rstrip("/")
+        self.api_key = (api_key or "").strip()
+
+    def _headers(self) -> dict:
+        if self.api_key:
+            return {"Authorization": f"Bearer {self.api_key}"}
+        return {}
+
+    async def _models(self) -> tuple:
+        try:
+            async with httpx.AsyncClient(timeout=4.0) as client:
+                r = await client.get(f"{self.base}/v1/models", headers=self._headers())
+                if r.status_code == 200:
+                    raw = r.json().get("data") or []
+                    models = [m for m in raw if isinstance(m, dict) and m.get("id")]
+                    return models, None
+                return [], f"HTTP {r.status_code}"
+        except Exception as e:
+            return [], str(e)[:120]
+
+    async def collect(self) -> dict:
+        models, error = await self._models()
+        now = time.time()
+        available_ids = []
+        loaded_ids = []
+        runtime = {}
+        for m in models:
+            mid = m["id"]
+            available_ids.append(mid)
+            status = m.get("status")
+            is_loaded = True if not isinstance(status, dict) else (status.get("value", "loaded") == "loaded")
+            if is_loaded:
+                loaded_ids.append(mid)
+            runtime[mid] = _runtime_entry(_interaction_aggregate(mid), is_loaded, now)
+        server = {
+            "models_available": sorted(set(available_ids)),
+            "models_loaded":    sorted(set(loaded_ids)),
+            "health": {
+                "up":         error is None,
+                "last_error": error,
+                "models_ok":  error is None,
+                "checked_at": _iso_now(),
+            },
+        }
+        return {"server": server, "runtime": runtime}
+
 # ── PROVIDER: VLLM ───────────────────────────────────────
 class VLLMMetricsProvider:
     """Legge metriche da un server vLLM:
@@ -724,10 +797,14 @@ class VLLMMetricsProvider:
 # ── FACTORY + CACHE ──────────────────────────────────────
 def get_provider(engine: str):
     """Factory sul motore dichiarato (INFERENCE_BACKEND). vLLM = adapter
-    Prometheus; tutto il resto (Ollama, LM Studio, custom) = adapter Ollama:
-    è il percorso già strumentato (proxy + memoria condivisa)."""
+    Prometheus; ds4/strata = adapter OpenAI `/v1/models`; tutto il resto
+    (Ollama, LM Studio, custom) = adapter Ollama: è il percorso già
+    strumentato (proxy + memoria condivisa)."""
     if engine == "ds4":
         return DS4MetricsProvider(os.getenv("DS4_URL", "http://127.0.0.1:8000"))
+    if engine == "strata":
+        base = (os.getenv("STRATA_URL") or "").strip() or (os.getenv("OLLAMA_URL") or "").strip() or "http://127.0.0.1:47831"
+        return StrataMetricsProvider(base, api_key=os.getenv("STRATA_API_KEY", ""))
     if engine == "vllm":
         return VLLMMetricsProvider(VLLM_METRICS_URL, VLLM_URL, VLLM_MODELS)
     return OllamaMetricsProvider(os.getenv("OLLAMA_URL", "http://ollama:11434"))

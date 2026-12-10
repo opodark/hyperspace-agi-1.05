@@ -78,7 +78,8 @@ from cp.budget import RequestDeadline, _respond_result
 from cp.config import MESH_MODEL_ICON, OMNIROUTE_MODEL_ID
 from cp.federazione import _try_federated_execution
 from cp.http import _sse_headers
-from cp.inferenza import NodeBusyError, _call_ollama, _local_model_post
+from cp.inferenza import (NodeBusyError, _call_ollama, _direct_headers,
+                          _local_model_post, _prepare_direct_payload)
 from cp.mesh import (_best_endpoint, _node_list, _parse_model_node_ref,
                      _rank_candidate_nodes, _record_routing_pick)
 from cp.model_caps import (_model_supports_tools, _model_thinking_only,
@@ -93,7 +94,7 @@ from cp.log import push_log
 from cp.config import (INFERENCE_BACKEND, OLLAMA_URL, OMNIROUTE_API_KEY,
                        OMNIROUTE_ENABLED, OMNIROUTE_MODEL, OMNIROUTE_URL,
                        PROMPT_COMPRESSION_ENABLED, PROMPT_COMPRESSION_MIN_CHARS,
-                       PROMPT_COMPRESSION_MODE, DEFAULT_MODEL)
+                       PROMPT_COMPRESSION_MODE, STRATA_URL, DEFAULT_MODEL)
 from cp.memoria import _memory_append, _notify_bridge
 from cp.tools_defs import BUILTIN_TOOLS
 from cp.budget import _inference_timeout, _is_error_payload
@@ -178,8 +179,11 @@ def _should_skip_local_ollama() -> bool:
         return False
 
 def _inference_urls() -> list:
-    """Gli endpoint diretti attuali: DIRECT_INFERENCE_URLS oppure OLLAMA_URL."""
-    return parse_inference_urls(os.getenv("DIRECT_INFERENCE_URLS", ""), OLLAMA_URL)
+    """Gli endpoint diretti attuali: DIRECT_INFERENCE_URLS, altrimenti STRATA_URL (se backend=strata) o OLLAMA_URL."""
+    backend = (os.getenv("INFERENCE_BACKEND", INFERENCE_BACKEND) or "ollama").strip().lower()
+    strata_ep = (os.getenv("STRATA_URL", STRATA_URL) or "").strip()
+    fallback = strata_ep if (backend == "strata" and strata_ep) else OLLAMA_URL
+    return parse_inference_urls(os.getenv("DIRECT_INFERENCE_URLS", ""), fallback)
 # ── i pezzi SSE: la forma di quello che esce ──────────────────────────────────
 
 def _chunk_finale(result_json, model: str, task_id: str) -> dict:
@@ -220,10 +224,14 @@ def _stream_direct(urls, stream_data, model):
     last_error = None
     last_resp = None
     candidate_bases = urls if isinstance(urls, (list, tuple)) else [urls]
+    payload = _prepare_direct_payload(stream_data)
+    headers = _direct_headers()
     for i, base in enumerate(candidate_bases):
         try:
-            resp = requests.post(f"{base}/v1/chat/completions", json=stream_data,
-                                 stream=True, timeout=_inference_timeout(model))
+            kwargs = {"json": payload, "stream": True, "timeout": _inference_timeout(model)}
+            if headers:
+                kwargs["headers"] = headers
+            resp = requests.post(f"{base}/v1/chat/completions", **kwargs)
             if resp.status_code in (400, 404) and i < len(candidate_bases) - 1:
                 last_resp = resp
                 continue
@@ -714,8 +722,9 @@ def _finalize_task(task, task_id, node_id, model, prompt, result_json):
 # ── il backend diretto, quando non c'e' un nodo ───────────────────────────
 
 def _native_direct_enabled(model):
-    # Mixed endpoint lists use the common OpenAI protocol, not Ollama /api/chat.
-    return (INFERENCE_BACKEND.strip().lower() == "ollama"
+    # Mixed endpoint lists or non-Ollama backends (Strata/vLLM/ds4) use OpenAI protocol, not Ollama /api/chat.
+    backend = (os.getenv("INFERENCE_BACKEND", INFERENCE_BACKEND) or "ollama").strip().lower()
+    return (backend == "ollama"
             and len(_inference_urls()) == 1
             and _use_native_chat_fallback(model))
 
@@ -1132,9 +1141,15 @@ def _maybe_review_response(prompt: str, model: str, result_json: dict) -> dict:
             "model": CHAT_REVIEW_MODEL, "stream": False, "think": False,
             "messages": [{"role": "user", "content": _review_prompt_for_chat(prompt, content)}],
         }
-        resp = _local_model_post(f"{_inference_urls()[0]}/api/chat", json=review_payload, timeout=60)
-        resp.raise_for_status()
-        reviewed = ((resp.json() or {}).get("message") or {}).get("content", "").strip()
+        backend = (os.getenv("INFERENCE_BACKEND", INFERENCE_BACKEND) or "ollama").strip().lower()
+        if backend == "ollama":
+            resp = _local_model_post(f"{_inference_urls()[0]}/api/chat", json=review_payload, timeout=60)
+            resp.raise_for_status()
+            reviewed = ((resp.json() or {}).get("message") or {}).get("content", "").strip()
+        else:
+            reviewed_resp = _call_ollama(_inference_urls(), review_payload, sign=False)
+            reviewed_msg = ((reviewed_resp.get("choices") or [{}])[0] or {}).get("message") or {}
+            reviewed = str(reviewed_msg.get("content") or "").strip()
         if reviewed:
             message["content"] = reviewed
         return result_json
@@ -1432,7 +1447,7 @@ def v1_chat_completions():
                     push_log('inter_node_message', f'stream {task_id} done',
                              source=node_id_c[:12], target='webui', status='success')
                 except Exception as e:
-                    yield ('data: ' + json.dumps({'error': str(e)}, ensure_ascii=False) + '\n\n').encode()
+                    yield ('data: ' + json.dumps({'error': {'message': str(e), 'type': 'server_error'}}, ensure_ascii=False) + '\n\n').encode()
                     task["status"] = "failed"
                     db.update_task(task_id, "failed", error=str(e))
                 served = True
@@ -1518,7 +1533,7 @@ def v1_chat_completions():
                     push_log('inter_node_message', f'stream {task_id} -> omniroute (fallback esterno)',
                              source='omniroute', target='webui', status='success')
                     return
-                yield ('data: ' + json.dumps({'error': str(e)}, ensure_ascii=False) + '\n\n').encode()
+                yield ('data: ' + json.dumps({'error': {'message': str(e), 'type': 'server_error'}}, ensure_ascii=False) + '\n\n').encode()
                 task["status"] = "failed"
                 db.update_task(task_id, "failed", error=str(e))
 

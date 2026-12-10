@@ -359,41 +359,75 @@ def get_services_status(
         "comfyui": {"online": False},
     }
 
-    ollama_ep = ollama_url or os.getenv("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
+    backend = os.getenv("INFERENCE_BACKEND", "ollama").strip().lower()
+    strata_ep = os.getenv("STRATA_URL", "").strip().rstrip("/")
+    strata_key = os.getenv("STRATA_API_KEY", "").strip()
+    if ollama_url:
+        ollama_ep = ollama_url.rstrip("/")
+    elif backend == "strata" and strata_ep:
+        ollama_ep = strata_ep
+    else:
+        ollama_ep = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
     laya_ep = laya_url or os.getenv("LAYA_URL", "http://127.0.0.1:8097").rstrip("/")
     comfy_ep = comfy_url or os.getenv("COMFYUI_URL", "http://127.0.0.1:8188").rstrip("/")
 
-    # Ollama
-    try:
-        r = requests.get(f"{ollama_ep}/api/tags", timeout=1.5)
-        if r.status_code == 200:
-            res["ollama"]["online"] = True
-            models = []
-            for m in r.json().get("models", []):
-                size_gb = round(m.get("size", 0) / (1024**3), 2)
-                models.append({
-                    "name": m.get("name"),
-                    "size_gb": size_gb,
-                    "modified_at": m.get("modified_at"),
-                })
-            res["ollama"]["models"] = models
-    except Exception:
-        pass
+    # Motore locale (Ollama /api/tags + /api/ps, oppure Strata/OpenAI /v1/models)
+    if backend == "ollama":
+        try:
+            r = requests.get(f"{ollama_ep}/api/tags", timeout=1.5)
+            if r.status_code == 200:
+                res["ollama"]["online"] = True
+                res["ollama"]["engine"] = "ollama"
+                models = []
+                for m in r.json().get("models", []):
+                    size_gb = round(m.get("size", 0) / (1024**3), 2)
+                    models.append({
+                        "name": m.get("name"),
+                        "size_gb": size_gb,
+                        "modified_at": m.get("modified_at"),
+                    })
+                res["ollama"]["models"] = models
+        except Exception:
+            pass
 
-    try:
-        r = requests.get(f"{ollama_ep}/api/ps", timeout=1.5)
-        if r.status_code == 200:
-            active = []
-            for m in r.json().get("models", []):
-                vram_gb = round(m.get("size_vram", 0) / (1024**3), 2)
-                active.append({
-                    "name": m.get("name"),
-                    "vram_gb": vram_gb,
-                    "expires_at": m.get("expires_at"),
-                })
-            res["ollama"]["active_in_vram"] = active
-    except Exception:
-        pass
+        try:
+            r = requests.get(f"{ollama_ep}/api/ps", timeout=1.5)
+            if r.status_code == 200:
+                active = []
+                for m in r.json().get("models", []):
+                    vram_gb = round(m.get("size_vram", 0) / (1024**3), 2)
+                    active.append({
+                        "name": m.get("name"),
+                        "vram_gb": vram_gb,
+                        "expires_at": m.get("expires_at"),
+                    })
+                res["ollama"]["active_in_vram"] = active
+        except Exception:
+            pass
+
+    if not res["ollama"]["online"]:
+        try:
+            hdrs = {"Authorization": f"Bearer {strata_key}"} if strata_key else {}
+            r = requests.get(f"{ollama_ep}/v1/models", headers=hdrs, timeout=1.5)
+            if r.status_code == 200:
+                data = r.json().get("data") or []
+                if isinstance(data, list):
+                    res["ollama"]["online"] = True
+                    detected = "strata" if any(isinstance(m, dict) and m.get("owned_by") == "strata" for m in data) else backend
+                    res["ollama"]["engine"] = detected
+                    models = []
+                    active = []
+                    for m in data:
+                        if not isinstance(m, dict) or not m.get("id"):
+                            continue
+                        models.append({"name": m["id"], "size_gb": None, "modified_at": None})
+                        st = m.get("status")
+                        if not isinstance(st, dict) or st.get("value", "loaded") == "loaded":
+                            active.append({"name": m["id"], "vram_gb": None, "expires_at": None})
+                    res["ollama"]["models"] = models
+                    res["ollama"]["active_in_vram"] = active
+        except Exception:
+            pass
 
     # Laya Decision Engine (try 8097, fallback to 8098 if default)
     candidate_eps = [laya_ep]

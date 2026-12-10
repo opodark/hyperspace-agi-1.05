@@ -673,13 +673,13 @@ def _tool_ask_aurora(args: dict) -> str:
 def _tool_code_sandbox(args: dict) -> str:
     """Operate only on an offline disposable workspace, never on the live repo."""
     action = str(args.get("action", "status")).strip().lower()
-    allowed = {"status", "catalog", "check", "verify", "create", "reuse", "list", "read", "write", "replace", "run", "diff", "discard", "inspect"}
+    allowed = {"status", "catalog", "check", "verify", "create", "reuse", "list", "read", "read_many", "write", "replace", "run", "diff", "discard", "inspect"}
     if action not in allowed:
         return f"Sandbox error: unsupported action '{action}'."
     if action == "status" and not _contesto.code_sandbox.enabled:
         return json.dumps(_contesto.code_sandbox.status(), ensure_ascii=False)
     payload_keys = {
-        "workspace_id", "label", "path", "content", "old", "new",
+        "workspace_id", "label", "path", "paths", "content", "old", "new",
         "expected_occurrences", "argv", "cwd", "timeout", "pattern", "limit",
         "backend", "tool_id", "checks",
     }

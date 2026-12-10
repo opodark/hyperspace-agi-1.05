@@ -157,3 +157,52 @@ def test_temi_dream_e_research_separati():
 
     assert {t["purpose"] for t in DEFAULT_THEMES} == {"dream", "research"}
     assert all(t.get("pillar") for t in DEFAULT_THEMES if t["purpose"] == "research")
+
+
+def test_harvest_searxng_and_github_fallbacks_when_agent_reach_missing():
+    mock_searx = json.dumps({
+        "results": [
+            {
+                "title": "Fast Single-Pass Routing for Sovereign Agents",
+                "content": "Sub-50ms typed decision models replace slow autoregressive loops.",
+                "url": "https://example.org/routing",
+            }
+        ]
+    }).encode("utf-8")
+    mock_gh = json.dumps({
+        "items": [
+            {
+                "full_name": "hyperspace/mcp-swarm",
+                "description": "Multi-agent MCP orchestration pipeline",
+                "html_url": "https://github.com/hyperspace/mcp-swarm",
+            }
+        ]
+    }).encode("utf-8")
+
+    class MockResp:
+        def __init__(self, body: bytes):
+            self._body = body
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def read(self):
+            return self._body
+
+    with patch("scripts.diagnostics.trend_scout_reach.run_agent_reach", return_value={"ok": False}):
+        with patch("urllib.request.urlopen", return_value=MockResp(mock_searx)):
+            web_items = harvest_trend("web", "fast single-pass routing")
+            assert len(web_items) == 1
+            assert web_items[0]["channel"] == "web"
+            assert "Single-Pass Routing" in web_items[0]["title"]
+            assert web_items[0]["url"] == "https://example.org/routing"
+
+        with patch("urllib.request.urlopen", return_value=MockResp(mock_gh)):
+            gh_items = harvest_trend("github", "MCP orchestration")
+            assert len(gh_items) == 1
+            assert gh_items[0]["channel"] == "github"
+            assert gh_items[0]["title"] == "hyperspace/mcp-swarm"
+            assert gh_items[0]["url"] == "https://github.com/hyperspace/mcp-swarm"

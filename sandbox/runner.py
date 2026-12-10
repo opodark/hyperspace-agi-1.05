@@ -63,7 +63,8 @@ def _audit(job: dict, result: dict) -> None:
         path = str(job.get("path") or "")
         parts = Path(path).parts
         record["path_kind"] = ("empty" if not path else
-                               "absolute" if Path(path).is_absolute() else
+                               "absolute" if Path(path).is_absolute()
+                               or path.startswith(("/", "\\")) else
                                "parent" if ".." in parts else
                                "repo_prefix" if parts and parts[0] in {"repo", "seed"} else
                                "relative")
@@ -85,6 +86,39 @@ class WorkspaceMissing(FileNotFoundError):
 
 class PathMissing(FileNotFoundError):
     """A path inside an existing workspace does not exist."""
+
+
+class WorkspaceFull(RuntimeError):
+    """The workspace quota is exhausted.
+
+    Kept apart from a generic RuntimeError so the failure carries a specific
+    code (`workspace_full`) instead of `runner_error`: the model must be told
+    to discard an old workspace, not to retry the same `create`.
+    """
+
+
+def error_code_for(error: BaseException) -> str:
+    """Map a runner exception to a stable, model-consumable error code.
+
+    Codes are part of the runner contract: the control plane keeps them in the
+    tool evidence and the task failure reason, so a failed mission says WHY
+    (`workspace_full`, `path_missing`, ...) instead of free text.
+    """
+    if isinstance(error, WorkspaceMissing):
+        return "workspace_missing"
+    if isinstance(error, PathMissing):
+        return "path_missing"
+    if isinstance(error, WorkspaceFull):
+        return "workspace_full"
+    if isinstance(error, ValueError):
+        text = str(error)
+        if "workspace_id" in text:
+            return "invalid_workspace"
+        if "path" in text or "relative" in text:
+            return "invalid_path"
+        if "read limit" in text.lower():
+            return "read_limit"
+    return "runner_error"
 
 
 def _workspace(workspace_id: str) -> Path:
@@ -146,7 +180,7 @@ def _create(job: dict) -> dict:
     _gc_expired()
     existing = [item for item in WORKSPACES.iterdir() if item.is_dir()]
     if len(existing) >= MAX_WORKSPACES:
-        raise RuntimeError("workspace limit reached; discard an old workspace")
+        raise WorkspaceFull("workspace limit reached; discard an old workspace")
     workspace_id = str(uuid.uuid4())
     root = WORKSPACES / workspace_id
     base = root / "base"
@@ -212,6 +246,39 @@ def _read(job: dict) -> dict:
         raise ValueError("file exceeds read limit")
     return {"ok": True, "path": path.relative_to(repo).as_posix(),
             "content": path.read_text(encoding="utf-8", errors="replace")}
+
+
+def _read_many(job: dict) -> dict:
+    """Read several files in ONE call: aggregate reads for multi-source briefings.
+
+    One `read` per source burns a tool-loop turn and context on every document;
+    a briefing over several files needs them together. Per-file failures are
+    reported individually (with their own error code) instead of failing the
+    whole call, so a missing document does not hide the others.
+    """
+    paths = job.get("paths")
+    if not isinstance(paths, list) or not paths or len(paths) > 32:
+        raise ValueError("paths must be a non-empty list of at most 32 items")
+    files, failed, total = {}, [], 0
+    for item in paths:
+        relative = str(item or "")
+        try:
+            result = _read({**job, "path": relative})
+        except Exception as error:
+            files[relative] = {"ok": False, "error": str(error) or type(error).__name__,
+                               "error_code": error_code_for(error)}
+            failed.append(relative)
+            continue
+        content = str(result.get("content") or "")
+        if total + len(content) > MAX_OUTPUT_BYTES:
+            files[relative] = {"ok": False, "error": "aggregate read limit exceeded",
+                               "error_code": "read_limit"}
+            failed.append(relative)
+            continue
+        total += len(content)
+        files[relative] = {"ok": True, "content": content}
+    return {"ok": not failed, "files": files, "failed": failed,
+            "total_chars": total, "truncated": bool(failed)}
 
 
 def _write(job: dict) -> dict:
@@ -293,6 +360,8 @@ def _capture(argv, cwd, env, timeout):
                   duration_ms=round((time.monotonic() - started) * 1000))
     if error:
         result["error"] = error
+        result["error_code"] = ("command_timeout" if error == "command timed out"
+                                else "output_limit")
     return result
 
 
@@ -373,7 +442,8 @@ def _check(job: dict) -> dict:
               "passed": False, "completed": False, "ok": False, "exit_code": None,
               "truncated": False, "duration_ms": 0}
     if not capability["available"]:
-        return {**result, "error": "tool unavailable; rebuild the sandbox image"}
+        return {**result, "error": "tool unavailable; rebuild the sandbox image",
+                "error_code": "tool_unavailable"}
     argv = [sys.executable] + (["-I"] if tool == "bandit" else []) + ["-m", TOOL_MODULES[tool]]
     if tool == "pytest":
         argv += ["-q", "-p", "no:cacheprovider", "--", str(target)]
@@ -600,6 +670,7 @@ ACTIONS = {
     "reuse": _reuse,
     "list": _list,
     "read": _read,
+    "read_many": _read_many,
     "write": _write,
     "replace": _replace,
     "run": _run,
@@ -622,19 +693,9 @@ def _process(path: Path) -> None:
         # A missing workspace is NOT a missing file: keep the two codes apart so
         # the model repairs the right thing. A mis-typed id used to surface as
         # `path_missing`, which sent it hunting for a path bug that did not exist.
-        if isinstance(error, WorkspaceMissing):
-            code = "workspace_missing"
-        elif isinstance(error, PathMissing):
-            code = "path_missing"
-        elif isinstance(error, ValueError) and "workspace_id" in text:
-            code = "invalid_workspace"
-        elif isinstance(error, ValueError) and any(
-                word in text for word in ("path", "relative")):
-            code = "invalid_path"
-        elif "read limit" in text:
-            code = "read_limit"
-        else:
-            code = "runner_error"
+        # The mapping lives in `error_code_for` so `_read_many` reports the same
+        # codes per file.
+        code = error_code_for(error)
         result = {"ok": False, "error": text or type(error).__name__,
                   "error_code": code}
         try:
@@ -646,7 +707,11 @@ def _process(path: Path) -> None:
                               "with action='create' and pass the exact workspace_id "
                               "it returns to every later action: do not invent, "
                               "shorten or retype the id.")
-        elif (job.get("action") in {"read", "list", "inspect"}
+        elif code == "workspace_full":
+            result["hint"] = ("The workspace quota is full. Call code_sandbox with "
+                              "action='status' to list workspaces, then 'discard' one "
+                              "you no longer need before creating a new one.")
+        elif (job.get("action") in {"read", "read_many", "list", "inspect"}
                 and code in {"path_missing", "invalid_path"}):
             result["hint"] = ("Use the exact path relative to the workspace root, "
                               "for example README.md or docs/mission-control.md. "

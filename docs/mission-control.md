@@ -150,6 +150,32 @@ al massimo `SANDBOX_MAX_WORKSPACES` workspace (default 12) e risponde
 `workspace limit reached` a limite raggiunto: prima di una missione conviene
 chiudere i workspace vecchi con `discard`.
 
+## Codici di errore strutturati
+
+I fallimenti dei tool arrivano al motivo di task/missione con un codice
+stabile: il runner (`sandbox/runner.py`) li emette, `shared/tool_runtime.py`
+li conserva nell'evidence del tool e il controller li mette tra parentesi
+quadre nel motivo salvato (`[workspace_full] …`), così una missione fallita
+si capisce senza log.
+
+| Codice | Significato |
+| --- | --- |
+| `workspace_missing` | Il `workspace_id` non esiste: va creato prima |
+| `invalid_workspace` | `workspace_id` malformato |
+| `workspace_full` | Quota workspace esaurita: `discard` di uno prima di ricreare |
+| `path_missing` | Il path non esiste dentro il workspace |
+| `invalid_path` | Path assoluto o scorciatoie rifiutate (`..`, `/seed`, `/repo`) |
+| `read_limit` | Limite di lettura superato: singolo file o aggregato `read_many` |
+| `tool_unavailable` | Tool di check assente nell'immagine: ricostruire il runner |
+| `command_timeout` / `output_limit` | `run` oltre il timeout o l'output massimo |
+| `cancelled` / `deadline_exceeded` / `token_budget_exhausted` | Esecuzione fermata dalle guardie (annullamento, scadenza, budget token) |
+| `model_invalid_output` | Il planner non ha prodotto un piano utilizzabile |
+
+`read_many` legge più file in una sola chiamata (max 32 percorsi relativi,
+fallimenti per-file riportati uno per uno): per i briefing su più fonti si
+usano letture aggregate invece di un `read` per documento, così il tool loop
+non brucia un turno (e contesto) per ogni sorgente.
+
 ## Perché non passa dal federation-gateway
 
 `federation-gateway/main.py` non elenca `/missions*` in `ALLOWED_ROUTES`, ed è

@@ -10,7 +10,16 @@ import time
 
 
 class ExecutionStopped(ValueError):
-    """Cancellation/deadline/budget errors must not trigger a no-tools fallback."""
+    """Cancellation/deadline/budget errors must not trigger a no-tools fallback.
+
+    `code` makes the stop specific: the mission records WHY it stopped
+    (`cancelled`, `deadline_exceeded`, `token_budget_exhausted`) instead of a
+    free-text error, so a failed run can be triaged without reading logs.
+    """
+
+    def __init__(self, message, code="execution_stopped"):
+        super().__init__(message)
+        self.code = code
 
 
 class Invocation:
@@ -45,9 +54,9 @@ class Invocation:
 
     def checkpoint(self):
         if self.cancelled():
-            raise ExecutionStopped("execution cancelled")
+            raise ExecutionStopped("execution cancelled", "cancelled")
         if self.deadline is not None and time.time() >= self.deadline:
-            raise ExecutionStopped("execution deadline exceeded")
+            raise ExecutionStopped("execution deadline exceeded", "deadline_exceeded")
 
     @staticmethod
     def compact_messages(messages, keep_recent=4, max_old_chars=1200):
@@ -91,7 +100,8 @@ class Invocation:
         if self.max_tokens is not None:
             remaining = self.max_tokens - self.reserved_tokens
             if remaining <= 0:
-                raise ExecutionStopped("task output-token budget exhausted")
+                raise ExecutionStopped("task output-token budget exhausted",
+                                       "token_budget_exhausted")
             requested = payload.get("max_tokens", remaining)
             if type(requested) is not int or requested <= 0:
                 raise ValueError("max_tokens must be a positive integer")
@@ -128,7 +138,8 @@ class Invocation:
             self.usage_known = False
             self.reserved_tokens += requested.get("max_tokens", self.max_tokens)
         if self.max_tokens is not None and self.tokens > self.max_tokens:
-            raise ExecutionStopped("backend exceeded task output-token budget")
+            raise ExecutionStopped("backend exceeded task output-token budget",
+                                   "token_budget_exhausted")
         self.checkpoint()
 
     def authorize(self, name, arguments, offered):
@@ -150,6 +161,7 @@ class Invocation:
                 "inspect",
                 "list",
                 "read",
+                "read_many",
                 "diff",
                 "check",
                 "verify",
@@ -165,7 +177,7 @@ class Invocation:
             action = str(arguments.get("action", "status")).strip().lower()
             if action == "create":
                 arguments = {"action": "reuse", "workspace_id": self.workspace_id}
-            elif action in ("list", "read", "write", "replace", "run", "diff",
+            elif action in ("list", "read", "read_many", "write", "replace", "run", "diff",
                             "inspect", "check", "verify"):
                 arguments = {**arguments, "workspace_id": self.workspace_id}
         return arguments
@@ -201,6 +213,7 @@ class Invocation:
                 "workspace_id",
                 "project_id",
                 "error",
+                "error_code",
             ):
                 if key in value:
                     evidence[key] = value[key]

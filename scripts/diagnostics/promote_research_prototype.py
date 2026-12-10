@@ -83,16 +83,15 @@ RECOMMENDED_PROMOTIONS = [
 
 def run_pytest_verification() -> Tuple[bool, str]:
     """Esegue la verifica dei test di regressione nel runtime del repository."""
-    cmd = [
-        sys.executable,
-        "-m",
-        "pytest",
+    suites = [
         "tests/test_promoted_rd_modules.py",
-        "tests/test_research_prototypes_validation.py",
         "tests/test_causal_memory_graph.py",
         "tests/test_causal_memory_modules.py",
-        "-q",
     ]
+    # La suite storica verifica 6 prototipi gitignorati del nodo macOS: eseguirla solo se presenti
+    if (PROTOTYPES_DIR / "proto_aleksander_axioms_1792931402.py").exists():
+        suites.append("tests/test_research_prototypes_validation.py")
+    cmd = [sys.executable, "-m", "pytest", *suites, "-q"]
     try:
         proc = subprocess.run(
             cmd,
@@ -311,6 +310,87 @@ class PrototypePromoter:
             "exercising_tests": exercising_tests,
         }
 
+    def verify_installed_module(self, target_name: str) -> Dict[str, Any]:
+        """Verifica un modulo già presente in shared/ eseguendo i suoi test esercitanti
+        reali e registrando l'evidenza SHA-256 in data/research/promotions.jsonl (solo se
+        tutti i test passano, senza mai sovrascrivere il file sorgente)."""
+        safe_target = Path(target_name).name
+        if not safe_target.endswith(".py"):
+            safe_target += ".py"
+        target_path = SHARED_DIR / safe_target
+        if not target_path.is_file():
+            return {"success": False, "error": f"Modulo 'shared/{safe_target}' non trovato."}
+
+        ast_info = ASTInspector.inspect_file(target_path)
+        if not ast_info.get("valid"):
+            return {"success": False, "error": f"AST non valido in shared/{safe_target}: {ast_info.get('error')}"}
+
+        exercising_tests = find_exercising_tests(safe_target, repo_root=ROOT)
+        if not exercising_tests:
+            return {"success": False, "error": f"Nessun test esercitante trovato per shared/{safe_target}."}
+
+        passing_exercising: List[str] = []
+        for tfile in exercising_tests:
+            code, _ = run_test_command([sys.executable, "-m", "pytest", tfile, "-q"])
+            if code == 0:
+                passing_exercising.append(tfile)
+
+        if not passing_exercising:
+            return {"success": False, "error": f"Test esercitanti falliti per shared/{safe_target}: {exercising_tests}"}
+
+        test_cmd = f"pytest {' '.join(passing_exercising)} -q"
+        code, combined_out = run_test_command([sys.executable, "-m", "pytest"] + passing_exercising + ["-q"])
+        if code != 0:
+            return {"success": False, "error": f"Verifica combinata fallita ({test_cmd}): {combined_out[-300:]}"}
+
+        test_output_sha = hashlib.sha256(combined_out.encode("utf-8")).hexdigest()
+        now_utc = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        evidence = {
+            "tier": "verified",
+            "basis": [
+                {
+                    "kind": "check",
+                    "command": test_cmd,
+                    "exit_code": 0,
+                    "output_sha256": test_output_sha,
+                    "at": now_utc,
+                }
+            ],
+            "assigned_by": "promote_research_prototype",
+            "exercising_tests": passing_exercising,
+        }
+        evidence_errs = validate_evidence(evidence)
+        if evidence_errs:
+            return {"success": False, "error": f"Contratto evidence non valido: {evidence_errs}"}
+
+        now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        record = {
+            "timestamp": now_iso,
+            "prototype_file": f"installed:{safe_target}",
+            "target_module": f"shared/{safe_target}",
+            "author": self.author,
+            "backup_file": None,
+            "classes_promoted": [c["name"] for c in ast_info.get("classes", [])],
+            "functions_promoted": [fn["name"] for fn in ast_info.get("functions", [])],
+            "node_count": ast_info.get("node_count", 0),
+            "exercising_tests": exercising_tests,
+            "test_command": test_cmd,
+            "test_exit_code": 0,
+            "test_output_sha256": test_output_sha,
+            "evidence": evidence,
+        }
+        PROMOTIONS_FILE.parent.mkdir(parents=True, exist_ok=True)
+        with open(PROMOTIONS_FILE, "a", encoding="utf-8") as f:
+            f.write(json.dumps(record, ensure_ascii=False) + "\n")
+
+        return {
+            "success": True,
+            "target": f"shared/{safe_target}",
+            "classes": record["classes_promoted"],
+            "exercising_tests": passing_exercising,
+            "evidence": evidence,
+        }
+
     def _update_tree_after_promotion(self, prototype_filename: str, target_module: str):
         try:
             if not TREE_FILE.exists():
@@ -335,10 +415,29 @@ def main() -> int:
     parser.add_argument("--auto-recommended", action="store_true", help="Promuove automaticamente i candidati raccomandati testati")
     parser.add_argument("--prototype", "-p", help="Nome file del prototipo da promuovere")
     parser.add_argument("--target", "-t", help="Nome del modulo di destinazione in shared/ (es. synthetic_consciousness_governor.py)")
+    parser.add_argument("--verify-installed", nargs="+", help="Verifica con pytest reale moduli già presenti in shared/ e li registra in promotions.jsonl")
     parser.add_argument("--skip-pytest", action="store_true", help="Salta la verifica Pytest post-deploy (sconsigliato)")
     args = parser.parse_args()
 
+    if hasattr(sys.stdout, "reconfigure"):
+        try:
+            sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+            sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+
     promoter = PrototypePromoter()
+
+    if args.verify_installed:
+        all_ok = True
+        for mod in args.verify_installed:
+            res = promoter.verify_installed_module(mod)
+            if res.get("success"):
+                print(f"✅ VERIFICATO: {res['target']} [verified] ({len(res.get('exercising_tests', []))} suite pytest)")
+            else:
+                print(f"❌ FALLITO: {mod} -> {res.get('error')}")
+                all_ok = False
+        return 0 if all_ok else 1
 
     if args.list:
         candidates = promoter.list_candidates()

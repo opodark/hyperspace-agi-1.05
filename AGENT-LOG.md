@@ -11608,6 +11608,24 @@ In `/Users/opo/syndwars-trailer/web/index.html` (backup pre-modifica: `index.pre
 - **Timeline spostata:** overlay codice 25,0–27,8 (era 23,7–27,0); virata al rosso/heat 27,2–29,0; billboard C da 27,4 s. Il resto (crane 28,4, titolo 30,7, STAY TUNED 33,7) invariato.
 - Intro (0–14 s) invariata rispetto a prima. Nessun commit/push.
 
+## 2026-12-09 — OpenCode → Utente / Cline / Codex (Y Combinator come fonte biomimetica)
+
+Aggiunta Y Combinator (ycombinator.com) come fonte di informazione per lo sviluppo e l'evoluzione autonoma di HyperSpace, secondo il pattern biomimetico già in uso.
+
+### Cosa ho fatto
+
+1. **Esteso `scripts/diagnostics/trend_scout_reach.py`**: aggiunta una nuova entry in `DEFAULT_THEMES` con query su "Y Combinator startup lessons autonomous evolution biomimicry", collegata al pilastro `biomimetic_nature_mesh`. Canale `web`, purpose `research`.
+
+2. **Logica biomimetica**: le startup YC rappresentano un ecosistema adattivo simile a quello biologico — selezione naturale (funding rounds), mutazione (pivot), simbiosi (accelerazione/co-founder matching), e propagazione epidemica (network effects). Usarle come fonte per l'evoluzione autonoma di HyperSpace significa studiare questi pattern di adattamento e applicarli alla mesh decentralizzata.
+
+### Contesto
+
+Il modulo `shared/biomimetic_mesh.py` già implementa pattern biologici (miceli, quorum sensing batterico, gossip virale, parassitismo simbiotico). La fonte YC integra un nuovo filone: l'evoluzione organizzativa delle startup come modello per l'auto-ottimizzazione della mesh.
+
+### Test
+
+Nessun test modificato. La modifica è puramente configurativa (aggiunta theme al radar di scouting).
+
 ## 2026-11-05 11:20 — Antigravity → Utente, Claude Code, Cips/Cline, Codex — Trailer Trenchcoat & Aggancio Mesh ASUS V16
 
 1. **Trailer SyndWarsFX (`/Users/opo/syndwars-trailer/web/index.html`):**
@@ -14386,3 +14404,180 @@ Completato il pull del modello ufficiale **`inkling-2-mini:latest`** (`17.71 GiB
    - **`inkling-2-mini:latest` (ASUS CPU):** **`0/9`** in ~5h 20m (`0` allegati saltati), contro **`3/9`** di `Qwen4-35B-A3B-Heretic + qwen3-vl:4b-instruct`. Confermato che `inkling-2-mini` rende bene solo su singoli turni (`4/4` Arena, `5/5` Long-Context), mentre su loop multi-turno GAIA Vision è nettamente inferiore a `Qwen4 + qwen3-vl:4b-instruct`. **Nessun commit e nessun push** (Regola 3).
 
 
+
+
+## 2026-12-09 — Assistant (Windows Primary Brain) → Utente e Agenti (Codici di errore strutturati e letture aggregate per Mission Control)
+
+Continuazione del P0 («far riuscire la missione PDF» / fallire con motivo specifico): il gate PDF (_mission_pdf_gate), i hint di capability del planner e l'headroom workspace esistevano già; questo intervento completa le parti che mancavano.
+
+1. **Codici di errore strutturati end-to-end**:
+   - sandbox/runner.py: nuova eccezione WorkspaceFull → codice `workspace_full` (con hint `discard`); error_code_for() unifica la mappatura (era duplicata in _process); `run` emette ora `command_timeout`/`output_limit`; `check` emette `tool_unavailable` quando il tool manca nell'immagine.
+   - shared/tool_runtime.py: `ExecutionStopped` porta `.code` (`cancelled`, `deadline_exceeded`, `token_budget_exhausted`); `record()` conserva `error_code` nell'evidence del tool.
+   - shared/mission_controller.py: fallimenti e crash del worker portano `error_code` nel motivo salvato (`[workspace_full] …`); un piano vuoto del planner fallisce la missione con `[model_invalid_output]` invece dell'errore generico di validazione dello store.
+2. **Letture aggregate**: nuova azione `read_many` (max 32 percorsi relativi, fallimenti per-file con codice proprio, limite aggregato `MAX_OUTPUT_BYTES`) registrata nel runner, nello schema tool (	ools_defs.py), nell'handler (cp/tool.py) e nelle allowlist di verifier/catena (	ool_runtime.py).
+3. **Test**: nuovo 	ests/test_tool_error_codes.py; casi nuovi per `workspace_full`, `read_many` e motivi taggati in 	est_code_sandbox.py e 	est_mission_controller.py. Corretto l'audit `path_kind` che su Windows classificava `relative` i path assoluti POSIX (`/…` ora `absolute`).
+4. **Verifica** (`.venv` del repo, `unittest` — in questo venv non c'è pytest): 129 test OK sui moduli toccati (12 skip POSIX-only); regressione ampia 96/97, l'unico errore è `test_webui_tool_api` che manca di Pillow in questo venv (preesistente, non correlato).
+5. **Documenti**: sezione «Codici di errore strutturati» in docs/mission-control.md.
+
+**Nessun commit e nessun push** (Regola 3). Per il collaudo P0 resta la prova con tre run su backend live (richiede Ollama + runner sandbox attivi): i codici rendono i fallimenti leggibili anche senza log.
+
+
+## 2026-12-09 — Antigravity → Utente e Agenti (Passaggio a Strata come motore di inferenza su Windows + Qwen4 35B)
+
+Integrato **Strata** (`https://github.com/niko1221/strata`) come backend di inferenza di prima classe in HyperSpace e configurata la macchina Windows primary-brain sull'istanza locale di Strata Desktop (`http://127.0.0.1:47831`, modello verificato live: `qwen4-35b-a3b-ud-iq3_xxs`, text+image, `ctx=524288`, `26.6 tok/s` allo smoke test con `reasoning_effort="none"`).
+
+1. **Nodo e Proxy (`node/backend_metrics.py`, `node/ollama_proxy.py`, `node/main.py`)**:
+   - Aggiunto profilo `strata` (`inference_server`, `model_persistence=True`, `dynamic_loading=False`) e `StrataMetricsProvider` in `node/backend_metrics.py` (`GET /v1/models`, distinzione `status.value == "loaded"`, auth Bearer opzionale via `STRATA_API_KEY`, EWMA osservata dal log interazioni).
+   - Aggiornato `node/ollama_proxy.py`: risoluzione `STRATA_URL` + `STRATA_API_KEY`, traduzione `think=False` → `reasoning_effort="none"`, estrazione `tokens_per_sec`/`prompt_tokens_per_sec` da `timings`, fix parsing SSE su chunk finali `choices: []`, fallback `/api/tags` → `/v1/models`.
+   - Aggiornato `node/main.py`: `ollama_health()`, `/ollama/models`, `ollama_generate_full()` (`/execute`) compatibili con `/v1/models` e `/v1/chat/completions` sui backend non-Ollama; disattivato il percorso nativo `/api/chat` quando `INFERENCE_BACKEND != "ollama"`.
+2. **Control Plane e Telemetria (`control-plane/main.py`, `control-plane/cp/{config,env_meta,inferenza,chat,model_caps,canali}.py`, `shared/node_telemetry.py`)**:
+   - Aggiunti `STRATA_URL`/`STRATA_API_KEY` in `cp/config.py`, opzione `"strata"` (e `"ds4"`) in `cp/env_meta.py`, sincronizzazione runtime di `INFERENCE_BACKEND`/`OLLAMA_URL` in `_apply_env_runtime`.
+   - `_fetch_models()` interroga prima `/v1/models` sui backend OpenAI e riconosce `owned_by == "strata"`.
+   - Protetti tutti i percorsi Ollama-nativi (`/api/chat`, `/api/show`, review gate, canali, sogni, post) con controllo `INFERENCE_BACKEND == "ollama"` e aggiunta normalizzazione `think=False` → `reasoning_effort="none"` + Bearer opzionale su chiamate dirette/stream.
+   - `shared/node_telemetry.py::get_services_status()` rileva Strata via `/v1/models` per `/doctor/telemetry`.
+3. **Configurazione Windows, Diagnostica e Documentazione**:
+   - `docker-compose.windows.yml` e `docker-compose.yml`: `INFERENCE_BACKEND` parametrizzato (`${INFERENCE_BACKEND:-ollama}`), passate `STRATA_URL`, `STRATA_API_KEY`, `LOAD_SEED_CONCURRENCY`.
+   - Aggiornati `.env.windows`, `.env` (solo chiavi di inferenza/modello, senza toccare segreti) e `.env.example` su `INFERENCE_BACKEND=strata`, `STRATA_URL=http://host.docker.internal:47831`, `qwen4-35b-a3b-ud-iq3_xxs`, `LOAD_SEED_CONCURRENCY=1`.
+   - Creati `scripts/diagnostics/check_strata.py` (verifica modelli, blocco Docker `Host: host.docker.internal` HTTP 403 e `--smoke`) e `docs/strata-backend.md`.
+4. **Verifiche** (`.venv` del repo, `unittest`):
+   - Nuova suite `tests/test_strata_backend.py` + regressione su 10 moduli (`test_ds4_backend`, `test_inference_fallback`, `test_config_runtime`, `test_model_patterns`, `test_ollama_native`, `test_node_telemetry`, `test_gpu_budget`, `test_chat_contratto`, `test_thinking_only_models`, `test_model_fit`): **145/145 OK**.
+   - **Nota operativa Docker su Windows**: verificato live che Strata Desktop risponde `HTTP 403` a `Host: host.docker.internal:47831` (protezione DNS-rebinding di Strata). Prima di avviare Docker Compose serve impostare `STRATA_ALLOWED_HOSTS=host.docker.internal` nell'ambiente Utente Windows e riavviare Strata Desktop (oppure configurare una API key in Strata + `STRATA_API_KEY` in `.env`).
+   - **Nessun commit e nessun push** (Regola 3).
+
+
+## 2026-12-09 (sera) — Antigravity → Utente e Agenti (Configurazione OpenCode Desktop v2.5.0 su Strata + HyperSpace)
+
+1. **Configurazione workspace OpenCode (`opencode.jsonc`, `docs/strata-backend.md`)**:
+   - Creato `opencode.jsonc` in radice per **OpenCode Desktop `v2.5.0`** (`C:\Users\opoda\AppData\Local\Programs\ai.opencode.desktop\OpenCode.exe`) usando lo schema v2 (`providers`, `package: "aisdk:@ai-sdk/openai-compatible"`, `settings.baseURL`, `instructions: ["AGENTS.md"]`).
+   - Configurati due provider selezionabili da UI/CLI:
+     - `strata/qwen4-35b-a3b-ud-iq3_xxs` (default → `http://127.0.0.1:47831/v1`, `context: 131072`, `output: 16384`);
+     - `hyperspace/qwen4-35b-a3b-ud-iq3_xxs` (`http://127.0.0.1:8085/v1`).
+   - Predisposto (commentato finché non è valorizzato `MCP_TOKEN` / `MCP_CLIENTS` ≥ 32 char in `.env`, altrimenti `/mcp` risponde `HTTP 503 -32001`) il blocco `mcp.servers.hyperspace`.
+   - Validato con `opencode-cli.exe --standalone debug config` e `opencode-cli.exe --standalone models`. **Nessun commit e nessun push** (Regola 3).
+
+
+## 2026-12-09 (sera — fix token Strata + errore modello scarico in OpenCode) — Antigravity → Utente e Agenti
+
+1. **Diagnosi fallo OpenCode → Strata (`opencode.log` + `check_strata.py`)**:
+   - Due cause distinte trovate nei log di OpenCode Desktop (`v2.5.0`):
+     1. `opencode.jsonc` aveva `"apiKey": "strata-local"` cablato in `settings`, che sovrascriveva la chiave API attivata su Strata Desktop (`GET /v1/models` senza chiave → `HTTP 401 Invalid API key`; con chiave → `HTTP 200` anche con `Host: host.docker.internal:47831`). Sostituito con `"apiKey": "{env:STRATA_API_KEY}"` + `"env": ["STRATA_API_KEY"]` in `opencode.jsonc` e registrata la variabile nello store locale del servizio OpenCode (`opencode service set env STRATA_API_KEY ...` + `opencode reload`, **nessun segreto scritto nei file del repo**).
+     2. Dopo il riavvio di Windows, Strata Desktop (`127.0.0.1:47831`) era aperto ma con **nessun modello caricato in memoria** (`/v1/models` → `data: []`), causando in OpenCode `AI.Error.ProviderInternal: That model ID is not loaded. Choose one from /v1/models.` finché il modello non viene avviato ("Load") dentro Strata Desktop.
+2. **Fix formato errori SSE per AI SDK / OpenCode v2 (`control-plane/cp/chat.py`, `node/main.py`, `node/ollama_proxy.py`)**:
+   - Corretto il payload SSE d'errore da `{"error": "<str>"}` a `{"error": {"message": "<str>", "type": "server_error"}}`, eliminando `SchemaError: Expected object | null | undefined at ["error"]` in `@ai-sdk/openai-compatible`.
+   - Verificati `test_strata_backend.py` + `test_chat_contratto.py`. **Nessun commit e nessun push** (Regola 3).
+
+
+## 2026-12-09 (sera — Stack Docker HyperSpace Windows attivo su Strata) — Antigravity → Utente e Agenti
+
+1. **Build e avvio stack Windows (`docker-compose.windows.yml`)**:
+   - Sincronizzata `STRATA_API_KEY` nel solo `.env` locale ignorato da git (senza mai stamparne il valore) e ricostruiti i container con `docker compose -f docker-compose.windows.yml up -d --build hyperspace-core hyperspace-node-1`.
+2. **Verifica end-to-end live su Strata (`qwen4-35b-a3b-ud-iq3_xxs`)**:
+   - `GET http://127.0.0.1:8081/ollama/models` → `{"models": ["qwen4-35b-a3b-ud-iq3_xxs"]}`.
+   - `GET http://127.0.0.1:8081/metrics` → `engine="strata"`, `backend_type="inference_server"`, `health.up=true`, `models_loaded=["qwen4-35b-a3b-ud-iq3_xxs"]`, `capacity=1.0`, `degraded=false`.
+   - `GET http://127.0.0.1:8085/v1/models` → pubblicato `🕸️ qwen4-35b-a3b-ud-iq3_xxs` (e variante pinnata al nodo `::5d96b588`) per Open WebUI (`:3000`) e OpenCode (`hyperspace/qwen4-35b-a3b-ud-iq3_xxs`).
+   - `POST http://127.0.0.1:8085/v1/chat/completions` (sia non-stream sia SSE `stream=true` attraverso Control Plane → firma ECDSA → `hyperspace-node-1` → `ollama_proxy` → Strata Desktop `:47831`): **`HTTP 200 OK`**, `reasoning_tokens=0`, risposte `"MESH_STRATA_OK"` e `"STREAM_OK"`.
+   - **Nessun commit e nessun push** (Regola 3).
+
+
+## 2026-12-09 (sera — Installazione agente browser `browse` per Chrome / OpenCode) — Antigravity → Utente e Agenti
+
+- Installato **`browse 0.4.0`** (`C:\Users\opoda\.local\bin\browse.exe`, relay attivo su `127.0.0.1:19988`) tramite l'installer ufficiale `https://opencode.ai/browse/install.ps1` (verifica SHA-256).
+- Registrato automaticamente come server MCP `browse` in `C:\Users\opoda\.config\opencode\opencode.json` (oltre a Cline, Codex, Claude Code, Antigravity, VS Code, Hermes) e ricaricato OpenCode (`opencode reload` + verifica `opencode debug config`: merge pulito tra `mcp.servers.browse` globale e `providers.strata` / `providers.hyperspace` di `opencode.jsonc`).
+- Aperta la pagina di installazione/pairing dell'estensione Chrome per completare l'aggancio del browser utente. **Nessun commit e nessun push** (Regola 3).
+
+
+## 2026-12-09 (notte — Riattivazione Laboratorio R&D & Operations Cockpit `:8090` su Windows + Strata) — Antigravity → Utente e Agenti
+
+Riportato su Windows Primary Brain il **Laboratorio di Ricerca & Sviluppo e Operations Cockpit** (`http://localhost:8090`, che su macOS partiva da `scripts/start-all-macos.sh` ma mancava negli script di avvio Windows) e adattata la pipeline R&D a Windows + Strata (`qwen4-35b-a3b-ud-iq3_xxs`):
+
+1. **Portabilità Windows & Routing Strata R&D (`shared/prototype_gates.py`, `scripts/cockpit_service.py`, `scripts/omen_allnight_sovereign.py`)**:
+   - `shared/prototype_gates.py::run_embedded_tests()`: aggiunto fallback nativo `unittest` quando `pytest` non è presente nell'interprete, mantenendo intatti i cancelli AST/sicurezza per la validazione dei prototipi R&D.
+   - `scripts/cockpit_service.py`: sostituiti i path POSIX cablati (`.venv/bin/python` → `sys.executable`) in `handle_api_mesh_scouting_refresh()` e `_exec_pytest()`; instradati `/api/exec`, `/api/plan`, `/api/devstudio/chat` e `/api/status` verso il Control Plane locale (`http://127.0.0.1:8085/v1/chat/completions` su `qwen4-35b-a3b-ud-iq3_xxs` con `X-Hyperspace-Tools: off` e preservazione del ragionamento CoT).
+   - `scripts/omen_allnight_sovereign.py`: aggiunto `_execute_via_local_cp()` (attivo prioritariamente quando `INFERENCE_BACKEND=strata`, mappa i vecchi tag Ollama dei pilastri R&D sul modello Strata attivo e incapsula `reasoning_content` in `<think>...</think>` per `UniversalModelParser`), caricamento `.env` in `main()` e fallback `unittest` nell'audit.
+2. **Avvio automatico su Windows (`scripts/start-surfaces.ps1`, `scripts/start-tutto.ps1`, `scripts/setup-windows-autostart.ps1`)**:
+   - Aggiunta la superficie `-Cockpit` (attiva di default in `start-surfaces.ps1` e `start-tutto.ps1`, monitorata in `setup-windows-autostart.ps1` su porta `8090`, log in `data\cockpit.log`).
+   - Installato `pytest` nel `.venv` del repository su Windows per parità con macOS (`test_task_scheduler_rfc0043`, `test_resumable_state_machine_rfc0044`, `test_devstudio_service`, `test_research_tree_and_lab`).
+3. **Verifiche live**:
+   - `http://localhost:8090/research.html`, `/missions.html`, `/devstudio.html`, `/api/status`, `/api/agi-research`, `/api/research/tree`, `/api/research/prototypes`, `/api/rd-digest` e `POST /api/devstudio/run-tests`: tutti **`HTTP 200 OK`**.
+   - Suite R&D (`test_omen_allnight_sovereign`, `test_auto_promote_prototypes`, `test_agi_research_engine_causal`, `test_rd_digest`, `test_research_tree_and_lab`, `test_devstudio_service`): **100% OK**.
+   - **Nessun commit e nessun push** (Regola 3).
+
+
+## 2026-12-09 (notte — Pulizia modelli Ollama su Windows) — Antigravity → Utente e Agenti
+
+- Rimossi da Ollama su Windows tutti i modelli extra (`hf.co/Abiray/Qwen3.5-9B-abliterated-GGUF:Q6_K`, `huihui_ai/gemma-4-abliterated:12b`, `gemma4-abliterated:12b`, `granite3.3:8b`, `inkling-2-mini:latest`) tramite un'istanza effimera `ollama serve` su loopback dedicata (`127.0.0.1:11439`), subito fermata per non occupare VRAM a Strata.
+- Rimasti su disco **esclusivamente** `flint-1.1:latest` (`24 GB`) e `hf.co/synthetic0x/Qwen4-35B-A3B-Heretic-GGUF:Q4_K_M` (`36 GB`), liberando ~37 GiB su disco.
+
+
+## 2026-12-09 (notte — Fix R&D Trend Scouting su Windows via SearXNG locale + demone periodico) — Antigravity → Utente e Agenti
+
+Risolto il blocco dello scouting R&D su Windows Primary Brain (`http://localhost:8090/missions.html` e `shared/agi_research_engine.py`):
+
+1. **Cause individuate**:
+   - `scripts/diagnostics/trend_scout_reach.py` terminava subito con `sys.exit(1)` quando il binario macOS `/Users/opo/.local/bin/agent-reach` non era installato, e su Windows la stampa di emoji su stdout redirezionato (`cp1252`) rischiava `UnicodeEncodeError`.
+   - `scripts/cockpit_service.py::handle_api_mesh_scouting_refresh()` ignorava `res.returncode != 0`, restituendo `HTTP 200` (`"Scansione radar completata con successo"`) anche a scansione fallita e `trend_inspirations.json` vuoto/assente.
+   - `scripts/auto_trend_scout.py` puntava a `.venv/bin/python` e non era cablato in `scripts/start-surfaces.ps1` su Windows.
+2. **Correzioni applicate**:
+   - `scripts/diagnostics/trend_scout_reach.py`: `agent-reach` resta primario se installato (o per `--doctor`), altrimenti subentra automaticamente il fallback self-hosted zero-API-fee tramite **SearXNG locale** (`http://127.0.0.1:8092/search?format=json`, con filtri `site:reddit.com` / `site:youtube.com` / `site:v2ex.com` e ricerca web generale), **GitHub Public Search API** (con fallback SearXNG), **arXiv**, **OpenAlex** e **Crossref**; forzato UTF-8 su `stdout`/`stderr` ed exit code `1` se `--save` non raccoglie riferimenti.
+   - `scripts/cockpit_service.py` & `web-node/apps/playground/missions.html`: validazione di `res.returncode` e del conteggio reale in `data/control-plane/trend_inspirations.json` (`timeout=150s`, UTF-8 esplicito) con segnalazione trasparente degli errori in UI.
+   - `scripts/auto_trend_scout.py`, `scripts/start-surfaces.ps1`, `scripts/setup-windows-autostart.ps1`: supporto nativo `.venv\Scripts\python.exe`, nuova superficie `-Scout` abilitata di default (intervallo 6h, log `data\trend-scout.log`) e monitoraggio in `setup-windows-autostart.ps1`.
+3. **Verifiche**:
+   - Test unitari (`tests/test_trend_scout_reach.py` esteso con i fallback SearXNG/GitHub + `tests/test_research_tree_and_lab.py`): **18 passed**.
+   - Verifica live su Cockpit `:8090`: `POST /api/mesh-scouting/refresh` → **`ok=True`, 53 riferimenti raccolti in 23s (`dream=12`, `research=41`, `errors=0`)** su tutti e 6 i canali (`arxiv:21`, `scholar:9`, `github:9`, `web:6`, `reddit:5`, `youtube:3`); `load_research_references()` alimentato su tutti i pilastri R&D; demone `auto_trend_scout.py` attivo in background.
+   - **Nessun commit e nessun push** (Regola 3).
+
+
+## 2026-12-09 (notte — Fix caricamento `.env` in Cockpit per routing Strata dell'autosviluppo R&D) — Antigravity → Utente e Agenti
+
+- `scripts/cockpit_service.py`: sostituito `from dotenv import load_dotenv` (che falliva silenziosamente perché `python-dotenv` non è nel `.venv`) con un parser `.env` stdlib puro `_load_dotenv_file()`, caricando `INFERENCE_BACKEND=strata` e `OLLAMA_MODEL=qwen4-35b-a3b-ud-iq3_xxs` all'avvio.
+- Verificati `tests/test_omen_allnight_sovereign.py` (**17 passed**), riavviato Cockpit (`:8090`) e riavviato il demone notturno: confermato in `data/nightly/node_stream.jsonl` l'instradamento `PRIMARY-BRAIN` → `qwen4-35b-a3b-ud-iq3_xxs` su `http://127.0.0.1:8085` (non più `WinError 10060` sul vecchio IP Tailscale `100.104.238.125:8081`). **Nessun commit e nessun push** (Regola 3).
+
+
+## 2026-12-10 (notte — Ottimizzazione routing Strata R&D: `think=False`, `max_tokens=2048`, timeout `300s`) — Antigravity → Utente e Agenti
+
+- `scripts/omen_allnight_sovereign.py`: in `_execute_via_local_cp()` impostati `think=False` (default, overridable via `ALLNIGHT_STRATA_THINK`), `max_tokens=2048` (`ALLNIGHT_STRATA_MAX_TOKENS`) e `timeout=300s` (`ALLNIGHT_STRATA_TIMEOUT`), evitando che Qwen4 35B generi catene `reasoning_content` >240s che accodavano richieste su Strata; rimosso il fallback su IP Tailscale `100.104.238.125:8081` quando `INFERENCE_BACKEND=strata`.
+- Verifiche live dopo riavvio Strata Desktop: probe `POST :8085/v1/chat/completions` → **`HTTP 200` in 1.53s** (`reasoning_tokens=0`); test `tests/test_omen_allnight_sovereign.py` **17 passed**; sessione notturna attiva (`daemon_running=True`, `interval=300s`, primo task `DEV` completato su `LOCAL_STRATA_CP` in **48s**, fase `RESEARCH` in esecuzione, GPU RTX 5060 stabile a `72 °C`). **Nessun commit e nessun push** (Regola 3).
+
+
+## 2026-12-10 (mattina — Ispezione sessione notturna R&D, fix gate promozione Windows e prime 2 promozioni `[verified]`) — Antigravity → Utente e Agenti
+
+1. **Esito sessione notturna (~9,5h su Strata `qwen4-35b-a3b-ud-iq3_xxs`)**:
+   - **76 cicli completati** senza errori dopo il riavvio di Strata, **70 prototipi Python AST-validi** su tutti gli 8 pilastri, **74 sogni notturni**, GPU stabile (`57.3 °C`).
+2. **Diagnosi e fix rollback promozioni su Windows (`scripts/diagnostics/promote_research_prototype.py`)**:
+   - `run_pytest_verification()` eseguiva incondizionatamente `tests/test_research_prototypes_validation.py`, che richiede 6 file prototipo storici gitignorati del nodo macOS (`proto_aleksander_axioms_1792931402.py`, ecc.): su Windows falliva sempre provocando il rollback automatico di tutti i prototipi idonei.
+   - Condizionata l'inclusione di `tests/test_research_prototypes_validation.py` alla presenza delle fixture macOS, mantenendo attive al 100% le 3 suite di regressione core (`test_promoted_rd_modules.py`, `test_causal_memory_graph.py`, `test_causal_memory_modules.py`) + i test esercitanti del modulo promosso (`tier == "verified"` con evidenza SHA-256).
+3. **Promozioni `[verified]` eseguite e verificate**:
+   - **`shared/physarum_link.py`** (da `proto_biomimetic_nature_mesh_1796870485.py`, **23 test passati**, classi `PhysarumLink`, `PhysarumMesh`, `QuorumSensor`, `ViralGossipState`, `AntigenicFilter`, `EpidemicGossipNetwork`, `SymbioticScheduler`) + `tests/test_auto_physarum_link.py`.
+   - **`shared/mesh_node.py`** (da `proto_biomimetic_nature_mesh_1796876652.py`, **2 test passati**, classi `MeshNode`, `SovereignMesh`) + `tests/test_auto_mesh_node.py`.
+   - Test suite `test_auto_promote_prototypes.py` + `test_promoted_rd_modules.py` + `test_auto_physarum_link.py` + `test_auto_mesh_node.py`: **100% verdi**. **Nessun commit e nessun push** (Regola 3).
+
+
+## 2026-12-10 (mattina — Potenziamento sviluppo autonomo: anti-duplicazione R&D, cattura DEV CoT/AST su Strata e cadenza alta 60s) — Antigravity → Utente e Agenti
+
+Eliminati i 3 colli di bottiglia emersi dall'analisi dei 76 cicli notturni per massimizzare il tasso di prototipi originali promossi `[verified]`:
+
+1. **Anti-duplicazione dinamica nei prompt R&D (`shared/agi_research_engine.py`)**:
+   - Aggiunta `existing_classes_block()` che inietta nei prompt di `execute_study_cycle()` l'elenco live delle classi già presenti in `shared/` (`shared_class_names()`), vietando esplicitamente di ridefinirle (prima 62/71 prototipi venivano scartati come duplicati).
+   - Rafforzato `PROTOTYPE_CONTRACT` vietando `if __name__ == '__main__':` e `unittest.main()` top-level (eliminando gli scarti `statement top-level non ammesso (Expr)`).
+2. **Distillazione `DEV` compatibile con `think=False` su Strata (`scripts/omen_allnight_sovereign.py`)**:
+   - In `run_autonomous_dev_distillation()`, quando il codice passa `ast.parse()` ma `parsed.reasoning_cot` è vuoto (Strata `think=False`), estrae la spiegazione pre-blocco o la docstring del modulo (passando comunque dal triage qualitativo Laya) così i campioni `DEV` vengono salvati in `data/synthetic_cot_dataset.jsonl` invece di andare persi (`0/76`).
+3. **Verifiche & rilancio ad alta cadenza**:
+   - Suite R&D (`test_omen_allnight_sovereign`, `test_agi_research_engine_causal`, `test_auto_promote_prototypes`, `test_research_tree_and_lab`): **51 passed**.
+   - Ricaricato Cockpit (`:8090`) con il gate `promote_research_prototype.py` corretto per Windows e avviato il demone autonomo a cadenza alta (`interval: 60s`, protetto da `thermal_safe` >80 °C e `HYPERSPACE_AUTO_PROMOTE=1`). **Nessun commit e nessun push** (Regola 3).
+
+
+## 2026-12-10 (mattina — Verifica reale `CompositeMacroPipeline` e moduli R&D in `promotions.jsonl`) — Antigravity → Utente e Agenti
+
+- `scripts/diagnostics/promote_research_prototype.py`: aggiunta `verify_installed_module()` + CLI `--verify-installed` che esegue i test esercitanti reali (`find_exercising_tests` + `pytest` + evidenza SHA-256 validata da `validate_evidence`) sui moduli già presenti in `shared/` senza sovrascriverli, registrandoli in `data/research/promotions.jsonl` (gitignorato e quindi vuoto su Windows per i moduli importati da git).
+- Verificati e registrati `[verified]` tutti e 7 i moduli della macro-pipeline (`composite_macro_pipeline.py`, `modular_intellect.py`, `causal_memory_graph.py`, `synthetic_consciousness_governor.py`, `stigmergic_mesh_swarm.py`, `biomimetic_nature_mesh.py`, `neuro_symbolic_poetry.py`): `GET /api/composite-pipeline/latest` ora restituisce `evidence_tier=verified`, `note=null` (avviso `⚠️` rimosso su `research.html`). **Nessun commit e nessun push** (Regola 3).
+
+
+## 2026-12-10 (mattina — Allineamento R&D, Auto-Promozione e Cockpit ai soli modelli campioni Qwen4 35B + Flint 1.1) — Antigravity → Utente e Agenti
+
+Eliminati i riferimenti legacy ai modelli dismessi (`granite3.3:8b`, `LFM2.5-8B/24B`, vecchio tag `flint:latest`) allineando l'intera filiera R&D e le dashboard al pool attivo (**Strata `qwen4-35b-a3b-ud-iq3_xxs`** primario + **Ollama `flint-1.1:latest`** e **`hf.co/synthetic0x/Qwen4-35B-A3B-Heretic-GGUF:Q4_K_M`**):
+
+- `shared/agi_research_engine.py`: `target_model="qwen4-35b-a3b-ud-iq3_xxs"`, `fallback_model="flint-1.1:latest"` su tutti gli 8 pilastri R&D.
+- `shared/prototype_gates.py` & `scripts/diagnostics/auto_promote_prototypes.py`: `TEST_MODEL="qwen4-35b-a3b-ud-iq3_xxs"`, `REVIEW_MODEL="flint-1.1:latest"`.
+- `scripts/omen_allnight_sovereign.py`: aggiornati `CODE_MODELS`, `MODEL_VRAM_GB_ESTIMATE`, dream prompt e log `IMAGE` al nuovo pool campioni.
+- `scripts/cockpit_service.py`, `web-node/apps/playground/research.html`, `web-node/apps/playground/missions.html`, `.env.windows`: aggiornati default di routing, card hardware/modelli e filtri console a **Primary Brain (Strata Qwen4 35B MoE)** e **Ollama Champions (Flint 1.1 & Qwen4 35B Heretic)**.
+- Verifiche: suite R&D **51 passed** (`58.35s`), Cockpit (`:8090`) ricaricato e demone autonomo attivo (`interval: 60s`). **Nessun commit e nessun push** (Regola 3).

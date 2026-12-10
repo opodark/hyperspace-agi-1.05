@@ -121,16 +121,42 @@ def embedded_test_classes(tree: ast.Module) -> List[str]:
 
 
 def run_embedded_tests(path: Path, timeout: int = 60) -> Dict[str, Any]:
+    import importlib.util
+    env = {**__import__("os").environ, "PYTHONDONTWRITEBYTECODE": "1"}
+    has_pytest = importlib.util.find_spec("pytest") is not None
+    if has_pytest:
+        cmd = [sys.executable, "-m", "pytest", str(path), "-q", "-p", "no:cacheprovider"]
+    else:
+        runner = (
+            "import importlib.util, io, json, sys, unittest\n"
+            "p = sys.argv[1]\n"
+            "spec = importlib.util.spec_from_file_location('_proto_mod', p)\n"
+            "mod = importlib.util.module_from_spec(spec)\n"
+            "sys.modules['_proto_mod'] = mod\n"
+            "spec.loader.exec_module(mod)\n"
+            "suite = unittest.defaultTestLoader.loadTestsFromModule(mod)\n"
+            "buf = io.StringIO()\n"
+            "res = unittest.TextTestRunner(stream=buf, verbosity=1).run(suite)\n"
+            "passed = res.testsRun - len(res.failures) - len(res.errors) - len(res.skipped)\n"
+            "print(buf.getvalue())\n"
+            "print(f'__UNITTEST_SUMMARY__:{passed}:{res.testsRun}:{1 if res.wasSuccessful() else 0}')\n"
+            "sys.exit(0 if res.wasSuccessful() else 1)\n"
+        )
+        cmd = [sys.executable, "-c", runner, str(path)]
     try:
         proc = subprocess.run(
-            [sys.executable, "-m", "pytest", str(path), "-q", "-p", "no:cacheprovider"],
+            cmd,
             cwd=str(ROOT), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=timeout,
-            env={**__import__("os").environ, "PYTHONDONTWRITEBYTECODE": "1"},
+            env=env,
         )
     except subprocess.TimeoutExpired:
         return {"ok": False, "reason": f"timeout {timeout}s"}
-    m = re.search(r"(\d+) passed", proc.stdout)
-    passed = int(m.group(1)) if m else 0
+    if has_pytest:
+        m = re.search(r"(\d+) passed", proc.stdout)
+        passed = int(m.group(1)) if m else 0
+    else:
+        m = re.search(r"__UNITTEST_SUMMARY__:(\d+):(\d+):(\d+)", proc.stdout)
+        passed = int(m.group(1)) if m else 0
     if proc.returncode != 0:
         return {"ok": False, "reason": "test falliti", "tail": proc.stdout.strip()[-300:]}
     if passed < 1:
@@ -142,7 +168,7 @@ def run_embedded_tests(path: Path, timeout: int = 60) -> Dict[str, Any]:
 
 import os  # noqa: E402
 
-TEST_MODEL = os.getenv("HYPERSPACE_TEST_MODEL", "granite3.3:8b")
+TEST_MODEL = os.getenv("HYPERSPACE_TEST_MODEL", "qwen4-35b-a3b-ud-iq3_xxs")
 
 
 def extract_code(text: str) -> Optional[str]:

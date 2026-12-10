@@ -57,11 +57,9 @@ from shared.prototype_gates import (  # noqa: E402
     TEST_MODEL,
 )
 NO_TESTS = "nessun test incluso (serve generazione test)"
-# Modello che fa da secondo paio d'occhi prima della promozione: di proposito lo stesso
-# default di TEST_MODEL (granite3.3:8b), scelto perche' e' sempre diverso dai generatori
-# pesanti del ciclo notturno (Flint 40B / LFM 24B) — mai lo stesso modello che ha scritto
-# il codice, altrimenti la revisione eredita lo stesso punto cieco del generatore.
-REVIEW_MODEL = os.getenv("HYPERSPACE_REVIEW_MODEL", "granite3.3:8b")
+# Modello revisore indipendente prima della promozione: di default Flint 1.1 (campione
+# Ollama) o Qwen4 35B su Strata quando INFERENCE_BACKEND=strata.
+REVIEW_MODEL = os.getenv("HYPERSPACE_REVIEW_MODEL", "flint-1.1:latest")
 
 
 def _review_prompt(code: str) -> str:
