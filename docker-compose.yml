@@ -672,6 +672,7 @@ services:
       LOAD_SEED_CONCURRENCY: "${LOAD_SEED_CONCURRENCY:-4}"
       REQUEST_QUEUE_TIMEOUT_S: "${REQUEST_QUEUE_TIMEOUT_S:-10}"
       VRAM_GB: ${VRAM_GB:-0.0}
+      SYSTEM_RAM_GB: "${SYSTEM_RAM_GB:-0.0}"
       SIGN_REQUESTS: ${SIGN_REQUESTS:-true}
       PYTHONUNBUFFERED: "1"
       # Laya gira nativo sull'host (loopback 127.0.0.1:8097), non nel container: senza

@@ -356,6 +356,7 @@ services:
       INFERENCE_BACKEND: "${INFERENCE_BACKEND:-ollama}"
       LOAD_SEED_CONCURRENCY: "${LOAD_SEED_CONCURRENCY:-4}"
       VRAM_GB: ${VRAM_GB:-0.0}
+      SYSTEM_RAM_GB: "${SYSTEM_RAM_GB:-0.0}"
       SIGN_REQUESTS: ${SIGN_REQUESTS:-true}
       PYTHONUNBUFFERED: "1"
       # Laya gira nativo su Windows (start-laya.ps1, loopback 127.0.0.1:8097), non nel

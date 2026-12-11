@@ -256,18 +256,79 @@ class _AdaptiveLoadLimiter:
         return dict(self._active_by_model)
 
 
+_active_dream_lease_id = None
+
+
+def _refresh_local_bio_vitals() -> None:
+    try:
+        from shared.bio_runtime import biomesh_enabled, get_bio_runtime
+        if not biomesh_enabled():
+            return
+        get_bio_runtime().metabolism.update_host_vitals([{
+            "node_id": NODE_ID,
+            "status": "active",
+            "vram_gb": VRAM_GB,
+            "system_ram_gb": SYSTEM_RAM_GB,
+            "degraded": _node_degraded(),
+            "saturation": _qos_monitor.saturation,
+            "active_requests": _load_limiter.active_requests,
+            "queued_requests": _load_limiter.queued_requests,
+            "capacity": _load_limiter.capacity,
+        }])
+    except Exception:
+        pass
+
+
 async def _try_acquire_slot(model: str = "", timeout_s: float = None) -> bool:
     """True se lo slot è stato acquisito (il chiamante DEVE poi chiamare
     _release_slot(model) con lo STESSO modello); False se il nodo è degradato
     o il timeout di coda è scaduto — in quel caso nessuno slot è stato preso
     e non va rilasciato nulla."""
+    global _active_dream_lease_id
     if _dream_worker is not None:
         _dream_worker.interrupt()
+    try:
+        from shared.bio_runtime import biomesh_enabled, get_bio_runtime
+        if biomesh_enabled():
+            get_bio_runtime().metabolism.notify_foreground_activity(saturated_node_id=NODE_ID)
+            _active_dream_lease_id = None
+    except Exception:
+        pass
     timeout_s = REQUEST_QUEUE_TIMEOUT_S if timeout_s is None else timeout_s
     return await _load_limiter.acquire(model, timeout_s)
 
 
+async def _acquire_idle_symbiotic(model: str = "") -> bool:
+    """Acquisizione slot idle per cicli Dream/background con ParasiticLease (Probe -> Lease -> Yield)."""
+    global _active_dream_lease_id
+    _refresh_local_bio_vitals()
+    acquired = await _load_limiter.acquire_idle(model)
+    if not acquired:
+        return False
+    try:
+        from shared.bio_runtime import biomesh_enabled, get_bio_runtime
+        if biomesh_enabled():
+            met = get_bio_runtime().metabolism
+            lease = met.thief.acquire_lease(f"dream:{NODE_ID}", NODE_ID, 50.0)
+            if lease is not None:
+                _active_dream_lease_id = lease.lease_id
+                met._stats["leases_acquired"] += 1
+    except Exception:
+        pass
+    return True
+
+
 async def _release_slot(model: str = ""):
+    global _active_dream_lease_id
+    if _active_dream_lease_id:
+        try:
+            from shared.bio_runtime import biomesh_enabled, get_bio_runtime
+            if biomesh_enabled():
+                if get_bio_runtime().metabolism.thief.yield_lease(_active_dream_lease_id):
+                    get_bio_runtime().metabolism._stats["leases_yielded"] += 1
+        except Exception:
+            pass
+        _active_dream_lease_id = None
     await _load_limiter.release(model)
 
 
@@ -304,18 +365,69 @@ _vram_env      = float(os.getenv("VRAM_GB", "0.0"))
 _vram_detected = detect_vram_gb()
 VRAM_GB        = _vram_env if _vram_env > 0.0 else _vram_detected
 
+
+def detect_system_ram_gb() -> float:
+    """Rileva la RAM di sistema disponibile (Linux /proc/meminfo, macOS sysctl, Windows)."""
+    try:
+        if os.path.exists("/proc/meminfo"):
+            with open("/proc/meminfo", "r", encoding="utf-8") as f:
+                for line in f:
+                    if line.startswith("MemTotal:"):
+                        kb = int(line.split()[1])
+                        return round(kb / (1024 ** 2), 1)
+    except Exception:
+        pass
+    try:
+        import subprocess
+        out = subprocess.check_output(
+            ["sysctl", "-n", "hw.memsize"], timeout=2, stderr=subprocess.DEVNULL
+        ).decode().strip()
+        if out.isdigit():
+            return round(int(out) / (1024 ** 3), 1)
+    except Exception:
+        pass
+    try:
+        import ctypes
+
+        class _MEMSTAT(ctypes.Structure):
+            _fields_ = [
+                ("dwLength", ctypes.c_ulong),
+                ("dwMemoryLoad", ctypes.c_ulong),
+                ("ullTotalPhys", ctypes.c_ulonglong),
+                ("ullAvailPhys", ctypes.c_ulonglong),
+                ("ullTotalPageFile", ctypes.c_ulonglong),
+                ("ullAvailPageFile", ctypes.c_ulonglong),
+                ("ullTotalVirtual", ctypes.c_ulonglong),
+                ("ullAvailVirtual", ctypes.c_ulonglong),
+                ("sullAvailExtendedVirtual", ctypes.c_ulonglong),
+            ]
+
+        stat = _MEMSTAT()
+        stat.dwLength = ctypes.sizeof(_MEMSTAT)
+        if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(stat)):
+            return round(stat.ullTotalPhys / (1024 ** 3), 1)
+    except Exception:
+        pass
+    return 0.0
+
+
+_ram_env       = float(os.getenv("SYSTEM_RAM_GB", "0.0") or 0.0)
+_ram_detected  = detect_system_ram_gb()
+SYSTEM_RAM_GB  = _ram_env if _ram_env > 0.0 else _ram_detected
+
 # Il tetto della macchina, nella forma in cui il control-plane puo' leggerlo e
 # giudicarlo: valore, provenienza (dichiarato o rilevato: non meritano la stessa
 # fiducia) e tier. Prima questo dato restava chiuso nel processo del nodo, e chi
 # leggeva i /metrics non poteva dire se un modello ci stesse — vedi l'ipotesi
 # sbagliata "il modello e' lento" in shared/model_fit.py.
 HARDWARE = {
-    "vram_gb":     VRAM_GB,
-    "vram_source": vram_source(_vram_env, _vram_detected),
+    "vram_gb":       VRAM_GB,
+    "vram_source":   vram_source(_vram_env, _vram_detected),
+    "system_ram_gb": SYSTEM_RAM_GB,
     # Stesso calcolo di NODE_PROFILE["tier"] piu' sotto: qui serve prima, perche'
     # i /metrics lo pubblicano.
-    "tier":        calculate_tier(VRAM_GB, 0),
-    "tier_forced": bool(_FORCED_TIER),
+    "tier":          calculate_tier(VRAM_GB, 0),
+    "tier_forced":   bool(_FORCED_TIER),
 }
 
 # backend_type (inference_server/model_manager) — unica fonte di verità per
@@ -377,9 +489,13 @@ def _power_gated_response():
 
 def _model_fit_status() -> dict:
     """Verdetto compatto della stima, per /status e per la diagnostica."""
-    v = assess_model_fit(DEFAULT_MODEL, VRAM_GB)
+    v = assess_model_fit(
+        DEFAULT_MODEL, VRAM_GB, system_ram_gb=SYSTEM_RAM_GB, engine=INFERENCE_BACKEND
+    )
     return {"model": v["model"], "fits": v["fits"], "verdict": v["verdict"],
-            "total_gb": v.get("total_gb"), "vram_gb": v["vram_gb"]}
+            "total_gb": v.get("total_gb"), "vram_gb": v["vram_gb"],
+            "system_ram_gb": v.get("system_ram_gb", SYSTEM_RAM_GB),
+            "engine": INFERENCE_BACKEND}
 
 def _normalize_endpoint(ep: str) -> str:
     ep = ep.strip().rstrip("/")
@@ -396,13 +512,14 @@ else:
     NODE_ADVERTISED_ENDPOINT = _normalize_endpoint(_raw_local)
 
 NODE_PROFILE = {
-    "node_id":      NODE_ID,
-    "pubkey":       NODE_PUBKEY,
-    "tier":         calculate_tier(VRAM_GB, 0),
-    "endpoint":     NODE_ADVERTISED_ENDPOINT,
-    "capabilities": NODE_CAPABILITIES,
-    "vram_gb":      VRAM_GB,
-    "version":      "1.05.0",
+    "node_id":       NODE_ID,
+    "pubkey":        NODE_PUBKEY,
+    "tier":          calculate_tier(VRAM_GB, 0),
+    "endpoint":      NODE_ADVERTISED_ENDPOINT,
+    "capabilities":  NODE_CAPABILITIES,
+    "vram_gb":       VRAM_GB,
+    "system_ram_gb": SYSTEM_RAM_GB,
+    "version":       "1.05.0",
     # Versione del CONTRATTO con il control-plane, non del software installato:
     # serve a distinguere "nodo aggiornato" da "nodo compatibile". Vedi
     # shared/node_compat.py — alzare PROTOCOL_VERSION solo per modifiche che
@@ -567,6 +684,7 @@ async def register_to_registry():
             "tier":           NODE_PROFILE["tier"],
             "capabilities":   ",".join(NODE_CAPABILITIES),
             "vram_gb":        str(VRAM_GB),
+            "system_ram_gb":  str(SYSTEM_RAM_GB),
             "uptime_s":       str(int(time.time() - _boot_time)),
             "public_key":     NODE_PUBKEY[:32],
             "specialization": NODE_PROFILE["specialization"],
@@ -602,8 +720,10 @@ async def register_to_control_plane():
         "tier":         NODE_PROFILE["tier"],
         "endpoint":     NODE_ADVERTISED_ENDPOINT,
         "capabilities": NODE_PROFILE["capabilities"],
-        "vram_gb":      VRAM_GB,
-        "version":      NODE_PROFILE["version"],
+        "vram_gb":       VRAM_GB,
+        "system_ram_gb": SYSTEM_RAM_GB,
+        "engine":        INFERENCE_BACKEND,
+        "version":       NODE_PROFILE["version"],
         "uptime_s":     int(time.time() - _boot_time),
         "peers_active": len([p for p in _peers.values() if p["status"] == "active"]),
     }
@@ -787,6 +907,24 @@ async def _generate_dream(memories, model):
               "confidence (self-assessment from 0 to 1), and open_questions (at most three Italian "
               "strings). Confidence is not evidence and must be conservative.")
     async with httpx.AsyncClient(timeout=60) as client:
+        if INFERENCE_BACKEND != "ollama":
+            payload = {
+                "model": model,
+                "messages": [{"role": "system", "content": system},
+                             {"role": "user", "content": memories}],
+                "stream": False,
+                "max_tokens": 192,
+            }
+            if INFERENCE_BACKEND == "strata":
+                payload["reasoning_effort"] = "none"
+            response = await client.post(
+                f"{_backend_url()}/v1/chat/completions",
+                json=payload,
+                headers=_backend_headers(),
+            )
+            response.raise_for_status()
+            msg = ((response.json().get("choices") or [{}])[0] or {}).get("message") or {}
+            return (msg.get("content") or msg.get("reasoning_content") or "").strip()
         response = await client.post(f"{OLLAMA_URL.rstrip('/')}/api/chat", json={
             "model": model, "messages": [{"role": "system", "content": system},
             {"role": "user", "content": memories}], "stream": False, "think": False,
@@ -880,7 +1018,7 @@ async def startup_event():
     _dream_worker = DreamWorker(
         DATA_DIR, NODE_ID, os.getenv("DREAM_MODEL", DEFAULT_MODEL), _read_memory,
         lambda: not (_load_limiter.active_requests or _load_limiter.queued_requests or _load_limiter.degraded or _gate_closed()),
-        _load_limiter.acquire_idle, _release_slot,
+        _acquire_idle_symbiotic, _release_slot,
         _generate_dream, _publish_dream,
         enabled=os.getenv("DREAM_ENABLED", "false").lower() == "true" and INFERENCE_BACKEND == "ollama",
         idle_seconds=max(30, int(os.getenv("DREAM_IDLE_SECONDS", "120"))),
@@ -969,6 +1107,7 @@ def status():
         "endpoint":       NODE_ADVERTISED_ENDPOINT,
         "capabilities":   NODE_CAPABILITIES,
         "vram_gb":        VRAM_GB,
+        "system_ram_gb":  SYSTEM_RAM_GB,
         "power":          power_info,
         "ac_line":        power_info.get("ac_line", True),
         "battery_pct":    power_info.get("battery_pct"),
@@ -990,8 +1129,20 @@ def status():
         "degraded":         _node_degraded(),
         "degradation_pct":  _qos_monitor.degradation_pct,
         **({"mobile_gate": _mobile_gate.snapshot()} if _mobile_gate.enabled else {}),
+        "bio_metabolism": _local_bio_status(),
         "running":        True,
     }
+
+
+def _local_bio_status() -> dict:
+    try:
+        from shared.bio_runtime import biomesh_enabled, get_bio_runtime
+        if biomesh_enabled():
+            _refresh_local_bio_vitals()
+            return get_bio_runtime().metabolism.snapshot()
+    except Exception:
+        pass
+    return {"enabled": False}
 
 @app.get("/metrics")
 async def node_metrics():

@@ -71,6 +71,34 @@ Nella radice del repository è presente [opencode.jsonc](../opencode.jsonc), val
 - **`hyperspace/qwen4-35b-a3b-ud-iq3_xxs`**: collega OpenCode al Control Plane HyperSpace (`http://127.0.0.1:8085/v1`).
 - Il blocco `mcp.servers.hyperspace` (`http://127.0.0.1:8085/mcp`) è predisposto e commentato in fondo a `opencode.jsonc`: va attivato dopo aver configurato `MCP_TOKEN` o `MCP_CLIENTS` (≥ 32 caratteri) in `.env`.
 
+## Architettura 00MESH a 3 Nodi: Qwen4-35B-A3B Heretic + Strata
+
+Tutta la mesh 00MESH converge sullo stesso modello base (**Qwen4-35B-A3B Heretic**, ~3B parametri attivi per token, visione nativa e tool calling OpenAI) eseguito tramite **Strata** su tutti e 3 i nodi, con tre tagli/distillazioni calibrati sulla memoria di ciascuna macchina:
+
+| Nodo | Hardware | Distillazione / Taglio Heretic | `VRAM_GB` / `SYSTEM_RAM_GB` | Contesto sicuro |
+|---|---|---|---|---|
+| **ASUS V16** | RTX 5060 8 GB + 48 GB DDR5 | `qwen4-35b-a3b-heretic-ud-iq4_xs` *(transizione: `qwen4-35b-a3b-ud-iq3_xxs`)* | `8` / `48` | **131.072** token (`deep`) |
+| **HP OMEN 16** | RTX 3070 8 GB + 32 GB RAM | `qwen4-35b-a3b-heretic-ud-iq3_xxs` | `8` / `32` | **65.536** token (`balanced`) |
+| **MacBook Air M5** | Apple M5 16 GB Unified + NVMe | `qwen4-35b-a3b-heretic-reap-ud-iq2_m` *(o `ud-iq2_xxs`)* | `16` / `16` | **32.768** token (`compact`) |
+
+### Pool Virtuali e Routing Context-Aware (`shared/qwen4_mesh_pool.py`)
+
+Il Control Plane espone quattro alias virtuali in `/v1/models` quando almeno un nodo serve una variante Qwen4-35B, instradando automaticamente verso il nodo migliore e riscrivendo `model` sull'ID reale caricato da Strata sul nodo scelto:
+
+- **`🕸️ qwen4-35b`**: pool generale load-balanced; esclude i nodi il cui tetto di contesto è inferiore ai token stimati dalla richiesta.
+- **`🕸️ qwen4-35b-heretic`**: preferisce i nodi che servono una variante abliterated/uncensored (`heretic` / `abliterated` / `uncensored`).
+- **`🕸️ qwen4-35b:deep`**: privilegia i nodi con contesto `>= 131k` e quantizzazione più alta (es. ASUS V16 `UD-IQ4_XS`).
+- **`🕸️ qwen4-35b:fast`**: privilegia le distillazioni più compatte/veloci (es. MacBook Air REAP / `IQ2` o `IQ3_XXS`) per triage e task brevi.
+
+### Checklist per OS
+
+- **Windows (ASUS V16 e HP OMEN 16)**:
+  1. Imposta `[Environment]::SetEnvironmentVariable("STRATA_ALLOWED_HOSTS", "host.docker.internal", "User")` e riavvia Strata Desktop (oppure imposta `STRATA_API_KEY` nel solo `.env` locale).
+  2. Configura in `.env` `SYSTEM_RAM_GB=48` (ASUS) o `SYSTEM_RAM_GB=32` (OMEN), `VRAM_GB=8`, `INFERENCE_BACKEND=strata`.
+- **macOS (MacBook Air M5)**:
+  1. Avvia Strata Desktop su macOS (`127.0.0.1:47831`) con la build **Heretic REAP `IQ2_M`** / **`UD-IQ2_XXS`**.
+  2. Usa `.env.mac` (`INFERENCE_BACKEND=strata`, `STRATA_URL=http://host.docker.internal:47831`, `VRAM_GB=16`, `SYSTEM_RAM_GB=16`). Su macOS Docker Desktop risolve `host.docker.internal` verso l'host senza configurazione `extra_hosts` aggiuntiva; se Strata richiede `STRATA_ALLOWED_HOSTS`, esporta `STRATA_ALLOWED_HOSTS=host.docker.internal` nell'ambiente macOS.
+
 ## Rollback a Ollama
 
 Ripristina in `.env`:

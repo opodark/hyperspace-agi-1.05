@@ -29,7 +29,9 @@ class MissionController:
     def __init__(self, store, *, planner, worker, verifier, budget=None,
                  concurrency=None, clock=time.time, on_event=None,
                  review_required=mission_policy.review_required,
-                 causal_graph: Optional[Any] = None):
+                 causal_graph: Optional[Any] = None,
+                 bio_metabolism: Optional[Any] = None,
+                 bio_epigenetics: Optional[Any] = None):
         self.store = store
         self.planner = planner
         self.worker = worker
@@ -45,6 +47,30 @@ class MissionController:
         self.error = ""
         self.last_mission = ""
         self.causal_graph = causal_graph
+        self.bio_metabolism = bio_metabolism
+        self.bio_epigenetics = bio_epigenetics
+
+    def _metabolism(self):
+        if self.bio_metabolism is not None:
+            return self.bio_metabolism
+        try:
+            from shared.bio_runtime import biomesh_enabled, get_bio_runtime
+            if biomesh_enabled():
+                return get_bio_runtime().metabolism
+        except Exception:
+            pass
+        return None
+
+    def _epigenetics(self):
+        if self.bio_epigenetics is not None:
+            return self.bio_epigenetics
+        try:
+            from shared.bio_runtime import biomesh_enabled, get_bio_runtime
+            if biomesh_enabled():
+                return get_bio_runtime().epigenetics
+        except Exception:
+            pass
+        return None
 
     # ── helpers ───────────────────────────────────────────────────────────────
     def _emit(self, event, mission_id, detail=None):
@@ -61,6 +87,12 @@ class MissionController:
                 "budget": self.budget, "missions": self.store.status()}
         if self.causal_graph and hasattr(self.causal_graph, "export_graph_summary"):
             res["causal_graph"] = self.causal_graph.export_graph_summary()
+        met = self._metabolism()
+        if met is not None and hasattr(met, "snapshot"):
+            res["biomimetic_metabolism"] = met.snapshot()
+        epi = self._epigenetics()
+        if epi is not None and hasattr(epi, "snapshot"):
+            res["biomimetic_epigenetics"] = epi.snapshot()
         return res
 
     def _elapsed(self, mission, start):
@@ -114,30 +146,56 @@ class MissionController:
         return outcome
 
     def _dispatch_wave(self, mission_id, tasks, deadline, pool):
-        """Claim and run a wave of ready tasks, bounded by concurrency/deadline."""
+        """Claim and run a wave of ready tasks, bounded by concurrency/deadline and symbiotic leases."""
         futures = {}
         mission = self.store.get(mission_id)
         budget = mission_policy.effective_budget(mission, self.budget)
         remaining = max(0, budget["max_steps"] - mission.get("counters", {}).get("steps", 0))
-        for task in tasks[:min(remaining, budget["max_concurrency"])]:
-            if self.clock() >= deadline or self.store.get(mission_id)["status"] == "cancelled":
-                break
-            claimed = self.store.claim(mission_id, task["task_id"])
-            if not claimed:
-                continue
-            futures[pool.submit(self._run_task, mission_id, claimed)] = claimed
-        results = {}
-        pending = set(futures)
-        while pending:
-            done, pending = wait(pending, timeout=0.5)
-            for future in done:
-                results[futures[future]["task_id"]] = (futures[future], future.result())
-            mission = self.store.get(mission_id)
-            if mission is None or mission["status"] == "cancelled" or self.clock() > deadline:
-                for future in pending:
-                    future.cancel()
-                break
-        return results
+        wave_cap = min(remaining, budget["max_concurrency"])
+        if wave_cap <= 0:
+            return {}
+
+        met = self._metabolism()
+        lease_ids: List[str] = []
+        if met is not None:
+            scheduled_tasks, lease_ids = met.plan_wave_dispatch(
+                mission_id,
+                tasks,
+                wave_cap,
+                all_tasks=mission.get("tasks", []),
+                consumer_id="mission-control",
+            )
+            if lease_ids:
+                self._emit("bio_wave_dispatch", mission_id, {
+                    "tasks": [t["task_id"] for t in scheduled_tasks],
+                    "leases": list(lease_ids),
+                })
+        else:
+            scheduled_tasks = tasks[:wave_cap]
+
+        try:
+            for task in scheduled_tasks:
+                if self.clock() >= deadline or self.store.get(mission_id)["status"] == "cancelled":
+                    break
+                claimed = self.store.claim(mission_id, task["task_id"])
+                if not claimed:
+                    continue
+                futures[pool.submit(self._run_task, mission_id, claimed)] = claimed
+            results = {}
+            pending = set(futures)
+            while pending:
+                done, pending = wait(pending, timeout=0.5)
+                for future in done:
+                    results[futures[future]["task_id"]] = (futures[future], future.result())
+                mission = self.store.get(mission_id)
+                if mission is None or mission["status"] == "cancelled" or self.clock() > deadline:
+                    for future in pending:
+                        future.cancel()
+                    break
+            return results
+        finally:
+            if met is not None and lease_ids:
+                met.release_leases(mission_id, lease_ids)
 
     def _verify(self, scope, mission, task=None, outcome=None):
         try:
@@ -176,6 +234,26 @@ class MissionController:
         decision = verdict["verdict"]
         if self.causal_graph:
             self._record_apply_result_causality(mission_id, task, outcome, verdict)
+
+        epi = self._epigenetics()
+        if epi is not None:
+            try:
+                neighbors = [f"task:{mission_id}:{dep}" for dep in (task.get("dependencies") or [])]
+                epi_mark = epi.record_verdict(
+                    mission_id,
+                    task["task_id"],
+                    role=task.get("role", "worker"),
+                    model=outcome.get("model", ""),
+                    verdict=decision,
+                    reason=verdict.get("reason", ""),
+                    agent_id="verifier",
+                    hub_nodes=[f"goal:{mission_id}"],
+                    neighbor_nodes=neighbors,
+                )
+                if epi_mark.get("enabled"):
+                    self._emit("bio_epigenetic_mark", mission_id, epi_mark)
+            except Exception:
+                pass
 
         if decision == "pass":
             self.store.complete(
@@ -224,6 +302,12 @@ class MissionController:
             self._finish_mission(mission_id, "failed", f"invalid plan: {error}")
             return False
         self._emit("plan", mission_id, {"tasks": len(tasks)})
+        epi = self._epigenetics()
+        if epi is not None:
+            try:
+                epi.mark_hub(f"goal:{mission_id}")
+            except Exception:
+                pass
         if self.causal_graph:
             self._record_plan_causality(mission_id, mission, tasks)
         return True
@@ -464,6 +548,12 @@ class MissionController:
         res = self.store.finish(mission_id, status, reason)
         if self.causal_graph:
             self._record_mission_terminal_causality(mission_id, status, reason)
+        epi = self._epigenetics()
+        if epi is not None:
+            try:
+                epi.decay_epoch(epochs=1)
+            except Exception:
+                pass
         return res
 
     def _record_mission_terminal_causality(self, mission_id: str, status: str, reason: str = "") -> None:
@@ -592,12 +682,26 @@ class MissionController:
             nodes.add(e)
             edges.append({"from": c, "to": e, "weight": ev.get("weight", 1.0), "event_id": ev.get("event_id")})
 
-        return {
+        sorted_nodes = sorted(list(nodes))
+        out = {
             "mission_id": mission_id,
-            "total_nodes": len(nodes),
+            "total_nodes": len(sorted_nodes),
             "total_edges": len(edges),
-            "nodes": sorted(list(nodes)),
+            "nodes": sorted_nodes,
             "edges": edges,
             "events": relevant_events,
         }
+        epi = self._epigenetics()
+        if epi is not None:
+            try:
+                out["epigenetic_states"] = {
+                    n: {
+                        "effective_weight": epi.effective_weight(n),
+                        "is_silenced": epi.is_silenced(n),
+                    }
+                    for n in sorted_nodes
+                }
+            except Exception:
+                pass
+        return out
 

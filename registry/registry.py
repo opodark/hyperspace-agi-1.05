@@ -74,6 +74,7 @@ def _active_nodes() -> list:
                 "last_seen":      n.last_seen,
                 "uptime_s":       _safe_int(n.metadata.get("uptime_s", "0")),
                 "vram_gb":        _safe_float(n.metadata.get("vram_gb", "0")),
+                "system_ram_gb":  _safe_float(n.metadata.get("system_ram_gb", "0")),
                 "tier":           n.metadata.get("tier", "leaf"),
                 "version":        n.metadata.get("version", ""),
                 "specialization": n.metadata.get("specialization", "generalist"),

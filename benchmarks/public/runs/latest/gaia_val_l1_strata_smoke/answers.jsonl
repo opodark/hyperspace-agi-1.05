@@ -1,0 +1,5 @@
+{"task_id": "e1fc63a2-da7a-432f-be78-7c4a95598703", "level": "1", "model_answer": null, "elapsed_seconds": 120.5, "turns": 8, "raw_tail": "", "correct": false}
+{"task_id": "8e867cd7-cff9-4e6c-867a-ff5ddc2550be", "level": "1", "model_answer": "3", "elapsed_seconds": 54.5, "turns": 8, "raw_tail": "FINAL ANSWER: 3", "correct": true}
+{"task_id": "ec09fa32-d03f-4bf8-84b0-1f16922c3ae4", "level": "1", "model_answer": "3", "elapsed_seconds": 96.4, "turns": 6, "raw_tail": "Perfect! With 1 million simulations, ball 3 clearly has the highest probability of being ejected at approximately 62.93% of games.\n\nFINAL ANSWER: 3", "correct": true}
+{"task_id": "5d0080cb-90d7-4712-bc33-848150e917d3", "level": "1", "model_answer": "1.0 m³", "elapsed_seconds": 42.9, "turns": 8, "raw_tail": "FINAL ANSWER: 1.0 m³", "correct": false}
+{"task_id": "a1e91b78-d3d8-4675-bb8d-62741b4b68a6", "level": "1", "model_answer": null, "elapsed_seconds": 126.5, "turns": 8, "raw_tail": "", "correct": false}

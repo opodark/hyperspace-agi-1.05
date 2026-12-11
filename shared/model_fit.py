@@ -47,7 +47,11 @@ QUANT_BITS = {
     "Q5_K_M": 5.6, "Q5_K_S": 5.5,
     "Q4_K_M": 4.8, "Q4_K_S": 4.6, "Q4_0": 4.5,
     "Q3_K_M": 3.9, "Q3_K_S": 3.5,
-    "Q2_K": 2.6, "IQ4_XS": 4.3, "IQ3_XXS": 3.1, "IQ2_S": 2.2, "IQ1_S": 1.6,
+    "Q2_K": 2.6,
+    "IQ4_NL": 4.5, "IQ4_XS": 4.3,
+    "IQ3_M": 3.5, "IQ3_S": 3.3, "IQ3_XXS": 3.1,
+    "IQ2_M": 2.7, "IQ2_S": 2.2, "IQ2_XXS": 2.1,
+    "IQ1_S": 1.6,
 }
 DEFAULT_BITS = 4.5          # come il Q4 delle loro raccomandazioni, ma esplicito
 DEFAULT_KV_OVERHEAD = 0.20  # quota dei pesi, alla finestra di contesto di default
@@ -58,14 +62,18 @@ GIB = 1024 ** 3
 _PARAMS = re.compile(r"(?<![\d.])(\d+(?:\.\d+)?)\s*[bB](?![\w])")
 _EXPERTS = re.compile(r"(?<![\w])[aA](\d+(?:\.\d+)?)[bB](?![\w])")
 _QUANT_TAG = re.compile(r"[:@]([A-Za-z0-9_]{2,10})$")
+_QUANT_HYPHEN_TAG = re.compile(r"-(?:ud-)?([A-Za-z0-9_]{2,10})$", re.IGNORECASE)
 
 
 def _split(name: str):
-    """(parte-nome, tag-quant). Il tag e' l'ultimo `:XXX` se sembra una quant."""
+    """(parte-nome, tag-quant). Il tag e' l'ultimo `:XXX` o `-ud-XXX`/`-XXX` se sembra una quant."""
     nome = str(name or "").strip()
     m = _QUANT_TAG.search(nome)
     if m and _looks_like_quant(m.group(1)):
         return nome[:m.start()], m.group(1).upper()
+    mh = _QUANT_HYPHEN_TAG.search(nome)
+    if mh and _looks_like_quant(mh.group(1)):
+        return nome[:mh.start()], mh.group(1).upper()
     return nome, ""
 
 
@@ -123,19 +131,24 @@ def sizes(name: str):
 
 
 def assess(name: str, vram_gb, *, context_tokens: int = 8192,
-           kv_overhead: float = DEFAULT_KV_OVERHEAD, reserve_gb: float = 0.0) -> dict:
+           kv_overhead: float = DEFAULT_KV_OVERHEAD, reserve_gb: float = 0.0,
+           system_ram_gb: float = 0.0, engine: str = "") -> dict:
     """Il verdetto completo. Non solleva mai: un nome illeggibile da' `known=False`.
 
     La KV cache si scala linearmente col contesto richiesto: alla finestra di
     default vale `kv_overhead`, al doppio vale il doppio. E' la ragione per cui
     due richieste con contesti diversi hanno verdetti diversi sullo stesso nodo.
+    Con `engine="strata"` su MoE sparsi, il tiering nativo usa VRAM + RAM/NVMe.
     """
     bits, tag = quant_bits(name)
     totale, attivi = sizes(name)
+    ram = float(system_ram_gb or 0)
+    eng = str(engine or "").strip().lower()
     verdetto = {
         "model": str(name), "quant": tag or None, "bits_per_weight": bits,
         "params_b": totale, "active_params_b": attivi,
         "vram_gb": float(vram_gb or 0), "context_tokens": int(context_tokens),
+        "system_ram_gb": round(ram, 1), "engine": eng,
         "known": totale is not None,
     }
     if totale is None:
@@ -156,6 +169,24 @@ def assess(name: str, vram_gb, *, context_tokens: int = 8192,
             fits=False, verdict="VRAM assente o non dichiarata",
             note="Con vram_gb=0 il controllo non puo' decidere: il nodo non ha "
                  "dichiarato la sua capacita'. Vedi docs/windows-node-handoff.md, sezione 2.")
+    elif eng == "strata" and attivi and attivi < totale * 0.5:
+        is_unified = float(vram_gb or 0) >= 12.0 and ram > 0 and abs(float(vram_gb) - ram) <= 2.0
+        tiered_pool = max(disponibile, ram - 3.5) if is_unified else (disponibile + max(ram - 4.0, 0.0))
+        nvme_compact_mac = (ram >= 15.0 and bits <= 2.8 and pesi <= 14.0)
+        if tot <= tiered_pool or nvme_compact_mac:
+            verdetto.update(
+                fits=True,
+                verdict="entra in Strata (tiering MoE VRAM + RAM/NVMe)",
+                note=(f"Strata tiering attivo su MoE {totale:g}B/{attivi:g}B ({tag or 'default'}): "
+                      f"{tot:.1f} GB stimati su pool VRAM+RAM={tiered_pool:.1f} GB"
+                      + (" con streaming NVMe compatto" if nvme_compact_mac and tot > tiered_pool else "")),
+            )
+        else:
+            verdetto.update(
+                fits=False,
+                verdict="non entra in Strata: pool VRAM+RAM insufficiente",
+                note=f"Richiesti {tot:.1f} GB su pool VRAM+RAM={tiered_pool:.1f} GB.",
+            )
     elif totale >= 11.0 and not attivi and bits >= 4.0 and disponibile <= 8.5:
         verdetto.update(
             fits=False,

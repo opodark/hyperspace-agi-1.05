@@ -35,6 +35,7 @@
 
 import json
 import os
+import time
 
 import requests
 
@@ -122,6 +123,20 @@ def _prepare_direct_payload(payload: dict) -> dict:
     return out
 
 
+def _record_bio_vascular(node_id: str, *, ok: bool, latency_s: float, busy: bool = False, error: str = "") -> None:
+    """Inoltra l'esito reale di una chiamata nodo al governatore vascolare biomimetico."""
+    if not node_id:
+        return
+    try:
+        from shared.bio_runtime import biomesh_enabled, get_bio_runtime
+        if biomesh_enabled():
+            get_bio_runtime().vascular.record_outcome(
+                node_id, ok=ok, latency_s=latency_s, busy=busy, error=error
+            )
+    except Exception:
+        pass
+
+
 def _call_ollama_one(ollama_base: str, payload: dict, sign: bool = False, node_id: str = "") -> dict:
     """Chiama /v1/chat/completions. Se sign=True (target = un nodo della
     mesh), firma la richiesta con l'identita' ECDSA del CP — il nodo ora
@@ -133,35 +148,71 @@ def _call_ollama_one(ollama_base: str, payload: dict, sign: bool = False, node_i
     satura oltre il timeout), solleva NodeBusyError invece di trattarlo come
     un errore generico: il chiamante (_run_tool_loop / route) può così
     provare il prossimo nodo candidato senza far fallire subito il task."""
-    if sign:
-        body = json.dumps(payload, sort_keys=True).encode()
-        headers = make_request_headers(_node_id, _pubkey, _chiave_privata, body)
-        headers["Content-Type"] = "application/json"
-        r = requests.post(f"{ollama_base}/v1/chat/completions", data=body, headers=headers,
-                          timeout=_inference_timeout(payload.get("model", "")))
-    else:
-        direct_payload = _prepare_direct_payload(payload)
-        direct_headers = _direct_headers()
-        kwargs = {"json": direct_payload, "timeout": _inference_timeout(direct_payload.get("model", ""))}
-        if direct_headers:
-            kwargs["headers"] = direct_headers
-        r = _local_model_post(f"{ollama_base}/v1/chat/completions", **kwargs)
+    t0 = time.monotonic()
+    track_bio = bool(sign and node_id)
+    try:
+        if sign:
+            body = json.dumps(payload, sort_keys=True).encode()
+            headers = make_request_headers(_node_id, _pubkey, _chiave_privata, body)
+            headers["Content-Type"] = "application/json"
+            r = requests.post(f"{ollama_base}/v1/chat/completions", data=body, headers=headers,
+                              timeout=_inference_timeout(payload.get("model", "")))
+        else:
+            direct_payload = _prepare_direct_payload(payload)
+            direct_headers = _direct_headers()
+            kwargs = {"json": direct_payload, "timeout": _inference_timeout(direct_payload.get("model", ""))}
+            if direct_headers:
+                kwargs["headers"] = direct_headers
+            r = _local_model_post(f"{ollama_base}/v1/chat/completions", **kwargs)
+    except Exception as exc:
+        if track_bio:
+            _record_bio_vascular(node_id, ok=False, latency_s=time.monotonic() - t0, error=str(exc))
+        raise
 
+    elapsed_s = time.monotonic() - t0
     if r.status_code == 503:
         try:
             err = r.json().get("error", {})
         except Exception:
             err = {}
         if err.get("type") == "node_busy_timeout":
+            if track_bio:
+                _record_bio_vascular(node_id, ok=False, latency_s=elapsed_s, busy=True, error="node_busy_timeout")
             raise NodeBusyError(node_id, err.get("message", ""))
+
+    if r.status_code >= 500:
+        if track_bio:
+            _record_bio_vascular(node_id, ok=False, latency_s=elapsed_s, error=f"HTTP {r.status_code}")
+        try:
+            err_body = r.json()
+        except Exception:
+            err_body = None
+        if isinstance(err_body, dict) and err_body.get("error"):
+            return err_body
+        raise ValueError(f"Upstream HTTP {r.status_code}: {r.text.strip()[:200]}")
 
     raw = r.text.strip()
     if not raw:
+        if track_bio and r.status_code < 500:
+            _record_bio_vascular(node_id, ok=False, latency_s=elapsed_s, error=f"empty_body_http_{r.status_code}")
         raise ValueError(f"Ollama body vuoto (HTTP {r.status_code})")
     try:
         parsed = r.json()
     except Exception:
+        if track_bio and r.status_code < 500:
+            _record_bio_vascular(node_id, ok=False, latency_s=elapsed_s, error=f"non_json_http_{r.status_code}")
         raise ValueError(f"Risposta non-JSON da Ollama (HTTP {r.status_code}): {raw[:200]}")
+
+    if track_bio and r.status_code < 500:
+        err_obj = parsed.get("error") if isinstance(parsed, dict) else None
+        if err_obj:
+            err_text = str(err_obj).lower()
+            is_capability_mismatch = ("not found" in err_text or "does not support tools" in err_text)
+            if not is_capability_mismatch:
+                _record_bio_vascular(node_id, ok=False, latency_s=elapsed_s, error=str(err_obj)[:160])
+        else:
+            _record_bio_vascular(node_id, ok=True, latency_s=elapsed_s)
+
     # Unico punto da cui passa ogni risposta NON-stream (nodo, ollama-direct,
     # fallback): è qui che l'audit di disclosure vede il testo dell'agente.
     _audit_persona_reply(parsed)

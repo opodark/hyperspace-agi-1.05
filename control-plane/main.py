@@ -118,6 +118,7 @@ from shared.mission_controller import MissionController
 from shared.hermes_memory import HermesMemoryClient, HermesMemoryError
 from shared.memory_sync import MemorySync, from_env  # noqa: F401 (MemorySync: test/typing)
 from shared import gpu_budget
+from shared.qwen4_mesh_pool import virtual_pool_entries
 from shared.poetry_image import readable_excerpt, compose_readable
 from shared import web_search
 from shared import office_bridge
@@ -2532,7 +2533,10 @@ def model_capabilities():
     (TOOL_CAPABLE_MODELS / NATIVE_CHAT_FALLBACK_MODELS) senza toccare il codice.
     """
     try:
-        known = sorted(set(_aggregate_mesh_models().get("bare") or []))
+        agg = _aggregate_mesh_models() or {}
+        bare = list(agg.get("bare") or [])
+        pools = virtual_pool_entries(bare, agg.get("per_node") or [])
+        known = sorted(set(bare + pools))
         error = ""
     except Exception as exc:
         known, error = [], str(exc)
@@ -2559,7 +2563,16 @@ def v1_models():
     # puramente cosmetico per il menu di Open WebUI, tolto in
     # /v1/chat/completions prima del routing vero (vedi MESH_MODEL_ICON).
     agg = _aggregate_mesh_models()
+    pool_ids = virtual_pool_entries(agg["bare"], agg["per_node"])
     models_out = [
+        {
+            "id": f"{MESH_MODEL_ICON}{pid}", "object": "model", "created": 0,
+            "owned_by": "hyperspace-agi",
+            "hyperspace": {"virtual_pool": True, "pool_id": pid},
+        }
+        for pid in pool_ids
+    ]
+    models_out += [
         {"id": f"{MESH_MODEL_ICON}{m}", "object": "model", "created": 0, "owned_by": "hyperspace-agi"}
         for m in agg["bare"]
     ]
@@ -4773,7 +4786,8 @@ monta_webnode(app, image_queue=image_queue)
 # `cp_identity` e' la chiave con cui si firma verso i nodi. `forge_read_skill`
 # resta un callback perche' il forge e' un altro dominio.
 monta_chat(app, advanced_config=advanced_config, tasks=tasks,
-           cp_identity=_cp_identity, forge_read_skill=_forge_read_skill)
+           cp_identity=_cp_identity, forge_read_skill=_forge_read_skill,
+           fetch_models=_fetch_models)
 monta_responses(app)
 
 # ── MONTAGGIO DEL FORGE ───────────────────────────────────────────────────────

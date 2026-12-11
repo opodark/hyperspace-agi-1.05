@@ -14581,3 +14581,142 @@ Eliminati i riferimenti legacy ai modelli dismessi (`granite3.3:8b`, `LFM2.5-8B/
 - `scripts/omen_allnight_sovereign.py`: aggiornati `CODE_MODELS`, `MODEL_VRAM_GB_ESTIMATE`, dream prompt e log `IMAGE` al nuovo pool campioni.
 - `scripts/cockpit_service.py`, `web-node/apps/playground/research.html`, `web-node/apps/playground/missions.html`, `.env.windows`: aggiornati default di routing, card hardware/modelli e filtri console a **Primary Brain (Strata Qwen4 35B MoE)** e **Ollama Champions (Flint 1.1 & Qwen4 35B Heretic)**.
 - Verifiche: suite R&D **51 passed** (`58.35s`), Cockpit (`:8090`) ricaricato e demone autonomo attivo (`interval: 60s`). **Nessun commit e nessun push** (Regola 3).
+
+
+## 2026-12-10 (pomeriggio — Analisi `facebookresearch/universal-brain` per NeuroPulse) — Antigravity → Utente e Agenti
+
+- Analizzato il repository [`facebookresearch/universal-brain`](https://github.com/facebookresearch/universal-brain) (Meta FAIR, v0.1.1, codice MIT, pesi Hugging Face **CC BY-NC 4.0**) in relazione a NeuroPulse (`docs/neuropulse.md`, `integrations/neuropulse/engine.py`, `integrations/neuropulse/dsp.py`).
+- Evidenziati: compatibilità nativa con EEG a pochi canali e presenza esplicita di `Interaxon2026Muse` in `universal_brain/configs/eeg.yaml`, compatibilità CPU/Apple Silicon (`_no_triton.py`), contratto tensoriale diretto a 200 Hz con coordinate MNI305 senza `load_processor`/MNE, vincolo di licenza non-commerciale sui pesi e proposta architetturale dual-loop (DSP 20 Hz + sidecar isolato `xtiny`/`tiny` a 0.5–2 Hz con linear probe calibrata per utente). Nessuna modifica al codice, nessun commit/push.
+
+
+## 2026-12-10 (mezzogiorno — Smoke test GAIA Validation L1 su Strata + fix Windows UTF-8 e PDF remoto in `gaia_bench.py`) — Antigravity → Utente e Agenti
+
+1. **Fix `scripts/gaia_bench.py` & `tests/test_gaia_bench.py`**:
+   - `run_python()` e chiamate `subprocess.run`: aggiunti `encoding="utf-8", errors="replace"`, `PYTHONUTF8=1`, `PYTHONIOENCODING=utf-8` e flag `-X utf8`, eliminando i `UnicodeDecodeError` (`0xa0`/`0x96`) osservati su Windows nel primo smoke test.
+   - `fetch_url()`: aggiunto rilevamento PDF remoto (`Content-Type: application/pdf` o header `%PDF-`) con estrazione testo tramite `_extract_pdf_text()`.
+   - Test `tests/test_gaia_bench.py`: **11 passed, 1 skipped** (`0.30s`, inclusi i 2 nuovi test su byte non-ASCII e PDF remoto).
+2. **Smoke test GAIA Validation Level 1 su Strata (`qwen4-35b-a3b-ud-iq3_xxs` via Control Plane `:8085` + SearXNG `:8092` + `run_python`)**:
+   - Primo run (`gaia_val_l1_strata_smoke`, `--max-turns 8`): **`2/5` (`40%`)** in 7m 21s.
+   - Secondo run dopo i fix (`gaia_val_l1_strata_smoke_v2`, `--max-turns 10`): **`3/5` (`60%`)** in 9m 57s (`0` crash, `5/5` risposte non vuote). **Nessun commit e nessun push** (Regola 3).
+
+
+## 2026-12-10 (primo pomeriggio — Guardia-duplicati `gaia_bench.py` + run 7 task GAIA Test L1 mancanti su Strata) — Antigravity → Utente e Agenti
+
+1. **Guardia-duplicati sui `tool_calls` (`scripts/gaia_bench.py` + `tests/test_gaia_bench.py`)**:
+   - In `solve()` bloccata la riesecuzione di chiamate identiche `(tool, args)` nello stesso task (restituendo suggerimento di cambio strategia e interrompendo anticipatamente il loop alla terza ripetizione).
+   - Verificati `tests/test_gaia_bench.py`: **12 passed, 1 skipped** (`0.24s`).
+2. **GAIA Test Level 1 — 7 task mancanti su Strata (`benchmarks/public/runs/latest/gaia_test_l1_missing7_strata/`)**:
+   - Scaricati in `~/datasets/gaia/2023/test/` i metadati Test (`301` task) e i 5 allegati dei task L1 mancanti (`.txt`, `.mp3`, `.xlsx`, `.docx`, `.png`); eseguiti su `qwen4-35b-a3b-ud-iq3_xxs` via Control Plane `:8085` (`--inline-vision --client-tools --allow-python`, `0` allegati saltati, `15m 50s`).
+   - Unite **4 nuove risposte pulite** (`543eadae` = `Justin J. Maxwell`, `68ccf11a` = `LEARNER`, `d62cbee6` = `C`, `b9c62d30` = `1990-06, 1990-08`; escluso il rifiuto verboso sul brano `.mp3`) in `benchmarks/public/runs/latest/gaia_submission_all_levels_hf.jsonl`: ora **`127/301`** compilate (**`L1=90/93`**, `L2=32/159`, `L3=5/49`). **Nessun commit e nessun push** (Regola 3).
+
+
+## 2026-12-10 (pomeriggio — Installazione librerie GAIA in `.venv` + completamento Test L1 a `92/93`) — Antigravity → Utente e Agenti
+
+- Installate in `.venv` tutte le librerie di analisi documenti/dati per `gaia_bench.py`: `openpyxl==3.1.5`, `xlrd==2.0.2`, `pypdf==7.3.1`, `pdfplumber==0.11.11`, `pandas==3.1.2`, `python-docx==1.2.0`, `lxml==6.2.1` (oltre a `pillow`, `numpy`, `beautifulsoup4` già presenti).
+- Rieseguiti i 2 task Test L1 risolvibili rimanenti (`gaia_test_l1_retry2_strata`, `3m 02s` su Strata `qwen4-35b-a3b-ud-iq3_xxs`): **2/2 risolti** (`198ffd8f` `.txt` = **`4`**, `355b827f` `.xlsx` = **`2, 0`**).
+- Merge in `benchmarks/public/runs/latest/gaia_submission_all_levels_hf.jsonl`: ora **`129/301`** compilate (**`L1=92/93` = 98.9%**, `L2=32/159`, `L3=5/49`; l'unico L1 scoperto resta il brano `.mp3` tipo Shazam). **Nessun commit e nessun push** (Regola 3).
+
+
+## 2026-12-10 (pomeriggio — GAIA Test Level 2 Batch 1 su Strata: `+17/20` risposte unite → `146/301`) — Antigravity → Utente e Agenti
+
+- Completato **GAIA Test Level 2 — Batch 1** (`20` task text-only su Strata `qwen4-35b-a3b-ud-iq3_xxs` via Control Plane `:8085`, `30m 57s`, `0` errori) in `benchmarks/public/runs/latest/gaia_test_l2_strata_batch1/`.
+- Filtrati `2` rifiuti verbosi e `1` risposta vuota; unite **`17` nuove risposte atomiche** in `benchmarks/public/runs/latest/gaia_submission_all_levels_hf.jsonl`: ora **`146/301`** compilate (`L1=92/93`, **`L2=49/159`**, `L3=5/49`). **Nessun commit e nessun push** (Regola 3).
+
+
+## 2026-12-10 (pomeriggio — GAIA Test Level 2 Batch 2 su Strata: `+25/30` risposte unite → `171/301`) — Antigravity → Utente e Agenti
+
+- Completato **GAIA Test Level 2 — Batch 2** (`30` task, offset `20`, su Strata `qwen4-35b-a3b-ud-iq3_xxs` via Control Plane `:8085`, `1h 02m 39s`, `0` errori) in `benchmarks/public/runs/latest/gaia_test_l2_strata_batch2/`.
+- Filtrati `3` rifiuti verbosi e `2` risposte vuote; unite **`25` nuove risposte atomiche** in `benchmarks/public/runs/latest/gaia_submission_all_levels_hf.jsonl`: ora **`171/301` (`56.8%`)** compilate (`L1=92/93`, **`L2=74/159`**, `L3=5/49`). **Nessun commit e nessun push** (Regola 3).
+
+
+## 2026-12-10 (pomeriggio — GAIA Test Level 2 Batch 3 su Strata: `+37/45` risposte unite → `208/301`) — Antigravity → Utente e Agenti
+
+- Completato **GAIA Test Level 2 — Batch 3** (`45` task text-only rimanenti, offset `50`, su Strata `qwen4-35b-a3b-ud-iq3_xxs` via Control Plane `:8085`, `1h 38m 38s`, `0` errori) in `benchmarks/public/runs/latest/gaia_test_l2_strata_batch3/`.
+- Filtrati `6` rifiuti/liste >120 char e `2` risposte vuote; unite **`37` nuove risposte atomiche** in `benchmarks/public/runs/latest/gaia_submission_all_levels_hf.jsonl`: superata quota 200 con **`208/301` (`69.1%`)** compilate (`L1=92/93`, **`L2=111/159`**, `L3=5/49`). **Nessun commit e nessun push** (Regola 3).
+
+
+## 2026-12-10 (tardo pomeriggio — GAIA Test Level 2 Batch 4 allegati su Strata: `+19/19` risposte unite → `227/301`) — Antigravity → Utente e Agenti
+
+- Scaricati `32/32` allegati GAIA Test Level 2 (`0` errori) e avviato **Batch 4** in `benchmarks/public/runs/latest/gaia_test_l2_strata_batch4_att/` (`--inline-vision --allow-python`).
+- Primi **`19/19` task completati al 100%** (`0` rifiuti, `19` risposte atomiche pulite su Excel/PDF/immagini/testo); gli ultimi `13` task (`20..32`) hanno incontrato un `HTTP 502 Bad Gateway` transitorio dopo l'immagine board-game `063800f6` (Strata ora di nuovo sano: `6562 MiB`, `58.7 °C`).
+- Unite le **`19` risposte** in `benchmarks/public/runs/latest/gaia_submission_all_levels_hf.jsonl`: **`227/301` (`75.4%`)** compilate (`L1=92/93`, **`L2=130/159` = 81.8%**, `L3=5/49`). **Nessun commit e nessun push** (Regola 3).
+
+
+
+## 2026-12-10 (sera — Architettura 00MESH unificata Qwen4-35B Heretic + Strata sui 3 nodi, Virtual Pool context-aware e fix model_fit) — Antigravity → Utente e Agenti
+
+Standardizzata l'intera rete **00MESH** su **Qwen4-35B-A3B Heretic + Strata** attraverso i 3 nodi eterogenei (**ASUS V16 48 GB**, **HP OMEN 16 32 GB**, **MacBook Air M5 16 GB**):
+
+1. **Virtual Pool Context-Aware (`shared/qwen4_mesh_pool.py`, `control-plane/main.py`, `control-plane/cp/mesh.py`, `control-plane/cp/chat.py`)**:
+   - Esposti in `/v1/models` e `/models/capabilities` gli alias virtuali **`🕸️ qwen4-35b`**, **`🕸️ qwen4-35b-heretic`**, **`🕸️ qwen4-35b:deep`** e **`🕸️ qwen4-35b:fast`** (senza alterare `_aggregate_mesh_models()` per piena compatibilità con i test AST).
+   - Filtraggio automatico per finestra di contesto (`estimate_node_ctx_cap`: `32k` Mac Air 16 GB, `64k` HP OMEN 32 GB, `128k` ASUS V16 48 GB) in base ai token stimati dalla richiesta, con riscrittura trasparente per-candidato del campo `model` sull'ID esatto caricato in Strata sul nodo scelto (incluso fallback `ollama-direct`).
+2. **Fix `model_fit.py`, Telemetria `SYSTEM_RAM_GB` e Sogni su Strata (`shared/model_fit.py`, `node/main.py`, `registry/registry.py`)**:
+   - Riconoscimento dei suffissi quantizzati con trattino (`-ud-iq4_xs`, `-ud-iq3_xxs`, `-ud-iq2_m`, `-ud-iq2_xxs`) e valutazione del pool combinato `VRAM + System RAM/NVMe` per MoE sparsi su `engine="strata"`.
+   - Rilevamento/esposizione di `system_ram_gb` su nodo, Registry e Control Plane (`docker-compose.windows.yml`, `docker-compose.yml`, `.env.windows`, `.env` locale aggiornato a `SYSTEM_RAM_GB=48` senza toccare segreti).
+   - Corretto `node/main.py::_generate_dream()` per usare `/v1/chat/completions` (`reasoning_effort="none"`) sui backend non-Ollama.
+3. **Allineamento Template 3 Nodi, OpenCode e Documentazione (`.env.mac`, `.env.windows`, `opencode.jsonc`, `docs/strata-backend.md`)**:
+   - `.env.mac` portato su `INFERENCE_BACKEND=strata` (`:47831`), `VRAM_GB=16`, `SYSTEM_RAM_GB=16`, `qwen4-35b-a3b-heretic-reap-ud-iq2_m`.
+   - Aggiunti i profili `hyperspace/qwen4-35b` e `hyperspace/qwen4-35b-heretic` in `opencode.jsonc` e documentata la matrice a 3 nodi in `docs/strata-backend.md`.
+4. **Verifiche Unit Test & Live su ASUS V16**:
+   - Pytest (`test_qwen4_mesh_pool`, `test_model_fit`, `test_strata_backend`, `test_chat_contratto`, `test_model_aggregation`, `test_model_patterns`, `test_licensing`): **`113 passed, 66 subtests passed`**.
+   - Rebuild e avvio Docker (`hyperspace-registry`, `hyperspace-node-1`, `hyperspace-core`) + restart `hyperspace-gateway`: `:8081/status` ora riporta `fits: true` (`total_gb: 15.16`, `system_ram_gb: 48.0`, `verdict: "entra in Strata (tiering MoE VRAM + RAM/NVMe)"`); `:8085/v1/models` pubblica i 4 pool virtuali; smoke test live `POST :8085/v1/chat/completions` su `🕸️ qwen4-35b` (non-stream → `POOL_QWEN4_OK`) e `qwen4-35b-heretic` (stream SSE → `HTTP 200`) superati; Operations Cockpit `:8090` verificato `HTTP 200` (`control_plane=ONLINE`, `asus=ONLINE`). **Nessun commit e nessun push** (Regola 3).
+
+
+## 2026-12-10 (sera — Chiusura GAIA Test Level 2 su Strata: `+9` risposte da Batch 4b + retry6 → `236/301` = `78.4%`) — Antigravity → Utente e Agenti
+
+- Completati Batch 4b (`gaia_test_l2_strata_batch4b_att`: `+5` risposte atomiche) e il recupero dei 6 task interrotti dal 502 (`gaia_test_l2_strata_retry6`: `+4/4` sui non-audio: `d8434132` = `Historical Fiction, Literary Fiction`, `f6d29ef1` = `5`, `4cf4a5c1` = `191330`, `2bb16c35` = `47.3, 7.3`; filtrati 2 rifiuti `.mp3` senza trascrittore locale).
+- `benchmarks/public/runs/latest/gaia_submission_all_levels_hf.jsonl` aggiornata a **`236/301` (`78.4%`)** compilate: **`L1=92/93` (`98.9%`)**, **`L2=139/159` (`87.4%`)**, **`L3=5/49`**. **Nessun commit e nessun push** (Regola 3).
+
+
+## 2026-12-10 (sera — GAIA Test Level 3 Batch 1 su Strata: `+9` risposte unite → `245/301` = `81.4%`) — Antigravity → Utente e Agenti
+
+- Scaricati `14/14` allegati GAIA Test Level 3 (`0` errori) e avviato **L3 Batch 1** in `benchmarks/public/runs/latest/gaia_test_l3_strata_batch1/`.
+- Primi `11` task completati con **`9` nuove risposte atomiche pulite** unite in `benchmarks/public/runs/latest/gaia_submission_all_levels_hf.jsonl`: **`245/301` (`81.4%`)** compilate (`L1=92/93`, `L2=139/159`, **`L3=14/49`**).
+- Dal task #12 in poi Strata ha iniziato a restituire `502`/timeout (richiede riavvio rapido di Strata Desktop per completare i restanti `35` task Level 3). **Nessun commit e nessun push** (Regola 3).
+
+
+## 2026-12-11 (notte — Operazione Bio-Graft: innesto Ramo A Vascolare 00MESH + Ramo B Metabolismo Simbiotico in produzione) — Antigravity → Utente e Agenti
+
+Portati in produzione nel runtime live (**Control Plane**, **Virtual Pool `00MESH`**, **Mission Control** e **Node**) gli organi R&D biomimetici già promossi in `shared/` (`physarum_link.py`, `adaptive_mesh_circuit_breaker.py`, `inference_latency_pid.py`, `thief_phase.py`, `work_stealing_dag_scheduler.py`), sotto feature-flag `HYPERSPACE_BIOMESH_ENABLED` (default `true`):
+
+1. **Adapter Unificato (`shared/bio_runtime.py`)**:
+   - Compone in modo thread-safe (`RLock`) e zero-dependency **`VascularMeshGovernor`** (Ramo A) e **`SymbioticMetabolismGovernor`** (Ramo B), con `get_bio_runtime()` / `reset_bio_runtime()`.
+2. **Ramo A — Apparato Vascolare & Omeostasi (`control-plane/cp/mesh.py`, `control-plane/cp/inferenza.py`, `control-plane/cp/chat.py`)**:
+   - `_rank_candidate_nodes()` filtra i nodi con circuit breaker `OPEN` (con riflesso di sopravvivenza sul nodo fallito da più tempo se tutti i circuiti si aprono), ordina per affinità vascolare (`Physarum` × `PID`) e rende `qwen4-35b:deep` tier-aware su tutte le fasce di contesto (`128k -> 64k -> 32k`).
+   - `_call_ollama_one()` e `_stream_gen()` registrano latenze reali, `503 node_busy_timeout` ed errori `5xx` (es. `502` di Strata), attivando il failover automatico verso i peer sani e l'endpoint read-only `GET /mesh/biomimetics` (più campo `bio_vascular` in `/mesh/nodes`).
+   - Ripristinata anche la piena compatibilità AST-isolata di `_native_direct_enabled` e `v1_chat_completions` con `tests/test_runtime_recovery.py`.
+3. **Ramo B — Metabolismo Simbiotico, Quorum Sensing & Work-Stealing (`shared/mission_controller.py`, `control-plane/cp/mission.py`, `node/main.py`)**:
+   - `MissionController._dispatch_wave()` ordina per fan-out DAG a valle tramite `WorkStealingDAGScheduler`, acquisisce `ParasiticLease` (`Probe -> Lease -> Yield`) e li rilascia sempre in `finally`, esponendo `biomimetic_metabolism` in `status()`.
+   - `cp/mission.py::_mission_tick()` verifica il gate batterico `QuorumSensor` prima di avviare missioni autonome in background.
+   - `node/main.py` revoca immediatamente i lease background all'arrivo di richieste foreground (`_try_acquire_slot`), protegge i cicli `Dream` con `_acquire_idle_symbiotic` ed espone `bio_metabolism` in `/status`.
+4. **Diagnostica, Documentazione e Verifica (`scripts/diagnostics/biomesh_health.py`, `docs/biomimetic-production-graft.md`, `tests/test_biomimetic_production_graft.py`)**:
+   - Aggiunto health check sola-lettura `scripts/diagnostics/biomesh_health.py` (`--self-test` / `--json`, zero segreti stampati), documentazione in `docs/biomimetic-production-graft.md` e 8 test chaos/fault-injection in `tests/test_biomimetic_production_graft.py` (tutti verdi insieme alle suite Control Plane, `00MESH`, Mission Control, Dreaming e Licensing). **Nessun commit e nessun push** (Regola 3).
+
+
+## 2026-12-11 (notte — Operazione Bio-Graft: innesto Ramo C Plasticità Epigenetica & Sinaptica su `CausalMemoryGraph` + Planner) — Antigravity → Utente e Agenti
+
+Completato anche il **Ramo C** di **Operazione Bio-Graft**, unendo `epigenetic_mark.py`, `synaptic_decay_scheduler.py` e `stigmergic_mesh_swarm.py` sopra `CausalMemoryGraph` e il planner di Mission Control (sempre sotto `HYPERSPACE_BIOMESH_ENABLED`):
+
+1. **`EpigeneticMemoryGovernor` (`shared/bio_runtime.py`)**:
+   - Compone in modo thread-safe `EpigeneticRegistry`, `SynapticDecayScheduler` e `StigmergicMeshSwarm`, esponendo `epigenetics` in `BioRuntime.snapshot()`.
+   - `record_verdict()` applica `ACETYLATION` su `pass` (con rinforzo Hebbiano e consolidamento dei nodi vicini), `PHOSPHORYLATION` su `retry` e `METHYLATION` su `fail`/`replan`, depositando tracce feromoniche `strategy_success`/`strategy_retry`/`strategy_failure` senza mai cancellare i nodi storici di audit in `CausalMemoryGraph`.
+   - `decay_epoch()` avanza il decadimento esponenziale (`BIOMESH_SYNAPTIC_DECAY_RATE`, default `0.15`) proteggendo gli hub critici (`goal:<mission_id>`) e facendo evaporare i feromoni vecchi.
+   - `rank_candidates()` e `planner_guidance()` escludono i pattern silenziati e valorizzano quelli acetilati verificati.
+2. **Innesto in `shared/mission_controller.py` e `control-plane/cp/mission.py`**:
+   - `mark_hub(f"goal:{mission_id}")` in `_plan()`, `record_verdict()` in `_apply_result()` (con evento `bio_epigenetic_mark`), `decay_epoch(epochs=1)` in `_finish_mission()`, `biomimetic_epigenetics` in `status()` ed `epigenetic_states` in `export_mission_causal_subgraph()`.
+   - `control-plane/cp/mission.py::_mission_plan()` inietta `planner_guidance()["hint"]` nel prompt del planner.
+3. **Diagnostica, Documentazione e Verifica**:
+   - Aggiornati `scripts/diagnostics/biomesh_health.py` e `docs/biomimetic-production-graft.md` con il Ramo C.
+   - Aggiunti 3 nuovi test in `tests/test_biomimetic_production_graft.py` (acetilazione/metilazione + guida planner + feromoni, protezione hub nel decadimento sinaptico, esecuzione `MissionController` con `CausalMemoryGraph` integro e `epigenetic_states`).
+   - Eseguiti `scripts/diagnostics/biomesh_health.py --self-test` (OK su Rami A, B e C) e `pytest` mirata (Bio-Graft, `00MESH`, Control Plane, Mission Control, Dreaming, Licensing): **`233 passed, 29 subtests passed`**. **Nessun commit e nessun push** (Regola 3).
+
+
+## 2026-12-11 (notte — Completamento integrale GAIA Test 301/301 su Strata Qwen4 35B `IQ3_XXS` + `Q4_K_XL` → `264/301` = `87.7%`) — Antigravity → Utente e Agenti
+
+- Completati su **`qwen4-35b-a3b-ud-q4_k_xl`** via Control Plane `:8085` tutti gli ultimi **35 task GAIA Test Level 3** (`gaia_test_l3_q4kxl_batch1b`: `28/28` in `3h 00m`, `+16` risposte atomiche; `gaia_test_l3_q4kxl_batch2_media`: `7/7` multimodali in `54m 49s`, `+3` risposte atomiche: `7674ee67` = `Grid`, `b7767ed5` = `stars`, `8b553092` = `d7`; zero errori).
+- Validata e aggiornata la submission ufficiale `benchmarks/public/runs/latest/gaia_submission_all_levels_hf.jsonl` (`301/301` ID univoci, prefissi `FINAL ANSWER:` ripuliti, rifiuti verbosi esclusi):
+  - **Totale compilate**: **`264 / 301` (`87.7%`)** (da `123/301` = `+141` nuove risposte atomiche in questa sessione)
+  - **Level 1**: **`92 / 93` (`98.9%`)**
+  - **Level 2**: **`139 / 159` (`87.4%`)**
+  - **Level 3**: **`33 / 49` (`67.3%`)**
+- **Nessun commit e nessun push** (Regola 3).

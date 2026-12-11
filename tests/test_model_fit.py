@@ -174,6 +174,23 @@ class TestVerdetti(unittest.TestCase):
         self.assertIn("non entra", riga)
         self.assertEqual(len(riga.splitlines()), 1)
 
+    def test_strata_hyphen_quants_e_tiering_ram(self):
+        """Tag Strata con trattino (-ud-iq3_xxs, -ud-iq4_xs, -ud-iq2_m) e tiering VRAM+RAM."""
+        self.assertEqual(quant_bits("qwen4-35b-a3b-ud-iq3_xxs"), (3.1, "IQ3_XXS"))
+        self.assertEqual(sizes("qwen4-35b-a3b-ud-iq3_xxs"), (35.0, 3.0))
+        self.assertEqual(quant_bits("qwen4-35b-a3b-heretic-ud-iq4_xs"), (4.3, "IQ4_XS"))
+        self.assertEqual(quant_bits("qwen4-35b-a3b-heretic-reap-ud-iq2_m"), (2.7, "IQ2_M"))
+
+        v_asus = assess("qwen4-35b-a3b-heretic-ud-iq4_xs", 8.0, system_ram_gb=48.0, engine="strata")
+        self.assertTrue(v_asus["fits"])
+        self.assertIn("Strata", v_asus["verdict"])
+
+        v_omen = assess("qwen4-35b-a3b-ud-iq3_xxs", 8.0, system_ram_gb=32.0, engine="strata")
+        self.assertTrue(v_omen["fits"])
+
+        v_mac = assess("qwen4-35b-a3b-heretic-reap-ud-iq2_m", 16.0, system_ram_gb=16.0, engine="strata")
+        self.assertTrue(v_mac["fits"])
+
 
 if __name__ == "__main__":
     unittest.main()

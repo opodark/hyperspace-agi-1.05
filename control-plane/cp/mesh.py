@@ -63,6 +63,8 @@ from cp.http import _sse_headers
 from cp.log import push_log
 from shared.engine_profiles import all_backend_type_scores as _all_backend_scores
 from shared.node_compat import ProtocolWatch
+from shared.qwen4_mesh_pool import (estimate_node_ctx_cap, is_qwen4_35b_model,
+                                    is_virtual_pool_id, resolve_pool_candidates)
 
 _bp = Blueprint("mesh", __name__)
 
@@ -517,10 +519,18 @@ def get_mesh_nodes():
     # pesi statici. Nodi non candidati (inattivi, senza endpoint eseguibile)
     # restano senza routing_score: il client usa il fallback strutturale.
     scores = _fleet_scores()
+    try:
+        from shared.bio_runtime import biomesh_enabled, get_bio_runtime
+        bio_nodes = get_bio_runtime().vascular.snapshot().get("nodes", {}) if biomesh_enabled() else {}
+    except Exception:
+        bio_nodes = {}
     for n in nodes:
-        e = scores.get(n.get("node_id", ""))
+        nid = n.get("node_id", "")
+        e = scores.get(nid)
         if e:
             n["routing_score"] = e["score"]
+        if nid in bio_nodes:
+            n["bio_vascular"] = bio_nodes[nid]
     return jsonify(nodes)
 
 
@@ -782,17 +792,74 @@ def tokenomics_snapshot():
         pool = tokenomics.TOTAL_COMMUNITY_POOL
     return jsonify(tokenomics.export_pumpfun_snapshot(pool_allocation=pool))
 
+@_bp.route('/mesh/biomimetics')
+def mesh_biomimetics_status():
+    """Telemetria read-only del sistema nervoso biomimetico (Ramo A vascolare + Ramo B metabolico)."""
+    from shared.bio_runtime import get_bio_runtime
+    bio = get_bio_runtime()
+    try:
+        bio.metabolism.update_host_vitals(_node_list())
+    except Exception:
+        pass
+    return jsonify({"ok": True, **bio.snapshot()})
+
+
 # ── i candidati, in ordine di punteggio ─────────────────────────────────
 
-def _rank_candidate_nodes(active_nodes: list, pinned_node_id: str = None, max_candidates: int = None, model: str = "") -> list:
+def _rank_candidate_nodes(active_nodes: list, pinned_node_id: str = None, max_candidates: int = None, model: str = "", required_ctx: int = 0) -> list:
     """Nodi eseguibili ordinati per score decrescente, col nodo pinnato (se
     presente e disponibile) in testa. Se 'model' e' specificato, filtra prima
-    ai soli nodi che lo hanno (vedi _node_ids_with_model). Usato per il retry
-    quando il nodo scelto risponde 'occupato' (503 node_busy_timeout) o non
-    ha il modello: invece di fallire subito o aspettare, il CP prova in
-    sequenza fino a max_candidates nodi migliori."""
+    ai soli nodi che lo hanno (vedi _node_ids_with_model) oppure risolve un
+    pool virtuale Qwen4-35B (`qwen4-35b`, `qwen4-35b-heretic`, `:deep`, `:fast`).
+    Integra il filtro vascolare biomimetico (Physarum + Circuit Breaker + PID).
+    """
+    from shared.bio_runtime import get_bio_runtime
+    bio = get_bio_runtime()
+    try:
+        bio.metabolism.update_host_vitals(active_nodes)
+    except Exception:
+        pass
+
     max_candidates = max_candidates or ROUTING_MAX_CANDIDATES
     candidates = active_nodes
+    if model and is_virtual_pool_id(model):
+        agg = _contesto.aggregate_mesh_models() if _contesto is not None else {}
+        per_node = agg.get("per_node") or []
+        candidates, node_model_map = resolve_pool_candidates(
+            model, active_nodes, per_node, required_ctx=required_ctx
+        )
+        executable = [n for n in candidates if _best_endpoint(n)]
+        if not executable:
+            return []
+        scored = _routing_scores(executable, model="")
+        is_deep = model.strip().lower() == "qwen4-35b:deep"
+        if is_deep:
+            scored.sort(
+                key=lambda t: (
+                    not bool(t[0].get("degraded")),
+                    estimate_node_ctx_cap(t[0]),
+                    t[1],
+                ),
+                reverse=True,
+            )
+        ranked_raw = [
+            {**n, "_resolved_pool_model": node_model_map.get(n.get("node_id", ""), "")}
+            for n, _s, _b in scored
+        ]
+        base_scores = {}
+        for idx, (n, s, _b) in enumerate(scored):
+            nid = n.get("node_id", "")
+            deep_bonus = (
+                (estimate_node_ctx_cap(n) / 65536.0)
+                if (is_deep and not bool(n.get("degraded")))
+                else 0.0
+            )
+            base_scores[nid] = max(0.05, float(s) + 1.0 + deep_bonus) + (len(scored) - idx) * 1e-4
+        ranked = bio.vascular.filter_and_rank_candidates(
+            ranked_raw, base_scores=base_scores, pinned_node_id=pinned_node_id
+        )
+        return ranked[:max_candidates]
+
     if model:
         ids = _node_ids_with_model(model)
         candidates = [n for n in active_nodes if n.get("node_id") in ids]
@@ -803,12 +870,19 @@ def _rank_candidate_nodes(active_nodes: list, pinned_node_id: str = None, max_ca
                 n for n in candidates
                 if float(n.get("vram_gb") or 0) > 8.5 or n.get("tier") == "leaf" or "mac" in (n.get("alias") or "").lower()
             ]
+        elif required_ctx and required_ctx > 0 and is_qwen4_35b_model(model) and candidates:
+            ctx_ok = [n for n in candidates if estimate_node_ctx_cap(n) >= required_ctx]
+            if ctx_ok:
+                candidates = ctx_ok
     executable = [n for n in candidates if _best_endpoint(n)]
     if not executable:
         return []
-    ranked = [n for n, _s, _b in _routing_scores(executable, model=model)]
-    if pinned_node_id:
-        pinned = next((n for n in ranked if n.get("node_id") == pinned_node_id), None)
-        if pinned:
-            ranked = [pinned] + [n for n in ranked if n is not pinned]
+    scored = _routing_scores(executable, model=model)
+    base_scores = {
+        n.get("node_id", ""): max(0.05, float(s) + 1.0) + (len(scored) - idx) * 1e-4
+        for idx, (n, s, _b) in enumerate(scored)
+    }
+    ranked = bio.vascular.filter_and_rank_candidates(
+        [n for n, _s, _b in scored], base_scores=base_scores, pinned_node_id=pinned_node_id
+    )
     return ranked[:max_candidates]

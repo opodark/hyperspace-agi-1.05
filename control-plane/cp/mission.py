@@ -236,6 +236,15 @@ def _mission_plan(mission, reason=""):
         replan = (f"\nThe mission is being replanned. Verifier reason: {reason}\n"
                   f"Existing tasks (never reuse these keys): {existing}\n"
                   "Return ONLY the new tasks that advance the objective.\n")
+    epi_hint = ""
+    try:
+        from shared.bio_runtime import biomesh_enabled, get_bio_runtime
+        if biomesh_enabled():
+            hint = get_bio_runtime().epigenetics.planner_guidance().get("hint", "")
+            if hint:
+                epi_hint = f"\nEpigenetic memory guidance:\n{hint}\n"
+    except Exception:
+        epi_hint = ""
     prompt = (
         "You are the planner of a bounded, auditable mission on a private cluster.\n"
         f"Objective: {mission.get('objective', '')}\n"
@@ -255,7 +264,7 @@ def _mission_plan(mission, reason=""):
         "the chain, later tasks do not know the workspace_id and the chain breaks. "
         "Tell the coder to create the workspace once and reuse that same "
         "workspace_id for every later call. Split into several tasks only when the "
-        "steps are truly independent or need different roles.\n" + replan +
+        "steps are truly independent or need different roles.\n" + epi_hint + replan +
         "\nReturn STRICT JSON with no prose:\n"
         '{"tasks":[{"key":"kebab-id","role":"repo-analyst","title":"short title",'
         '"instruction":"precise, self-contained work order","dependencies":[],"max_attempts":2}]}\n'
@@ -865,6 +874,20 @@ def _mission_resumable():
     return None
 
 
+def _sync_bio_vitals_from_mesh():
+    """Aggiorna i segni vitali degli host nel metabolismo biomimetico dal registro mesh."""
+    try:
+        from cp import mesh as _cp_mesh
+        from shared.bio_runtime import biomesh_enabled, get_bio_runtime
+        if biomesh_enabled():
+            bio = get_bio_runtime()
+            bio.metabolism.update_host_vitals(_cp_mesh._node_list())
+            return bio
+    except Exception:
+        pass
+    return None
+
+
 def _mission_tick():
     global _last_foreground_activity
     if not _mission_enabled() or not MISSION_LOOP_ENABLED or _mission_controller.running:
@@ -872,6 +895,14 @@ def _mission_tick():
     if (MISSION_FOREGROUND_PAUSE_S > 0
             and time.time() - _last_foreground_activity < MISSION_FOREGROUND_PAUSE_S):
         return
+    bio = _sync_bio_vitals_from_mesh()
+    if bio is not None:
+        quorum = bio.metabolism.check_heavy_quorum(
+            "autonomous_mission_tick",
+            foreground_pause_s=float(MISSION_FOREGROUND_PAUSE_S),
+        )
+        if not quorum.get("allowed", True):
+            return
     candidate = _mission_resumable()
     if candidate is None or not _mission_lock.acquire(blocking=False):
         return
@@ -915,6 +946,7 @@ def _mission_launch(mission_id):
                      source="mission-control", status="warn")
             return
         try:
+            _sync_bio_vitals_from_mesh()
             _mission_controller.run(mission_id)
         except Exception as error:
             push_log("mission", "Mission failed", detail=f"{mission_id}: {error}",

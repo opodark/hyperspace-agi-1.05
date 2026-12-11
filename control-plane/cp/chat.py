@@ -100,6 +100,11 @@ from cp.tools_defs import BUILTIN_TOOLS
 from cp.budget import _inference_timeout, _is_error_payload
 from cp.tool import _execute_tool_call
 from shared.persona import identity_tools_hidden
+from shared.qwen4_mesh_pool import (estimate_node_ctx_cap,
+                                    estimate_request_tokens,
+                                    is_virtual_pool_id,
+                                    resolve_direct_pool_model,
+                                    virtual_pool_entries)
 
 # I tool nativi disponibili: il modello li vede nel catalogo, e un tool che non ha
 # un handler non deve essere proposto. Resta in main.py perche' gli handler
@@ -123,13 +128,14 @@ _contesto = None
 
 
 def monta(app, *, advanced_config=None, tasks=None, cp_identity=None,
-          forge_read_skill=None):
+          forge_read_skill=None, fetch_models=None):
     """Registra `/v1/chat/completions`, la rotta che il modello usa per parlare."""
     global _contesto
     _contesto = SimpleNamespace(advanced_config=advanced_config or {},
                                 tasks=tasks if tasks is not None else {},
                                 cp_identity=cp_identity or {},
-                                forge_read_skill=forge_read_skill)
+                                forge_read_skill=forge_read_skill,
+                                fetch_models=fetch_models)
     app.register_blueprint(_bp)
     return app
 
@@ -723,7 +729,8 @@ def _finalize_task(task, task_id, node_id, model, prompt, result_json):
 
 def _native_direct_enabled(model):
     # Mixed endpoint lists or non-Ollama backends (Strata/vLLM/ds4) use OpenAI protocol, not Ollama /api/chat.
-    backend = (os.getenv("INFERENCE_BACKEND", INFERENCE_BACKEND) or "ollama").strip().lower()
+    import os as _os
+    backend = (_os.getenv("INFERENCE_BACKEND", INFERENCE_BACKEND) or "ollama").strip().lower()
     return (backend == "ollama"
             and len(_inference_urls()) == 1
             and _use_native_chat_fallback(model))
@@ -1063,6 +1070,9 @@ def _resolve_and_validate_model(raw_model: str, base_model: str, omniroute_direc
         except Exception:
             agg = {}
         known_bare = set(agg.get("bare") or [])
+        pools = set(virtual_pool_entries(agg.get("bare") or [], agg.get("per_node") or []))
+        if base_str.lower() in pools:
+            return True, base_str.lower()
         if known_bare:
             if base_str in known_bare:
                 return True, base_str
@@ -1078,21 +1088,40 @@ def _resolve_ctx_cap(requested_ctx, pinned_node_id, node_list) -> int:
     """Tetto su num_ctx per l'inferenza locale, per-nodo invece che globale.
 
     8192 resta il default di sicurezza quando il nodo e' sconosciuto o ha poca
-    VRAM (es. OMEN, 8GB: una KV cache piu' grande rischia OOM). Solo se la
-    richiesta pinna esplicitamente un nodo (es. "flint:latest::asus") E quel
-    nodo risulta avere piu' VRAM/RAM, si alza il tetto. Valori di partenza
-    prudenti (8192 / 32768): da affinare con test reali, non ancora misurati
-    sul campo.
+    VRAM su backend non-Strata. Se il nodo e' pinnato o tutti i nodi attivi
+    parlano Strata, usa `estimate_node_ctx_cap` (32k/64k/128k).
     """
-    node_vram_gb = 0.0
+    ctx_cap = 8192
     if pinned_node_id:
         for n in node_list:
             if n.get("node_id") == pinned_node_id:
-                node_vram_gb = float(n.get("vram_gb") or 0)
+                ctx_cap = estimate_node_ctx_cap(n)
                 break
-    ctx_cap = 32768 if node_vram_gb > 8.5 else 8192
+    elif node_list and all(str(n.get("engine") or "").strip().lower() == "strata" for n in node_list):
+        ctx_cap = min(estimate_node_ctx_cap(n) for n in node_list)
     current_ctx = int(requested_ctx or 0)
     return current_ctx if 0 < current_ctx <= ctx_cap else ctx_cap
+
+
+def _resolve_direct_model(model_name: str) -> str:
+    """Risolve un pool virtuale Qwen4-35B al modello reale caricato localmente."""
+    if not is_virtual_pool_id(model_name):
+        return model_name
+    direct_models = []
+    fetch_fn = getattr(_contesto, "fetch_models", None) if _contesto is not None else None
+    if callable(fetch_fn):
+        try:
+            direct_models = (fetch_fn() or {}).get("models") or []
+        except Exception:
+            direct_models = []
+    if not direct_models:
+        agg_fn = getattr(getattr(_mesh_modulo, "_contesto", None), "aggregate_mesh_models", None)
+        if callable(agg_fn):
+            try:
+                direct_models = (agg_fn() or {}).get("bare") or []
+            except Exception:
+                direct_models = []
+    return resolve_direct_pool_model(model_name, direct_models, fallback_default=DEFAULT_MODEL) or model_name
 
 
 # ── seconda opinione (LAYA) prima di consegnare la risposta ───────────────────
@@ -1305,9 +1334,13 @@ def v1_chat_completions():
     # pinna esplicitamente un nodo con piu' margine (es. "flint:latest::asus"), e quel
     # nodo risulta avere piu' VRAM/RAM, si alza il tetto. Valori di partenza prudenti
     # (8192 / 32768): da affinare con test reali, non ancora misurati sul campo.
+    raw_requested_ctx = 0
+    required_ctx = 0
     if not omniroute_direct:
         opts = dict(data.get("options") or {})
-        opts["num_ctx"] = _resolve_ctx_cap(opts.get("num_ctx"), pinned_node_id, _node_list())
+        raw_requested_ctx = int(opts.get("num_ctx") or 0)
+        required_ctx = estimate_request_tokens(messages, raw_requested_ctx)
+        opts["num_ctx"] = _resolve_ctx_cap(raw_requested_ctx, pinned_node_id, _node_list())
         data = {**data, "options": opts}
 
     task = {
@@ -1321,6 +1354,12 @@ def v1_chat_completions():
 
     active      = [n for n in _node_list() if n.get("status") == "active"]
     ollama_base = _contesto.advanced_config["ollama"]["url"].rstrip("/")
+    try:
+        from shared.bio_runtime import biomesh_enabled, get_bio_runtime
+        if biomesh_enabled():
+            get_bio_runtime().metabolism.notify_foreground_activity()
+    except Exception:
+        pass
 
     # ── STREAM ────────────────────────────────────────────────────────────────
 
@@ -1335,7 +1374,9 @@ def v1_chat_completions():
     # partito), quindi eventuali errori a metà stream vengono solo segnalati
     # inline, non ritentati su un altro nodo.
     if stream:
-        candidates = [] if omniroute_direct else _rank_candidate_nodes(active, pinned_node_id, model=model)
+        candidates = [] if omniroute_direct else _rank_candidate_nodes(
+            active, pinned_node_id, model=model, required_ctx=required_ctx
+        )
         if _should_skip_local_ollama():
             candidates = [c for c in candidates if "mac" not in (c.get("alias") or "").lower()
                           and c.get("node_id") != "d7bc05baed5b752aeab6ba2624243b59fc333b9f"]
@@ -1382,10 +1423,13 @@ def v1_chat_completions():
                 for candidate in candidates:
                     node_id_c = candidate.get("node_id", "cp")
                     endpoint_c = _best_endpoint(candidate)
+                    candidate_model = candidate.get("_resolved_pool_model") or model
+                    candidate_opts = {**(stream_data.get("options") or {}), "num_ctx": _resolve_ctx_cap(raw_requested_ctx, node_id_c, active)}
+                    candidate_data = {**stream_data, "model": candidate_model, "options": candidate_opts}
                     _record_routing_pick(node_id_c)
                     try:
                         result_json = _run_tool_loop(
-                            stream_data, endpoint_c, sign=True, node_id=node_id_c
+                            candidate_data, endpoint_c, sign=True, node_id=node_id_c
                         )
                     except NodeBusyError:
                         continue
@@ -1396,7 +1440,7 @@ def v1_chat_completions():
                     # Il chunk finale lo costruisce `_chunk_finale`: se la risposta
                     # porta un tool del client (passthrough) viaggia con lei, o un
                     # client in streaming non lo vedrebbe mai.
-                    chunk = _chunk_finale(result_json, stream_data.get("model", model), task_id)
+                    chunk = _chunk_finale(result_json, candidate_model, task_id)
                     task["node"] = node_id_c
                     db.update_task(task_id, "assigned", node_id=node_id_c, endpoint=endpoint_c)
                     yield f"data: {json.dumps(chunk, ensure_ascii=False)}\n\n".encode()
@@ -1410,28 +1454,62 @@ def v1_chat_completions():
             for candidate in candidates:
                 node_id_c  = candidate.get("node_id", "cp")
                 endpoint_c = _best_endpoint(candidate)
+                candidate_model = candidate.get("_resolved_pool_model") or model
+                candidate_opts = {**(stream_data.get("options") or {}), "num_ctx": _resolve_ctx_cap(raw_requested_ctx, node_id_c, active)}
+                candidate_data = {**stream_data, "model": candidate_model, "options": candidate_opts}
                 _record_routing_pick(node_id_c)
+                t0_stream = time.monotonic()
                 try:
-                    body = json.dumps(stream_data, sort_keys=True).encode()
+                    body = json.dumps(candidate_data, sort_keys=True).encode()
                     headers = make_request_headers(_contesto.cp_identity.get('node_id', ''),
                                         _contesto.cp_identity.get('public_key', ''),
                                         _contesto.cp_identity.get('_private_key'), body)
                     headers["Content-Type"] = "application/json"
                     req = requests.post(f"{endpoint_c}/v1/chat/completions",
                                         data=body, headers=headers, stream=True,
-                                        timeout=_inference_timeout(stream_data.get("model", "")))
-                except Exception:
+                                        timeout=_inference_timeout(candidate_data.get("model", "")))
+                except Exception as stream_exc:
+                    try:
+                        from shared.bio_runtime import biomesh_enabled, get_bio_runtime
+                        if biomesh_enabled():
+                            get_bio_runtime().vascular.record_outcome(
+                                node_id_c, ok=False, latency_s=time.monotonic() - t0_stream, error=str(stream_exc)
+                            )
+                    except Exception:
+                        pass
                     continue  # nodo irraggiungibile, prova il prossimo candidato
 
                 if req.status_code == 503:
                     try:
                         if req.json().get("error", {}).get("type") == "node_busy_timeout":
+                            try:
+                                from shared.bio_runtime import biomesh_enabled, get_bio_runtime
+                                if biomesh_enabled():
+                                    get_bio_runtime().vascular.record_outcome(
+                                        node_id_c, ok=False, latency_s=time.monotonic() - t0_stream, busy=True, error="node_busy_timeout"
+                                    )
+                            except Exception:
+                                pass
                             push_log('inter_node_message',
                                      f'stream {task_id}: {node_id_c[:12]} occupato, provo il prossimo',
                                      status='warn')
                             continue
                     except Exception:
                         pass
+
+                if req.status_code >= 500:
+                    try:
+                        from shared.bio_runtime import biomesh_enabled, get_bio_runtime
+                        if biomesh_enabled():
+                            get_bio_runtime().vascular.record_outcome(
+                                node_id_c, ok=False, latency_s=time.monotonic() - t0_stream, error=f"HTTP {req.status_code}"
+                            )
+                    except Exception:
+                        pass
+                    push_log('inter_node_message',
+                             f'stream {task_id}: {node_id_c[:12]} HTTP {req.status_code}, devio sul prossimo nodo',
+                             status='warn')
+                    continue
 
                 # Da qui in poi ci impegniamo con questo nodo: nessun altro retry.
                 task["node"] = node_id_c
@@ -1441,12 +1519,28 @@ def v1_chat_completions():
                         for chunk in resp.iter_content(chunk_size=None):
                             if chunk:
                                 yield chunk
+                    try:
+                        from shared.bio_runtime import biomesh_enabled, get_bio_runtime
+                        if biomesh_enabled():
+                            get_bio_runtime().vascular.record_outcome(
+                                node_id_c, ok=True, latency_s=time.monotonic() - t0_stream
+                            )
+                    except Exception:
+                        pass
                     task["status"]       = "done"
                     task["completed_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
                     db.update_task(task_id, "done")
                     push_log('inter_node_message', f'stream {task_id} done',
                              source=node_id_c[:12], target='webui', status='success')
                 except Exception as e:
+                    try:
+                        from shared.bio_runtime import biomesh_enabled, get_bio_runtime
+                        if biomesh_enabled():
+                            get_bio_runtime().vascular.record_outcome(
+                                node_id_c, ok=False, latency_s=time.monotonic() - t0_stream, error=str(e)
+                            )
+                    except Exception:
+                        pass
                     yield ('data: ' + json.dumps({'error': {'message': str(e), 'type': 'server_error'}}, ensure_ascii=False) + '\n\n').encode()
                     task["status"] = "failed"
                     db.update_task(task_id, "failed", error=str(e))
@@ -1457,12 +1551,14 @@ def v1_chat_completions():
                 return
 
             # Nessun nodo locale utilizzabile (assente o tutti occupati/irraggiungibili).
+            direct_model = _resolve_direct_model(model)
+            direct_stream_data = {**stream_data, "model": direct_model}
             task["node"] = "ollama-direct"
             db.update_task(task_id, "assigned", node_id="ollama-direct", endpoint=ollama_base)
             try:
                 if _should_skip_local_ollama():
                     raise RuntimeError("Il Mac sta completando un'immagine")
-                if _native_direct_enabled(model):
+                if _native_direct_enabled(direct_model):
                     # Fallback nativo (/api/chat) per i modelli reasoning
                     # (elenco in _NATIVE_CHAT_FALLBACK_PATTERNS, estendibile via
                     # env), usato SOLO quando non c'e' nessun nodo mesh
@@ -1471,35 +1567,21 @@ def v1_chat_completions():
                     # dell'API OpenAI, quindi li inoltriamo: senza di essi il
                     # modello non potrebbe mai chiamare web_search in questo
                     # percorso (il vecchio ramo li ometteva del tutto).
-                    native = {"model": model, "messages": stream_data.get("messages", []),
-                              "stream": False, "think": bool(stream_data.get("think", False))}
-                    if stream_data.get("tools"):
-                        native["tools"] = stream_data["tools"]
+                    native = {"model": direct_model, "messages": direct_stream_data.get("messages", []),
+                              "stream": False, "think": bool(direct_stream_data.get("think", False))}
+                    if direct_stream_data.get("tools"):
+                        native["tools"] = direct_stream_data["tools"]
                     native_resp = _local_model_post(f"{_inference_urls()[0]}/api/chat", json=native,
-                                                timeout=_inference_timeout(model))
+                                                timeout=_inference_timeout(direct_model))
                     native_resp.raise_for_status()
                     native_message = (native_resp.json().get("message") or {})
                     if native_message.get("tool_calls"):
-                        # Il modello vuole chiamare un tool. Il percorso nativo
-                        # accetta i tool in INGRESSO (stesso formato OpenAI), ma
-                        # NON regge il formato OpenAI del secondo giro: il tool
-                        # loop rimanda `function.arguments` come STRINGA JSON e
-                        # /api/chat risponde 400 ("Value looks like object, but
-                        # can't find closing '}' symbol"). Era la causa del bug
-                        # "risposta vuota dopo web_search". Per ESEGUIRE davvero
-                        # i tool riusiamo quindi il loop del CP, che qui parla
-                        # con Ollama diretto (sign=False: nessun nodo da
-                        # autenticare). Cosi' anche questo fallback non
-                        # restituisce mai un content vuoto dopo una tool call.
-                        # Verificato su Ollama 0.34.2.
-                        result_json = _run_tool_loop(stream_data, ollama_base)
-                        # Anche questo chunk può portare un tool del client: se il
-                        # loop l'ha passato indietro, il client deve vederlo.
-                        direct_chunk = _chunk_finale(result_json, model, task_id)
+                        result_json = _run_tool_loop(direct_stream_data, ollama_base)
+                        direct_chunk = _chunk_finale(result_json, direct_model, task_id)
                     else:
                         direct_chunk = {
                             "id": f"chatcmpl-{task_id}", "object": "chat.completion.chunk",
-                            "created": int(time.time()), "model": model,
+                            "created": int(time.time()), "model": direct_model,
                             "choices": [{"index": 0, "delta": {
                                 "role": "assistant",
                                 "content": native_message.get("content", "")},
@@ -1508,7 +1590,7 @@ def v1_chat_completions():
                     yield f"data: {json.dumps(direct_chunk, ensure_ascii=False)}\n\n".encode()
                     yield b"data: [DONE]\n\n"
                 else:
-                    req = _stream_direct(_inference_urls(), stream_data, model)
+                    req = _stream_direct(_inference_urls(), direct_stream_data, direct_model)
                     with req as resp:
                         resp.raise_for_status()
                         for chunk in resp.iter_content(chunk_size=None):
@@ -1560,43 +1642,53 @@ def v1_chat_completions():
         db.update_task(task_id, "failed", error=task["error"])
         return jsonify({"error": {"message": task["error"], "type": "server_error"}}), 502
 
-    candidates = _rank_candidate_nodes(active, pinned_node_id, model=model)
+    candidates = _rank_candidate_nodes(
+        active, pinned_node_id, model=model, required_ctx=required_ctx
+    )
     if _should_skip_local_ollama():
         candidates = [c for c in candidates if "mac" not in (c.get("alias") or "").lower()
                       and c.get("node_id") != "d7bc05baed5b752aeab6ba2624243b59fc333b9f"]
     for candidate in candidates:
         node_id  = candidate.get("node_id", "cp")
         endpoint = _best_endpoint(candidate)
+        candidate_model = candidate.get("_resolved_pool_model") or model
+        candidate_opts = {**(data.get("options") or {}), "num_ctx": _resolve_ctx_cap(raw_requested_ctx, node_id, active)}
+        candidate_data = {**data, "model": candidate_model, "options": candidate_opts}
         _record_routing_pick(node_id)
         task["node"] = node_id
         db.update_task(task_id, "assigned", node_id=node_id, endpoint=endpoint)
         push_log('inter_node_message', f'task {task_id} -> {node_id[:12]}',
-                 f'model={model}', source='webui', target=node_id[:12], status='pending')
+                 f'model={candidate_model}', source='webui', target=node_id[:12], status='pending')
         try:
-            result_json = _run_tool_loop(data, endpoint, sign=True, node_id=node_id)
+            result_json = _run_tool_loop(candidate_data, endpoint, sign=True, node_id=node_id)
         except NodeBusyError:
             push_log('inter_node_message', f'task {task_id}: {node_id[:12]} occupato, provo il prossimo',
                      status='warn', target=node_id[:12])
             continue
         except Exception as e:
-            push_log('inter_node_message', f'task {task_id} fallback ollama', str(e), status='warn')
+            push_log('inter_node_message', f'task {task_id} errore nodo {node_id[:12]}, provo peer successivo', str(e), status='warn')
+            if deadline.allows():
+                continue
             break
         if isinstance(result_json, dict) and result_json.get("error"):
             push_log('inter_node_message', f'task {task_id} nodo {node_id[:12]} errore',
                      str(result_json.get("error"))[:160], status='warn')
             continue
-        _finalize_task(task, task_id, node_id, model, prompt, result_json)
-        result_json = _maybe_review_response(prompt, model, result_json)
+        _finalize_task(task, task_id, node_id, candidate_model, prompt, result_json)
+        result_json = _maybe_review_response(prompt, candidate_model, result_json)
         return _respond_result(result_json)
 
     # Local-first even while workers are still registering after startup.
     # A remote fallback must not delay an available local model by a minute.
     if not deadline.allows():
         return _deadline_exceeded(task, task_id, deadline)
+    _res_direct = globals().get("_resolve_direct_model")
+    direct_model = _res_direct(model) if callable(_res_direct) else model
+    direct_data = {**data, "model": direct_model}
     task["node"] = "ollama-direct"
     db.update_task(task_id, "assigned", node_id="ollama-direct", endpoint=ollama_base)
     try:
-        direct_result = _run_tool_loop(data, _inference_urls(), sign=False)
+        direct_result = _run_tool_loop(direct_data, _inference_urls(), sign=False)
     except Exception as e:
         direct_result = {"error": {"message": str(e), "type": "server_error"}}
     if not _is_error_payload(direct_result):

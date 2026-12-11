@@ -238,7 +238,7 @@ def _transcribe_audio(media_path: Path, timeout: int = 120) -> str:
         try:
             r = subprocess.run(
                 [whisper_bin, str(media_path), "--model", "tiny", "--output_format", "txt", "--output_dir", tmpdir, "--verbose", "False"],
-                capture_output=True, text=True, timeout=timeout,
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
             )
             txt_file = Path(tmpdir) / f"{media_path.stem}.txt"
             if r.returncode == 0 and txt_file.is_file():
@@ -276,7 +276,7 @@ def prepare_attachment_context(attachment_path: Path) -> Tuple[str, List[str]]:
         oc_bin = _find_officecli_bin()
         if oc_bin:
             env = {**os.environ, "OFFICECLI_NO_AUTO_RESIDENT": "1", "DISABLE_TELEMETRY": "1"}
-            r = subprocess.run([oc_bin, "view", str(attachment_path), "text"], capture_output=True, text=True, env=env, timeout=30)
+            r = subprocess.run([oc_bin, "view", str(attachment_path), "text"], capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, timeout=30)
             if r.returncode == 0 and r.stdout.strip():
                 notes.append("OfficeCLI extracted text:\n" + r.stdout[:6000])
             else:
@@ -319,7 +319,7 @@ def _fetch_url_playwright(url: str) -> Optional[str]:
         "})().catch(e => { console.error(e.message || e); process.exit(1); });"
     )
     try:
-        r = subprocess.run(["node", "-e", js, url], cwd=str(ROOT), capture_output=True, text=True, timeout=25)
+        r = subprocess.run(["node", "-e", js, url], cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=25)
         if r.returncode == 0 and r.stdout.strip():
             out = r.stdout.strip()
             low = out.lower()
@@ -338,11 +338,11 @@ def fetch_url(url: str) -> str:
     # Se è disponibile Scrapling core isolato, estrae Markdown strutturato (tabelle incluse)
     # rispettando rigorosamente il blocco BLOCKED_CHALLENGE (exit code 3, nessun bypass).
     static_text = ""
-    if SCRAPLING_SCRIPT.is_file() and SCRAPLING_PY.is_file():
+    if SCRAPLING_SCRIPT.is_file() and SCRAPLING_PY.is_file() and not url.lower().endswith(".pdf"):
         try:
             r = subprocess.run(
                 [str(SCRAPLING_PY), str(SCRAPLING_SCRIPT), "--url", url, "--format", "markdown", "--timeout", "15"],
-                capture_output=True, text=True, timeout=22,
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=22,
             )
             if r.returncode == 3:
                 return f"errore fetch: risorsa protetta da challenge/anti-bot ({r.stdout.strip()[:200]})"
@@ -359,7 +359,19 @@ def fetch_url(url: str) -> str:
         req = urllib.request.Request(url, headers={"User-Agent": "gaia-bench/1"})
         try:
             with urllib.request.urlopen(req, timeout=15, context=ctx) as r:
-                raw = r.read(300_000).decode("utf-8", "replace")
+                ctype = (r.headers.get("Content-Type") or "").lower()
+                max_bytes = 3_000_000 if ("pdf" in ctype or url.lower().endswith(".pdf")) else 300_000
+                raw_bytes = r.read(max_bytes)
+            if "application/pdf" in ctype or raw_bytes[:5] == b"%PDF-":
+                with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tf:
+                    tf.write(raw_bytes)
+                    tmp_pdf = Path(tf.name)
+                try:
+                    pdf_txt = _extract_pdf_text(tmp_pdf)
+                finally:
+                    tmp_pdf.unlink(missing_ok=True)
+                return pdf_txt[:6000] if pdf_txt else "errore fetch: PDF vuoto o non estraibile"
+            raw = raw_bytes.decode("utf-8", "replace")
             text = re.sub(r"<(script|style)[\s\S]*?</\1>|<[^>]+>", " ", raw)
             static_text = re.sub(r"\s+", " ", text)[:3000].strip()
         except Exception as exc:
@@ -405,9 +417,19 @@ def run_python(code: str, attachment_path: Optional[Path] = None) -> str:
                 except Exception:
                     pass
         try:
-            r = subprocess.run([sys.executable, "-I", "-c", code], cwd=d, env=env,
-                               capture_output=True, text=True, timeout=30)
-            return (r.stdout + r.stderr)[-4000:]
+            env["PYTHONUTF8"] = "1"
+            env["PYTHONIOENCODING"] = "utf-8"
+            r = subprocess.run(
+                [sys.executable, "-X", "utf8", "-I", "-c", code],
+                cwd=d,
+                env=env,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=30,
+            )
+            return ((r.stdout or "") + (r.stderr or ""))[-4000:]
         except subprocess.TimeoutExpired:
             return "errore: timeout 30s"
 
@@ -480,6 +502,7 @@ def solve(question: str, args: argparse.Namespace, attachment_path: Optional[Pat
     msgs: List[Dict[str, Any]] = [{"role": "system", "content": SYSTEM},
                                   {"role": "user", "content": user_content}]
     text = ""
+    seen_calls: Dict[Tuple[str, str], int] = {}
     for turn in range(args.max_turns):
         # Pruning prudente per non sfondare il tetto dei token di contesto
         if len(msgs) > 8:
@@ -549,26 +572,45 @@ def solve(question: str, args: argparse.Namespace, attachment_path: Optional[Pat
         call_summary = ", ".join(f"{c.get('function', {}).get('name')}({str(c.get('function', {}).get('arguments', ''))[:40]})" for c in calls)
         print(f"   [Turn {turn+1}] Executing: {call_summary}", flush=True)
 
+        repeated_hard = False
         for idx, c in enumerate(calls):
             fn = c.get("function") or {}
             c_id = c.get("id") or f"call_{turn}_{idx}"
             try:
                 raw_args = fn.get("arguments") or "{}"
                 a = json.loads(raw_args) if isinstance(raw_args, str) else dict(raw_args)
-                fname = fn.get("name")
-                if fname == "web_search":
-                    out = web_search(a.get("query", ""), args.searxng_url)
-                elif fname == "fetch_url":
-                    out = fetch_url(a.get("url", ""))
-                elif fname == "run_python" and args.allow_python:
-                    out = run_python(a.get("code", ""), attachment_path=attachment_path)
-                elif fname == "inspect_image" and image_uris and vision_url:
-                    out = inspect_image(a.get("prompt", "Describe every detail relevant to the question."), image_uris, vision_url, vision_model)
+                fname = str(fn.get("name") or "")
+                call_key = (fname, json.dumps(a, sort_keys=True, ensure_ascii=False))
+                prev_hits = seen_calls.get(call_key, 0)
+                if prev_hits >= 1:
+                    seen_calls[call_key] = prev_hits + 1
+                    print(f"   [Turn {turn+1}] Guardia-duplicati: bloccata ripetizione #{prev_hits+1} di {fname}", flush=True)
+                    out = (
+                        f"Nota: hai già eseguito questa identica chiamata ({fname}) con lo stesso risultato. "
+                        "Non ripeterla: cambia query/URL, usa un altro strumento (es. run_python) "
+                        "oppure concludi subito con FINAL ANSWER: [YOUR FINAL ANSWER]."
+                    )
+                    if prev_hits >= 2:
+                        repeated_hard = True
                 else:
-                    out = "errore: tool non disponibile"
+                    seen_calls[call_key] = 1
+                    if fname == "web_search":
+                        out = web_search(a.get("query", ""), args.searxng_url)
+                    elif fname == "fetch_url":
+                        out = fetch_url(a.get("url", ""))
+                    elif fname == "run_python" and args.allow_python:
+                        out = run_python(a.get("code", ""), attachment_path=attachment_path)
+                    elif fname == "inspect_image" and image_uris and vision_url:
+                        out = inspect_image(a.get("prompt", "Describe every detail relevant to the question."), image_uris, vision_url, vision_model)
+                    else:
+                        out = "errore: tool non disponibile"
             except Exception as exc:
                 out = f"errore: {exc}"
             msgs.append({"role": "tool", "tool_call_id": c_id, "content": out[:2500]})
+
+        if repeated_hard:
+            print(f"   [Turn {turn+1}] Guardia-duplicati: interruzione anticipata loop ripetitivo.", flush=True)
+            break
 
     ans = extract_final(text)
     if not ans:

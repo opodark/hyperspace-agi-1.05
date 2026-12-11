@@ -147,6 +147,52 @@ class GaiaBenchTests(unittest.TestCase):
         self.assertIn("pypdf", g.SYSTEM)
         self.assertIn("openpyxl", g.SYSTEM)
 
+    def test_run_python_handles_non_ascii_and_raw_bytes(self):
+        out = g.run_python("import sys; sys.stdout.buffer.write(b'ok \\xa0 \\x96 \\xe2\\x82\\xac\\n')")
+        self.assertIn("ok", out)
+
+    def test_fetch_url_extracts_remote_pdf(self):
+        fake_resp = mock.MagicMock()
+        fake_resp.headers = {"Content-Type": "application/pdf"}
+        fake_resp.read.return_value = b"%PDF-1.4\nfake"
+        with mock.patch("urllib.request.urlopen") as m_open, \
+             mock.patch.object(g, "_extract_pdf_text", return_value="Volume = 0.1777 m^3") as m_pdf:
+            m_open.return_value.__enter__.return_value = fake_resp
+            out = g.fetch_url("https://example.com/paper.pdf")
+        m_pdf.assert_called_once()
+        self.assertIn("0.1777", out)
+
+    def test_duplicate_tool_call_guard_blocks_repetition(self):
+        dup_call = {
+            "id": "call_1",
+            "type": "function",
+            "function": {"name": "web_search", "arguments": '{"query": "same query"}'},
+        }
+        responses = [
+            {"choices": [{"message": {"role": "assistant", "content": "", "tool_calls": [dup_call]}}]},
+            {"choices": [{"message": {"role": "assistant", "content": "", "tool_calls": [dup_call]}}]},
+            {"choices": [{"message": {"role": "assistant", "content": "FINAL ANSWER: 42"}}]},
+        ]
+        args = mock.MagicMock(
+            base_url="http://127.0.0.1:8085/v1/chat/completions",
+            model="qwen4-35b-a3b-ud-iq3_xxs",
+            max_turns=6,
+            max_tokens=256,
+            searxng_url="http://127.0.0.1:8092",
+            allow_python=False,
+            client_tools=True,
+            inline_vision=False,
+            vision_base_url=None,
+            vision_model=None,
+            enable_laya_arbitrage=False,
+            secondary_base_url=None,
+        )
+        with mock.patch.object(g, "chat", side_effect=responses), \
+             mock.patch.object(g, "web_search", return_value="result once") as m_ws:
+            out = g.solve("What is the answer?", args)
+        self.assertEqual(m_ws.call_count, 1)
+        self.assertEqual(out["answer"], "42")
+
 
 if __name__ == "__main__":
     unittest.main()
