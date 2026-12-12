@@ -1,0 +1,15 @@
+{"task_id": "a4a37f5c-b160-43ed-8484-fe74572cb2c1", "model_answer": ""}
+{"task_id": "965a4ea3-bb77-4ddd-9ee6-3160a6f8b8ef", "model_answer": ""}
+{"task_id": "44eb0217-9ba3-47c8-9e1c-6325d26e6f90", "model_answer": ""}
+{"task_id": "208b8625-c49d-4cf1-95b6-4ced3bff82fb", "model_answer": ""}
+{"task_id": "028f0446-9529-4be4-af42-4a25d4ccda5a", "model_answer": ""}
+{"task_id": "24db55fc-5bd5-402e-8b85-f01d4d50d8c2", "model_answer": ""}
+{"task_id": "e5de797e-4429-425e-80b4-2fed4620c52b", "model_answer": ""}
+{"task_id": "967ad395-7b16-43a2-83e7-41df7cd6401a", "model_answer": ""}
+{"task_id": "8a0e4077-b38a-4ccb-bfc4-99786b1f577c", "model_answer": ""}
+{"task_id": "cebff819-f4d7-4b4a-8c42-31bed1a062c5", "model_answer": ""}
+{"task_id": "16cf70d8-9263-4eb0-a8a9-5eb91a23b462", "model_answer": ""}
+{"task_id": "0e4aa403-de9a-4f69-be4a-b141184db4a9", "model_answer": ""}
+{"task_id": "c70c16aa-6c86-4ad0-b2f6-82fc748f49a2", "model_answer": ""}
+{"task_id": "fa93f13c-5967-41ad-9ccb-6a351be9f625", "model_answer": ""}
+{"task_id": "0-0-0-0-0", "model_answer": "Infeasible — the GAIA dataset is gated (unreachable via HF API/dataset-server), the environment has no GPU (torch.cuda=False), no LLM API keys, no parquet reader (pyarrow/fastparquet missing), and pip installs are disallowed, so an AI assistant cannot be trained to solve GAIA in this environment"}

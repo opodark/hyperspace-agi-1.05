@@ -1555,6 +1555,7 @@ from cp import inferenza as _inferenza
 from cp.inferenza import (_call_ollama, _local_model_post, _audit_persona_reply)
 from cp import battito as _battito
 from cp import metriche
+from cp import micelio as _micelio
 # `hb_state` e' lo stato del battito, e vive in `cp/battito.py`. Si importa per
 # riferimento e non dal modulo: e' un dizionario che si aggiunge e non una variabile
 # che si riassegna, quindi tutti ne vedono lo stesso. Se un giorno diventasse un
@@ -2588,6 +2589,8 @@ def v1_models():
     ]
     if OMNIROUTE_ENABLED or os.getenv("EXTERNAL_FALLBACK_API_URL"):
         models_out.append({"id": OMNIROUTE_MODEL_ID, "object": "model", "created": 0, "owned_by": "omniroute"})
+    if os.getenv("CP_CLEAN_MODEL_IDS", "false").strip().lower() in ("1", "true", "yes"):
+        models_out = [m for m in models_out if not any(ch in m["id"] for ch in " :()")]
     return jsonify({"object": "list", "data": models_out})
 
 
@@ -4817,6 +4820,10 @@ monta_federazione(app,
                   aggregate_mesh_models=_aggregate_mesh_models,
                   advanced_config=advanced_config)
 
+# Il micelio (Physarum) si alimenta dei battiti reali: stessa identita' del nodo,
+# stesse soglie dell'organo promosso. Nessuna scrittura su strutture altrui.
+_micelio.monta(app, local_node_id=_LOCAL_NODE_ID)
+
 metriche.monta(app, local_node_id=_LOCAL_NODE_ID)
 
 mesh.monta(app,
@@ -4987,6 +4994,9 @@ if __name__ == '__main__':
     _safe_initialize_persona_dream()
     threading.Thread(target=_battito.heartbeat_loop, daemon=True).start()
     threading.Thread(target=metriche.metrics_loop, daemon=True).start()
+    # Il micelio vive di battiti: legge il registro e le metriche, aggiorna la
+    # rete Physarum, espone /metrics/micelio. Thread demone come gli altri.
+    threading.Thread(target=_micelio.micelio_loop, daemon=True).start()
     threading.Thread(target=development_dream_loop, daemon=True).start()
     threading.Thread(target=mission_controller_loop, daemon=True).start()
     threading.Thread(target=persona_dream_loop, daemon=True).start()
@@ -5011,6 +5021,9 @@ else:
     _safe_initialize_persona_dream()
     threading.Thread(target=_battito.heartbeat_loop, daemon=True).start()
     threading.Thread(target=metriche.metrics_loop, daemon=True).start()
+    # Il micelio vive di battiti: legge il registro e le metriche, aggiorna la
+    # rete Physarum, espone /metrics/micelio. Thread demone come gli altri.
+    threading.Thread(target=_micelio.micelio_loop, daemon=True).start()
     threading.Thread(target=development_dream_loop, daemon=True).start()
     threading.Thread(target=mission_controller_loop, daemon=True).start()
     threading.Thread(target=persona_dream_loop, daemon=True).start()

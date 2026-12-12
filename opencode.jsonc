@@ -6,7 +6,7 @@
   // tool-calling OpenAI nativo, 131K di contesto operativo su 524K massimi).
   // Per passare dal Control Plane HyperSpace seleziona
   // "hyperspace/qwen4-35b-a3b-ud-iq3_xxs" dal selettore modelli di OpenCode.
-  "model": "strata/qwen4-35b-a3b-ud-iq3_xxs",
+  "model": "strata/qwen4-35b-a3b-ud-q4_k_xl",
   "providers": {
     "strata": {
       "name": "Strata Local (Windows Desktop)",
@@ -17,6 +17,16 @@
         "apiKey": "{env:STRATA_API_KEY}"
       },
       "models": {
+        "qwen4-35b-a3b-ud-q4_k_xl": {
+          "name": "Qwen4 35B A3B (UD-Q4_K_XL · Strata)",
+          "attachment": true,
+          "reasoning": true,
+          "tool_call": true,
+          "limit": {
+            "context": 131072,
+            "output": 16384
+          }
+        },
         "qwen4-35b-a3b-ud-iq3_xxs": {
           "name": "Qwen4 35B A3B (UD-IQ3_XXS · Strata)",
           "limit": {
@@ -54,8 +64,18 @@
             "output": 16384
           }
         },
+        "qwen4-35b-a3b-ud-q4_k_xl": {
+          "name": "Qwen4 35B A3B Q4_K_XL (via HyperSpace Mesh)",
+          "attachment": true,
+          "reasoning": true,
+          "tool_call": true,
+          "limit": {
+            "context": 131072,
+            "output": 16384
+          }
+        },
         "qwen4-35b-a3b-ud-iq3_xxs": {
-          "name": "Qwen4 35B A3B (via HyperSpace Mesh)",
+          "name": "Qwen4 35B A3B IQ3_XXS (via HyperSpace Mesh)",
           "limit": {
             "context": 131072,
             "output": 16384

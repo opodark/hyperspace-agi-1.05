@@ -183,6 +183,18 @@ async def _poll_metrics(client: httpx.AsyncClient) -> None:
         pass
 
 
+async def _poll_micelio(client: httpx.AsyncClient) -> None:
+    """Snapshot del micelio (Physarum modulato dalla valenza): conduttivita'
+    per arco, entropia della mesh, nodi attivi. Il calcolo vive nel control-plane
+    (`cp/micelio.py`), qui si trasporta solo al bridge SSE."""
+    try:
+        r = await client.get(f"{CP_URL}/metrics/micelio")
+        if r.status_code == 200:
+            _broadcast("micelio", r.json())
+    except Exception:
+        pass
+
+
 async def _poll_tasks(client: httpx.AsyncClient) -> None:
     global _last_task_snapshot
     try:
@@ -391,6 +403,7 @@ async def _poller() -> None:
             await _poll_nodes(client)
             await _poll_memory_stats(client)
             await _poll_tasks(client)
+            await _poll_micelio(client)
             await _poll_log_type(client, "inter_node_message", per_page=30)
             await _poll_log_type(client, "memory_sync", per_page=10)
             await _poll_log_type(client, "dream", per_page=10)

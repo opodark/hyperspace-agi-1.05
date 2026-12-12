@@ -82,7 +82,7 @@ ENABLE_IMAGE_GENERATION = os.getenv("ENABLE_IMAGE_GENERATION", "false").lower() 
 
 # Modelli campioni HyperSpace (Strata Qwen4 35B + Ollama Flint 1.1 & Qwen4 35B Heretic)
 CODE_MODELS = [
-    "qwen4-35b-a3b-ud-iq3_xxs",  # Qwen4 35B A3B MoE (Strata Primary Engine)
+    "qwen4-35b",  # Qwen4 35B A3B MoE (Strata Primary Engine)
     "flint-1.1:latest",  # Flint 1.1 Deep Reasoning Engine (Ollama Champion)
     "hf.co/synthetic0x/Qwen4-35B-A3B-Heretic-GGUF:Q4_K_M",  # Qwen4 35B Heretic Q4_K_M (Ollama Champion)
 ]
@@ -223,7 +223,7 @@ def _is_asus_available() -> bool:
 # Stima dimensione VRAM richiesta (GB) per i modelli pesanti usati dalla pipeline di
 # decompilazione; serve solo al gate LAYA sotto, non è un vincolo esatto di sizing.
 MODEL_VRAM_GB_ESTIMATE: Dict[str, float] = {
-    "qwen4-35b-a3b-ud-iq3_xxs": 6.5,
+    "qwen4-35b": 6.5,
     "flint-1.1:latest": 22.5,
     "hf.co/synthetic0x/Qwen4-35B-A3B-Heretic-GGUF:Q4_K_M": 33.5,
     "flint:latest": 22.0,
@@ -312,7 +312,7 @@ def laya_choose_inference_node(model: str) -> Dict[str, Any]:
 
 def _local_active_model(requested: str) -> str:
     """Risolve il modello locale attivo su Strata / Control Plane quando richiesto un vecchio tag Ollama."""
-    active = (os.getenv("OLLAMA_MODEL") or os.getenv("HS_MODEL_GENERAL") or "qwen4-35b-a3b-ud-iq3_xxs").strip()
+    active = (os.getenv("OLLAMA_MODEL") or os.getenv("HS_MODEL_GENERAL") or "qwen4-35b").strip()
     if os.getenv("INFERENCE_BACKEND", "").strip().lower() == "strata":
         return active
     return requested or active
@@ -846,7 +846,7 @@ def run_nightly_dreams() -> Dict[str, Any]:
     visual_dream = None
     try:
         dream_prompt = build_dream_prompt("Identità Anna v8: sono pronta a interagire nella stanza.")
-        res = execute_omen_prompt(dream_prompt, model="qwen4-35b-a3b-ud-iq3_xxs", timeout=90)
+        res = execute_omen_prompt(dream_prompt, model="qwen4-35b", timeout=90)
         if res.get("status") == "ok":
             parsed = parse_dream(res["response"])
             if parsed:

@@ -211,8 +211,9 @@ EXTERNAL_FALLBACK_DAILY_CALLS_CAP = int(os.getenv("EXTERNAL_FALLBACK_DAILY_CALLS
 # a OmniRoute (provider esterni). Vengono aggiunti solo in /v1/models e tolti
 # subito in /v1/chat/completions prima di usare il nome per il routing vero:
 # nessun nodo/Ollama/OmniRoute li riconoscerebbe come nomi di modello reali.
-MESH_MODEL_ICON    = "🕸️ "
-OMNIROUTE_MODEL_ID = "🌐 OmniRoute (auto)"
+CP_CLEAN_MODEL_IDS = os.getenv("CP_CLEAN_MODEL_IDS", "false").strip().lower() in ("1", "true", "yes")
+MESH_MODEL_ICON    = "" if CP_CLEAN_MODEL_IDS else "🕸️ "
+OMNIROUTE_MODEL_ID = "omniroute-auto" if CP_CLEAN_MODEL_IDS else "🌐 OmniRoute (auto)"
 
 # Compressione prompt (Caveman via OmniRoute) — opzionale, disattivata di
 # default perche' comprime aggressivamente il fraseggio e puo' confondere

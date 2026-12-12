@@ -1,0 +1,10 @@
+{
+  "base_url": "http://127.0.0.1:11434/v1/chat/completions",
+  "model": "flint-1.1:latest",
+  "max_turns": 10,
+  "max_tokens": 1536,
+  "client_tools": true,
+  "allow_python": true,
+  "searxng_url": "http://127.0.0.1:8092",
+  "limit": null
+}

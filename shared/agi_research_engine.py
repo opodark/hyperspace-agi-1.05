@@ -79,7 +79,7 @@ RESEARCH_PILLARS = [
             "Mostra prima il ragionamento rigoroso in <think>, poi scrivi un modulo Python completo e pronto "
             "`class SyntheticConsciousnessGovernor:` che simula e misura il grado di aderenza ai 5 assiomi con type hinting e test unitario."
         ),
-        "target_model": "qwen4-35b-a3b-ud-iq3_xxs",
+        "target_model": "qwen4-35b",
         "fallback_model": "flint-1.1:latest",
     },
     {
@@ -95,7 +95,7 @@ RESEARCH_PILLARS = [
             "Mostra il ragionamento in <think> poi implementa una classe Python robusta `class StigmergicMeshSwarm:` "
             "con metodi `deposit_pheromone(signal_type, payload, decay_rate)`, `sense_gradient(signal_type)` e `consensus_converged()`."
         ),
-        "target_model": "qwen4-35b-a3b-ud-iq3_xxs",
+        "target_model": "qwen4-35b",
         "fallback_model": "flint-1.1:latest",
     },
     {
@@ -110,7 +110,7 @@ RESEARCH_PILLARS = [
             "basati sulle memorie della giornata, estraendo automaticamente il prompt visivo (disegno/sketch) per ComfyUI con vincoli tipografici.\n"
             "Mostra prima il ragionamento in <think> e poi il codice Python con un sonetto o quartina di esempio per Anna."
         ),
-        "target_model": "qwen4-35b-a3b-ud-iq3_xxs",
+        "target_model": "qwen4-35b",
         "fallback_model": "flint-1.1:latest",
     },
     {
@@ -124,7 +124,7 @@ RESEARCH_PILLARS = [
             "e `trace_lineage(effect_id)` per tracciare la genesi causale delle scoperte e delle decisioni dello swarm mesh.\n"
             "Mostra prima il ragionamento in <think> poi il codice completo con annotazioni di tipo."
         ),
-        "target_model": "qwen4-35b-a3b-ud-iq3_xxs",
+        "target_model": "qwen4-35b",
         "fallback_model": "flint-1.1:latest",
     },
     {
@@ -141,7 +141,7 @@ RESEARCH_PILLARS = [
             "e `traverse_graph_context(query, max_hops)` pronta all'uso senza dipendenze esterne.\n"
             "Mostra prima il ragionamento in <think> poi il codice completo con annotazioni di tipo."
         ),
-        "target_model": "qwen4-35b-a3b-ud-iq3_xxs",
+        "target_model": "qwen4-35b",
         "fallback_model": "flint-1.1:latest",
     },
     {
@@ -157,7 +157,7 @@ RESEARCH_PILLARS = [
             "Compito: Spiega come orchestrare questi quattro meccanismi nella mesh multi-nodo e scrivi un modulo Python integrativo "
             "per monitorare l'entropia della mesh e l'efficacia del flusso."
         ),
-        "target_model": "qwen4-35b-a3b-ud-iq3_xxs",
+        "target_model": "qwen4-35b",
         "fallback_model": "flint-1.1:latest",
     },
     {
@@ -173,7 +173,7 @@ RESEARCH_PILLARS = [
             "4. Sintesi Estetica e Multimodale (NeuroSymbolicPoetryEngine + Voicebox Qwen TTS) per la generazione di testo, visual prompt e audio vocale.\n\n"
             "Compito: Scrivi la classe orchestratrice `class CompositeMacroPipeline:` che esegue la catena completa con reportistica e test unitari."
         ),
-        "target_model": "qwen4-35b-a3b-ud-iq3_xxs",
+        "target_model": "qwen4-35b",
         "fallback_model": "flint-1.1:latest",
     },
     {
@@ -195,7 +195,7 @@ RESEARCH_PILLARS = [
             "`route_mesh_task(task_payload, cluster_nodes)`, `verify_action_safety(action, safety_invariants)` e "
             "`evaluate_jepa_latent_state(current_state, proposed_action, target_goal)` pronta per l'uso nello swarm."
         ),
-        "target_model": "qwen4-35b-a3b-ud-iq3_xxs",
+        "target_model": "qwen4-35b",
         "fallback_model": "flint-1.1:latest",
     },
 ]

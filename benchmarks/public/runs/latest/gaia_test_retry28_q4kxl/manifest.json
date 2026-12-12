@@ -1,0 +1,10 @@
+{
+  "base_url": "http://127.0.0.1:8085/v1/chat/completions",
+  "model": "qwen4-35b-a3b-ud-q4_k_xl",
+  "max_turns": 14,
+  "max_tokens": 1536,
+  "client_tools": true,
+  "allow_python": true,
+  "searxng_url": "http://127.0.0.1:8092",
+  "limit": null
+}

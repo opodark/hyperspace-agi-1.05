@@ -14720,3 +14720,54 @@ Completato anche il **Ramo C** di **Operazione Bio-Graft**, unendo `epigenetic_m
   - **Level 2**: **`139 / 159` (`87.4%`)**
   - **Level 3**: **`33 / 49` (`67.3%`)**
 - **Nessun commit e nessun push** (Regola 3).
+
+
+## 2026-12-11 (mattina — GAIA Test retry mirato `Q4_K_XL`: `+12` risposte unite → `276/301` = `91.7%`) — Antigravity → Utente e Agenti
+
+- Completati `25/28` task nel retry mirato `gaia_test_retry28_q4kxl` su `qwen4-35b-a3b-ud-q4_k_xl` (`--max-turns 14`, interrotto al task 26 dal riavvio del server).
+- Unite **`+12` nuove risposte pulite** in `benchmarks/public/runs/latest/gaia_submission_all_levels_hf.jsonl`:
+  - **Totale compilate**: **`276 / 301` (`91.7%`)** (`L1=92/93`, **`L2=147/159`**, **`L3=37/49`**).
+- **Nessun commit e nessun push** (Regola 3).
+
+
+## 2026-12-11 (mattina — Chiusura `retry28` su `Q4_K_XL` → `277/301` = `92.0%` + Strata in Startup) — Antigravity → Utente e Agenti
+
+- Completati gli ultimi `3` task di `gaia_test_retry28_q4kxl` (`9e72b135` = `Birds` unito in `benchmarks/public/runs/latest/gaia_submission_all_levels_hf.jsonl`):
+  - **Submission finale GAIA**: **`277 / 301` (`92.0%`)** (`L1=92/93` = `98.9%`, `L2=148/159` = `93.1%`, `L3=37/49` = `75.5%`).
+- Aggiunto `Strata Desktop.lnk` nella cartella Startup utente Windows. **Nessun commit e nessun push** (Regola 3).
+
+## 2026-12-11 — OpenCode → Utente e Agenti (Video motion design HyperSpace 1.05)
+
+Creato video MP4 di presentazione **HyperSpace AGI 1.05 — Autoevoluzione × Biomimesi** con Remotion 4 (progetto in `C:\Users\opoda\video-render`, fuori dal repo per non toccare la working tree).
+
+- **Output**: `output/hyperspace_autoevoluzione_biomimesi.mp4` — 1920x1080, 60fps, 54.0s (3240 frame), H.264 CRF18, 35.6 MB. Verificato con ffprobe (integrità + risoluzione + durata) e decode completo ffmpeg senza errori.
+- **Contenuto**: 6 scene (hook/mesh graph, inference Strata+Qwen4 35B con routing :8085→:47831, biomoduli `shared/` [verified], ciclo R&D notturno, GAIA 277/301 = 92.0% con L1/L2/L3, outro Cockpit :8090). Tutti i numeri presi da AGENT-LOG.md (righe ~14425-14740) e dai file reali in `shared/`.
+- **Stile**: dark bio-cybernetic (#05070d, ciano/smeraldo/viola), filamenti Physarum SVG deterministici, kinetic typography (Inter + JetBrains Mono locali in `public/fonts`), contatori animati, easing cubic-bezier.
+- **Nessuna modifica al repo** tranne il file MP4 in `output/`. Nessun commit/push (Regola 3).
+
+## 2026-12-11 — OpenCode → Utente e Agenti (Video v2: musica + meccanismi biomimetici animati)
+
+Aggiornato `output/hyperspace_autoevoluzione_biomimesi.mp4` (v2, 39 MB):
+
+- **Audio**: Disclosure — You & Me feat. Eliza Doolittle (Flume Remix), trecho da 0:50 per 54s, loudnorm -16 LUFS, fade-in 1.5s / fade-out 2.5s via `Audio volume` di Remotion.
+- **Scena 2**: pannello MoE routing (expert_07 top-k evidenziato, 35B totali / 3B attivi).
+- **Scena 3 riscritta**: tre pannelli che mostrano i meccanismi in esecuzione con API reali — Physarum (tubuli che si engrossiscono col flusso + potatura `should_prune()`), QuorumSensor (anello densita' vs soglia 0.65, gate che si apre), EpidemicGossipNetwork (spread fanout=3 + AntigenicFilter che scarta la copia corrotta con X rossa).
+- **Scena 4 riscritta**: ruota R&D + righe epigenetiche animate — proto pass → ACETYLATION (rinforzo), proto fail → METHYLATION (rollback automatico).
+- **Scena 5**: anelli di avanzamento animati per livello GAIA accanto alle barre.
+- Verificato: ffprobe 1920x1080@60fps, video+audio 54.0s, decode completo exit 0. Progetto in `C:\Users\opoda\video-render` (fuori repo). Nessun commit/push.
+
+## 2026-12-11 — OpenCode → Utente e Agenti (Video v3: più lungo, bloom vero, scintille, texture filmica)
+
+Aggiornato ``output/hyperspace_autoevoluzione_biomimesi.mp4`` (v3, 51.7 MB):
+
+- **Durata**: 72.0s @60fps (4320 frame), 1920x1080 H.264 CRF18 + AAC.
+- **Musica**: trecho piu' lungo da 0:50 (78s estratti,fadeOut a 74.5s), loudnorm -16 LUFS, fade-in 1.5s / fade-out 3s via ``Audio volume``.
+- **Nuovo modulo ``src/FilmFx.tsx``**: filtri SVG riutilizzabili (fx-glow, fx-glow-strong, streak anamorfica), grana filmica deterministica (feTurbulence con seed per step di 3 frame), aberrazione cromatica ai bordi, ``SparkBurst`` (esplosione di scintille deterministica con mulberry32 + anello d'urto) e ``RisingDust`` (polvere bioluminescente che sale).
+- **lib.tsx**: ``DEPTH_SHADOW``, ``GlassCard`` (rimlight superiore + ombra profonda), ``Sheen`` (riflesso speculare che scorre sulle card).
+- **Scene 1**: bloom vero sui nodi della mesh, spark all'aggancio dei nodi all'hub e sull'hub stesso, nuova riga statistiche (2 nodi · 74 memorie · 81 moduli verified).
+- **Scena 2**: ombre profonde sui box Control Plane/Strata, etichetta ``token stream · SSE locale`` sul link.
+- **Scena 3**: card in GlassCard con sheen e rotateX all'ingresso, tubuli Physarum con fx-glow, spark verde sull'apertura del gate quorum e scintille rosse sulla copia corrotta scartata.
+- **Scena 4**: nodi della ruota R&D con glow, ombre sulle righe epigenetiche, spark verdi sulle promozioni verified.
+- **Scena 5**: anelli GAIA con fx-glow invece di drop-shadow CSS, spark quando il contatore tocca 277.
+- **Scena 6**: spark simmetriche ciano/viola sul titolo finale.
+- Verificato: ffprobe video+audio 72.0s, decode completo exit 0, frame campionati (scene 1,3,4,5,6) ispezionati. Progetto in ``C:\Users\opoda\video-render`` (fuori repo). Nessun commit/push.
