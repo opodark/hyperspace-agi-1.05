@@ -93,7 +93,7 @@ class TestBackfillTest(unittest.TestCase):
             with patch.object(ap, "PROTOTYPES_DIR", d), patch.object(ap, "STATE_FILE", d / "state.json"), \
                  patch.object(ap, "PROMOTIONS_FILE", d / "none.jsonl"):
                 rep = ap.run_auto_promotion(apply=apply, max_promotions=0, min_nodes=10, executor=executor)
-            return rep, (d / "proto_x_1.py").read_text()
+            return rep, (d / "proto_x_1.py").read_text(encoding="utf-8")
 
     def test_test_generati_e_scritti_solo_con_apply(self):
         calls = []

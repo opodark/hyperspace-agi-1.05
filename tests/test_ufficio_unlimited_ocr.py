@@ -39,7 +39,7 @@ def test_registered_and_real_image_payload(share, backend):
     assert registry.load_tools()["leggi_documento_ocr"].required == ["percorso"]
     result = registry.execute("leggi_documento_ocr", {"percorso": "page.png", "anteprima_caratteri": 5})
     assert result["troncato"] and result["anteprima"] == "# Doc"
-    assert (share / result["file"]).read_text() == "# Documento\nTesto"
+    assert (share / result["file"]).read_text(encoding="utf-8") == "# Documento\nTesto"
     session, _ = backend
     args, kw = session.post.call_args
     assert args == ("http://ocr-node:8000/v1/chat/completions",)
@@ -103,7 +103,7 @@ def test_symlinks_and_existing_output(share, backend, tmp_path):
         (share / "page.ocr.md").symlink_to(outside)
         with pytest.raises(ValueError, match="file_exists"):
             ocr.leggi_documento_ocr("page.png")
-        assert outside.read_text() == "original"
+        assert outside.read_text(encoding="utf-8") == "original"
         backend[0].post.assert_not_called()
     finally:
         outside.unlink()

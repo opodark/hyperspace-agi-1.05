@@ -171,7 +171,12 @@ def request_render_now(root: Path) -> dict:
 
 def _schedule_lock(directory: Path):
     """Serialize tool writes to the single active schedule on the shared volume."""
-    import fcntl
+    try:
+        import fcntl  # solo POSIX: lock advisory tra processi
+    except ImportError:  # pragma: no cover - Windows: nessun lock cross-process
+        directory.mkdir(parents=True, exist_ok=True)
+        stream = (directory / ".schedule-write.lock").open("a+")
+        return stream
     directory.mkdir(parents=True, exist_ok=True)
     stream = (directory / ".schedule-write.lock").open("a+")
     fcntl.flock(stream.fileno(), fcntl.LOCK_EX)

@@ -58,7 +58,7 @@ class SurfacesCatalogTests(unittest.TestCase):
 
     def test_la_rotta_restituisce_il_catalogo(self):
         source = ROOT / "control-plane" / "main.py"
-        function = next(node for node in ast.parse(source.read_text()).body
+        function = next(node for node in ast.parse(source.read_text(encoding="utf-8")).body
                         if isinstance(node, ast.FunctionDef) and node.name == "surfaces")
         function.decorator_list = []
         app = Flask(__name__)

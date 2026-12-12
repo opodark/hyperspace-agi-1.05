@@ -18,7 +18,7 @@ class CLITests(unittest.TestCase):
             cli.PLUGIN_DIR = Path(directory)
             try:
                 path = cli.create("mio_tool")
-                self.assertIn("def mio_tool", path.read_text())
+                self.assertIn("def mio_tool", path.read_text(encoding="utf-8"))
                 with self.assertRaises(FileExistsError):
                     cli.create("mio_tool")
                 with self.assertRaises(ValueError):

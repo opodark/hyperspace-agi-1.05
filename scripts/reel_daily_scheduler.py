@@ -4,7 +4,10 @@
 from __future__ import annotations
 
 import argparse
-import fcntl
+try:
+    import fcntl  # solo POSIX: lo scheduler gira sul Mac host
+except ImportError:  # pragma: no cover - Windows: test di unita' senza lock
+    fcntl = None
 import json
 import os
 import subprocess
@@ -116,10 +119,11 @@ def tick(root: Path | None = None, now: datetime | None = None) -> dict | None:
     if not config_path.is_file():
         return None
     with (directory / ".scheduler.lock").open("w") as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            return None
+        if fcntl is not None:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return None
         # Short shared lock: cancellation/replacement cannot be overwritten by a claim.
         with _schedule_lock(directory):
             config = json.loads(config_path.read_text(encoding="utf-8"))

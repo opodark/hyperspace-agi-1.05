@@ -343,7 +343,7 @@ class BundleTests(unittest.TestCase):
                 _FORGE_TYPES={"tool", "skill", "patch"},
                 _FORGE_STATES={"draft", "review", "approved", "disabled"},
             )
-            source = Path("control-plane/cp/forge.py").read_text()
+            source = Path("control-plane/cp/forge.py").read_text(encoding="utf-8")
             names = {
                 "_forge_path",
                 "_forge_write",

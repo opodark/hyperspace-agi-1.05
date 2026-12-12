@@ -51,7 +51,7 @@ class WatcherTests(unittest.TestCase):
 
             res = processa(patches, repo)
             self.assertEqual(res["applied"], 1)
-            self.assertEqual((repo / "sub" / "x.py").read_text(), "nuovo = 1\n")
+            self.assertEqual((repo / "sub" / "x.py").read_text(encoding="utf-8"), "nuovo = 1\n")
             risultato = json.loads((patches / "a1.result.json").read_text(encoding="utf-8"))
             self.assertEqual(risultato["status"], "applied")
             self.assertEqual(risultato["applied_files"], ["sub/x.py"])
@@ -72,7 +72,7 @@ class WatcherTests(unittest.TestCase):
 
             res = processa(patches, repo)
             self.assertEqual(res["failed"], 1)
-            self.assertEqual((repo / "x.py").read_text(), "originale")
+            self.assertEqual((repo / "x.py").read_text(encoding="utf-8"), "originale")
             risultato = json.loads((patches / "b1.result.json").read_text(encoding="utf-8"))
             self.assertEqual(risultato["status"], "failed")
 

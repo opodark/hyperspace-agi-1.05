@@ -178,8 +178,8 @@ class RunnerTests(unittest.TestCase):
                                    "workspace_id": workspace_id,
                                    "path": "/private/secret.txt"}), encoding="utf-8")
         runner._process(job)
-        result = json.loads((self.exchange / "results" / "bad-read.json").read_text())
-        audit = (self.exchange / "audit.jsonl").read_text()
+        result = json.loads((self.exchange / "results" / "bad-read.json").read_text(encoding="utf-8"))
+        audit = (self.exchange / "audit.jsonl").read_text(encoding="utf-8")
         self.assertEqual(result["error_code"], "invalid_path")
         self.assertIn("relative to the workspace root", result["hint"])
         self.assertIn('"path_kind": "absolute"', audit)
@@ -191,7 +191,7 @@ class RunnerTests(unittest.TestCase):
         job = self.exchange / f"{name}.json"
         job.write_text(json.dumps({"job_id": name, **payload}), encoding="utf-8")
         runner._process(job)
-        return json.loads((self.exchange / "results" / f"{name}.json").read_text())
+        return json.loads((self.exchange / "results" / f"{name}.json").read_text(encoding="utf-8"))
 
     def test_unknown_workspace_is_reported_as_workspace_missing_not_path(self):
         # Un id che non esiste non e' un path sbagliato: il modello deve capire

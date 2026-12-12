@@ -800,7 +800,7 @@ class WebuiSviluppoTests(unittest.TestCase):
     def test_batch_con_foto_di_posa_attiva_dwpose_mani(self):
         queue = ImmagineQueue(max_jobs=4)
         scope = _load(operator={'alberto'}, dev_webui=True, coda=queue)
-        function = next((node for node in ast.parse(SOURCE.read_text()).body if isinstance(node, ast.FunctionDef) and node.name == '_run_anna_batch'))
+        function = next((node for node in ast.parse(SOURCE.read_text(encoding="utf-8")).body if isinstance(node, ast.FunctionDef) and node.name == '_run_anna_batch'))
         exec(compile(ast.Module(body=[function], type_ignores=[]), str(SOURCE), 'exec'), scope)
         result, status = scope['_run_anna_batch'](['Anna seduta su una sedia', {'scene': 'Anna distesa, figura intera', 'pose_image': 'pose/riferimento.jpg', 'pose_strength': 0.9}, {'scene': 'scena errata', 'pose_strength': 3}], 'utente-webui', 'webui')
         self.assertEqual(status, 201)

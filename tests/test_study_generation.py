@@ -60,7 +60,7 @@ class TestStudyGeneration(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             eng = AGIResearchEngine(data_dir=Path(d))
             rec = eng.execute_study_cycle(pillar_id="swarm_emergence", omen_executor_fn=executor)
-            saved = (eng.prototypes_dir / rec["prototype_file"]).read_text() if rec["prototype_file"] else ""
+            saved = (eng.prototypes_dir / rec["prototype_file"]).read_text(encoding="utf-8") if rec["prototype_file"] else ""
             return rec, saved
 
     def test_test_mancanti_generati_dal_modello_piccolo(self):

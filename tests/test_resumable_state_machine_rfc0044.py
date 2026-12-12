@@ -44,7 +44,7 @@ def test_checkpoint_store_atomic_save_and_wal(tmp_path):
     assert latest_id == checkpoint_id
 
     assert store.wal_path.exists()
-    lines = store.wal_path.read_text().strip().splitlines()
+    lines = store.wal_path.read_text(encoding="utf-8").strip().splitlines()
     assert len(lines) == 1
 
 

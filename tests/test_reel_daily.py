@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+﻿# SPDX-License-Identifier: Apache-2.0
 import json
 import ast
 import os
@@ -39,7 +39,7 @@ class ReelDailyTests(unittest.TestCase):
             result = prepare_reel_project("share", ["clip.mp4"], creator="Anna",
                                           audio_filename="song.mp3")
         staged = share / "reel-projects" / result["project"]
-        manifest = json.loads((staged / "manifest.json").read_text())
+        manifest = json.loads((staged / "manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(manifest["audio_file"], "audio/song.mp3")
         self.assertEqual((staged / "audio" / "song.mp3").read_bytes(), b"song")
         scheduled = reel_daily.validate_schedule(share, result["project"],
@@ -121,10 +121,10 @@ class ReelDailyTests(unittest.TestCase):
 
     def test_gui_loads_staged_audio_with_project(self):
         path = Path(__file__).resolve().parents[1] / "integrations/tiktok_editor/app/gui.py"
-        tree = ast.parse(path.read_text())
+        tree = ast.parse(path.read_text(encoding="utf-8"))
         function = next(n for n in tree.body if isinstance(n, ast.FunctionDef)
                         and n.name == "_open_webui_project")
-        manifest = json.loads((self.project / "manifest.json").read_text())
+        manifest = json.loads((self.project / "manifest.json").read_text(encoding="utf-8"))
         manifest["filenames"] = ["clip.mp4"]
         (self.project / "manifest.json").write_text(json.dumps(manifest))
         env = {"Path": Path, "json": json,

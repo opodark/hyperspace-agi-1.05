@@ -81,11 +81,11 @@ def test_directory_skips_malformed_records():
 
 def test_pinned_reference_integrity_and_license():
     root = Path(__file__).resolve().parents[1] / "vendor" / "skill-hooks"
-    manifest = json.loads((root / "manifest.json").read_text())
+    manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
     assert len(manifest["commit"]) == 40
     for name, digest in manifest["files"].items():
         assert hashlib.sha256((root / name).read_bytes()).hexdigest() == digest
-    assert "MIT License" in (root / "LICENSE").read_text()
+    assert "MIT License" in (root / "LICENSE").read_text(encoding="utf-8")
 
 
 def test_real_loop_injects_only_with_native_capability(tmp_path):

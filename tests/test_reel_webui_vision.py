@@ -83,7 +83,7 @@ class ReelWebUIVisionTests(unittest.TestCase):
                 result = prepare_reel_project("share", ["frame.jpg"])
             target = share / "reel-projects" / result["project"]
             self.assertEqual((target / "media" / "frame.jpg").read_bytes(), b"test-media")
-            self.assertEqual(json.loads((target / "manifest.json").read_text())["filenames"],
+            self.assertEqual(json.loads((target / "manifest.json").read_text(encoding="utf-8"))["filenames"],
                              ["frame.jpg"])
 
     def test_webui_rejects_traversal(self):

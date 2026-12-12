@@ -28,7 +28,7 @@ class ReelMediaTests(unittest.TestCase):
                 module.stage_media("Anna", source, base / "out", ["old.jpg"], approved)
             folder = module.stage_media("Anna", source, base / "out", ["anna.jpg"], approved)
             self.assertEqual((folder / "media" / "anna.jpg").read_bytes(), b"anna")
-            self.assertEqual(json.loads((folder / "manifest.json").read_text())["persona"], "Anna")
+            self.assertEqual(json.loads((folder / "manifest.json").read_text(encoding="utf-8"))["persona"], "Anna")
 
     def test_aurora_requires_explicit_safe_names(self):
         with tempfile.TemporaryDirectory() as directory:

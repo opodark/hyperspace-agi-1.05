@@ -79,5 +79,5 @@ def test_rollback_restores_files_not_only_manifest(tmp_path):
     missing.write_text("file che prima non c'era")
     restore_files(snap)
 
-    assert existing.read_text() == "vecchio"
+    assert existing.read_text(encoding="utf-8") == "vecchio"
     assert not missing.exists()

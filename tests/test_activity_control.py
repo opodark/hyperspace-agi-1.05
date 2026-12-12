@@ -16,7 +16,7 @@ from shared.network_security import token_authorized
 class ActivityControlTests(unittest.TestCase):
     def test_token_and_pause_resume_of_persisted_queue(self):
         source = Path(__file__).resolve().parents[1] / "control-plane" / "main.py"
-        function = next(node for node in ast.parse(source.read_text()).body
+        function = next(node for node in ast.parse(source.read_text(encoding="utf-8")).body
                         if isinstance(node, ast.FunctionDef) and node.name == "activity_control")
         function.decorator_list = []
         queue = ImmagineQueue()

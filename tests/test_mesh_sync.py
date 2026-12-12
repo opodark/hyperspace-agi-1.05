@@ -94,7 +94,7 @@ class MeshSyncTests(unittest.TestCase):
             self.assertFalse(res["success"])
             self.assertTrue(res.get("rollback_applied"))
             # Il file originale deve essere intatto
-            self.assertEqual(existing_file.read_text(), "original content")
+            self.assertEqual(existing_file.read_text(encoding="utf-8"), "original content")
 
     def test_create_and_apply_graphify_bundle(self):
         """Verifica la sincronizzazione di un Knowledge Graph precompilato."""
@@ -189,7 +189,7 @@ class MeshSyncTests(unittest.TestCase):
             self.assertFalse(res["success"])
             self.assertIn("RBAC Scope Violation", res["errors"][0])
             # Il file originale non deve essere stato modificato
-            self.assertEqual(target_file.read_text(), "# original authority code")
+            self.assertEqual(target_file.read_text(encoding="utf-8"), "# original authority code")
 
 
 if __name__ == "__main__":

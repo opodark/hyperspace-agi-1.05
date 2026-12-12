@@ -62,7 +62,7 @@ class TikTokEditorIntegrationTests(unittest.TestCase):
             crescendo_cut_times(12, 131)
 
     def test_battista_preset_aligns_finale_with_bass_entry(self):
-        preset = json.loads((APP / "presets" / "BATTISTA crescendo 2 minuti.json").read_text())
+        preset = json.loads((APP / "presets" / "BATTISTA crescendo 2 minuti.json").read_text(encoding="utf-8"))
         self.assertTrue(preset["crescendo_finale"])
         cuts = crescendo_cut_times(preset["audio_start"], 157.083)
         self.assertAlmostEqual(cuts[-41], 123.7)

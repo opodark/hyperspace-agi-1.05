@@ -64,7 +64,7 @@ class ChatUsesThinkingOnlyTests(unittest.TestCase):
     """Il cablaggio in cp/chat.py, letto dal sorgente come fanno gli altri test
     del contratto chat: importare il modulo richiede tutto il CP."""
 
-    SORGENTE = (Path(__file__).resolve().parents[1] / "control-plane" / "cp" / "chat.py").read_text()
+    SORGENTE = (Path(__file__).resolve().parents[1] / "control-plane" / "cp" / "chat.py").read_text(encoding="utf-8")
 
     def test_think_forced_on_for_thinking_only_models(self):
         decisione = self.SORGENTE.index('data["think"] = _decide_thinking(')

@@ -4,7 +4,7 @@ from pathlib import Path
 
 
 def _policy():
-    source = (Path(__file__).resolve().parents[1] / "control-plane" / "main.py").read_text()
+    source = (Path(__file__).resolve().parents[1] / "control-plane" / "main.py").read_text(encoding="utf-8")
     tree = ast.parse(source)
     node = next(n for n in tree.body if isinstance(n, ast.FunctionDef)
                 and n.name == "_background_allowed")
