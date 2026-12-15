@@ -118,6 +118,16 @@ _ENV_META = [
         "label": "Intervallo di riconsegna (s)",
         "hint": "Minimo fra due tentativi di riconsegna della coda: non c'è un thread, la coda si svuota alla prima chiamata utile (scrittura, lettura, statistiche).",
         "default": "60"},
+    {
+        "section": "Memoria locale-prima", "key": "MEMORY_SYNC_BATCH_BYTES", "type": "int",
+        "label": "Dimensione lotto (byte)",
+        "hint": "Taglio massimo di ogni richiesta di riconsegna: il bridge rifiuta i corpi oltre 8 MB, quindi la coda va a lotti e ogni lotto consegnato esce dalla coda. Default 4194304 (4 MB).",
+        "default": "4194304"},
+    {
+        "section": "Memoria locale-prima", "key": "MEMORY_SYNC_FLUSH_BUDGET_S", "type": "float",
+        "label": "Budget riconsegna (s)",
+        "hint": "Tempo massimo di una chiamata di flush: una coda enorme si svuota per gradi (la chiamata utile successiva riprende da dove si era fermati) invece di bloccare una richiesta all'infinito. 0 = senza limite.",
+        "default": "120"},
     # Telemetria nodi
     {"section": "Telemetria nodi (/metrics)", "key": "METRICS_POLL_INTERVAL_S", "type": "int",
      "label": "Poll /metrics (s)",

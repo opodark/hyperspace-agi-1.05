@@ -45,6 +45,16 @@ OUTBOX_WARN = 500
 # Quanto si aspetta fra due tentativi di riconsegna (la coda si svuota alla prima
 # chiamata utile: non c'è un thread, non c'è un timer).
 FLUSH_EVERY_S = 60.0
+# Il bridge rifiuta i corpi di richiesta oltre 8 MB (MAX_BODY_BYTES in
+# scripts/hermes_memory_bridge.py): una coda mandata tutta in una volta non solo
+# fallisce, fallisce **sempre** — più la coda cresce, più la richiesta diventa
+# grande. La riconsegna quindi va a lotti: metà del limite del bridge, con margine
+# per l'invio JSON e i caratteri multibyte.
+BATCH_BYTES = 4 * 1024 * 1024
+# Budget di tempo per una chiamata di flush: una coda enorme si svuota per gradi
+# (la chiamata utile successiva riprende da dove si era fermati) invece di
+# bloccare all'infinito una singola richiesta. 0 = senza limite.
+FLUSH_BUDGET_S = 120.0
 
 
 def _atomic(path: Path, data: bytes) -> None:
@@ -265,8 +275,9 @@ class MemorySync:
 
     - `write`: scrive **sempre** il mirror, poi prova Hermes. Se Hermes non risponde,
       la voce va in coda e la scrittura è comunque riuscita: è già su disco.
-    - `flush`: riconsegna la coda a Hermes. Idempotente (identità stabile): si può
-      chiamare quando si vuole, e chiamarla due volte non crea doppioni.
+    - `flush`: riconsegna la coda a Hermes **a lotti** (il bridge rifiuta i corpi
+      oltre 8 MB). Idempotente (identità stabile): si può chiamare quando si
+      vuole, e chiamarla due volte non crea doppioni.
     - `read`: legge da Hermes; se Hermes tace legge il mirror e lo **dichiara**
       (`degraded`), invece di restituire zero voci come se la memoria fosse vuota.
     - `stats`: lo stato del pavimento — coda, mirror, e il perché se Hermes tace.
@@ -275,13 +286,18 @@ class MemorySync:
     def __init__(self, client, *, mirror: Optional[MemoryMirror] = None,
                  outbox: Optional[MemoryOutbox] = None, read_fallback: str = "local",
                  log: Optional[Callable[..., None]] = None,
-                 flush_every_s: float = FLUSH_EVERY_S, clock: Callable[[], float] = time.time):
+                 flush_every_s: float = FLUSH_EVERY_S,
+                 batch_bytes: int = BATCH_BYTES,
+                 flush_budget_s: float = FLUSH_BUDGET_S,
+                 clock: Callable[[], float] = time.time):
         self.client = client
         self.mirror = mirror
         self.outbox = outbox
         self.read_fallback = (read_fallback or "local").strip().lower()
         self.log = log
         self.flush_every_s = float(flush_every_s)
+        self.batch_bytes = max(1024, int(batch_bytes))
+        self.flush_budget_s = float(flush_budget_s)
         self.clock = clock
         self._ultimo_flush = 0.0
         self._ultimo_assorbimento = 0.0
@@ -354,7 +370,16 @@ class MemorySync:
 
     # ── riconsegna ────────────────────────────────────────────────────────────
     def flush(self, *, force: bool = False) -> Dict[str, Any]:
-        """Riconsegna la coda a Hermes. Idempotente, quindi sicura da ripetere."""
+        """Riconsegna la coda a Hermes. Idempotente, quindi sicura da ripetere.
+
+        La coda viaggia **a lotti** (vedi `BATCH_BYTES`): il bridge rifiuta i
+        corpi di richiesta oltre 8 MB, quindi una coda mandata tutta in una volta
+        non solo fallisce, fallisce *sempre* — più cresce, più la richiesta
+        diventa grande. I lotti già consegnati si tolgono dalla coda uno alla
+        volta: una consegna interrotta non rifà il lavoro fatto, e un lotto che
+        il bridge rifiuta (per esempio voci senza contenuto cercabile) non
+        blocca gli altri.
+        """
         if self.outbox is None:
             return {"ok": True, "sent": 0, "pending": 0, "skipped": "coda non configurata"}
         attesa = self.outbox.pending()
@@ -364,29 +389,92 @@ class MemorySync:
         if not force and (adesso - self._ultimo_flush) < self.flush_every_s:
             return {"ok": True, "sent": 0, "pending": len(attesa), "skipped": "troppo presto"}
         self._ultimo_flush = adesso
-        try:
-            risposta = self.client.import_entries(attesa)
-        except HermesMemoryError as exc:
-            return {"ok": False, "sent": 0, "pending": len(attesa), "error": str(exc)}
-        presi = int(risposta.get("stored") or 0) + int(risposta.get("duplicates") or 0)
-        if presi >= len(attesa):
-            self.outbox.clear()
+        lotti = self._lotti(attesa)
+        inviati = duplicati = 0
+        errori: List[str] = []
+        budget = False
+        for index, lotto in enumerate(lotti):
+            # Il primo lotto parte sempre: anche un budget tagliato a metà deve
+            # garantire progresso. Poi si ferma e si riprende alla chiamata utile
+            # successiva (la coda resta, la riconsegna è idempotente).
+            if index and self.flush_budget_s > 0 and (self.clock() - adesso) >= self.flush_budget_s:
+                budget = True
+                break
+            try:
+                risposta = self.client.import_entries(lotto)
+            except HermesMemoryError as exc:
+                # Errore di trasporto: i lotti seguenti ripeterebbero lo stesso
+                # timeout, ci fermiamo qui e si riprova tutto al prossimo giro.
+                errori.append(str(exc))
+                break
+            fallite = int(risposta.get("failed") or 0)
+            presi = int(risposta.get("stored") or 0) + int(risposta.get("duplicates") or 0)
+            if not fallite and presi >= len(lotto):
+                self._consegnati(lotto)
+                inviati += len(lotto)
+                duplicati += int(risposta.get("duplicates") or 0)
+                continue
+            # Lotto parziale: riprovare è gratis (il bridge deduplica), quindi
+            # resta tutto in coda per il prossimo giro — ma si passa agli altri
+            # lotti: un lotto cattivo non deve trattenere il resto della coda.
+            errori.append(str(risposta.get("error")
+                            or f"{fallite} voci su {len(lotto)} rifiutate alla riconsegna"))
+        remaining = self.pending()
+        esito: Dict[str, Any] = {"sent": inviati, "pending": remaining,
+                                 "stored": inviati - duplicati, "duplicates": duplicati}
+        if not errori and not budget and remaining == 0:
+            esito["ok"] = True
             self._avvisi.discard("coda-piena")
             self._avvisi.discard("coda-parziale")
             if self.log:
                 self.log("memory_sync",
-                         f"memoria: {len(attesa)} voci riconsegnate a Hermes",
-                         detail=f"prese {presi} su {len(attesa)}", status="success")
-            return {"ok": True, "sent": len(attesa), "pending": 0,
-                    "stored": int(risposta.get("stored") or 0),
-                    "duplicates": int(risposta.get("duplicates") or 0)}
-        # Riconsegna parziale: si tiene TUTTO in coda e si riprova. Ripetere è
-        # gratis (idempotente), perdere una voce no.
-        self._avvisa("coda-parziale",
-                     f"memoria: riconsegna parziale ({presi} su {len(attesa)}), riprovo",
-                     detail=str(risposta.get("failed") or risposta.get("error") or ""))
-        return {"ok": False, "sent": presi, "pending": len(attesa),
-                "error": "riconsegna parziale"}
+                         f"memoria: {inviati} voci riconsegnate a Hermes",
+                         detail=f"{len(lotti)} lotti, {duplicati} doppioni già conosciuti",
+                         status="success")
+            return esito
+        # Ciò che non è arrivato resta in coda: riprovare è gratis, perdere una
+        # voce no.
+        if errori:
+            self._avvisa("coda-parziale",
+                         f"memoria: riconsegna parziale ({inviati} su {len(attesa)}), riprovo",
+                         detail="; ".join(errori[:3]))
+            esito["error"] = "; ".join(errori[:3])
+        else:
+            esito["budget_terminato"] = True
+            esito["error"] = "budget di riconsegna esaurito, si riprova alla prossima chiamata"
+        esito["ok"] = False
+        return esito
+
+    def _lotti(self, voci: List[Dict[str, Any]]) -> List[List[Dict[str, Any]]]:
+        """Divide la coda in lotti il cui JSON serializzato resta sotto `batch_bytes`.
+
+        Una voce più grande del limite va da sola in un lotto: meglio farla
+        rifiutare singolarmente che trascinare giù un lotto intero.
+        """
+        lotti: List[List[Dict[str, Any]]] = []
+        lotto: List[Dict[str, Any]] = []
+        byte = 0
+        for voce in voci:
+            dimensione = len(json.dumps(voce, ensure_ascii=False).encode("utf-8")) + 1
+            if lotto and byte + dimensione > self.batch_bytes:
+                lotti.append(lotto)
+                lotto, byte = [], 0
+            lotto.append(voce)
+            byte += dimensione
+        if lotto:
+            lotti.append(lotto)
+        return lotti
+
+    def _consegnati(self, lotto: List[Dict[str, Any]]) -> None:
+        """Toglie dalla coda le voci appena consegnate (riscrittura atomica).
+
+        Si rilegge la coda e si esclude per id: le voci accodate *durante* la
+        consegna restano, così un flush non cancella mai scritture nuove.
+        """
+        consegnati = {entry_id(voce) for voce in lotto}
+        resto = [voce for voce in self.outbox.pending()
+                 if entry_id(voce) not in consegnati]
+        self.outbox.replace(resto)
 
     # ── lettura ───────────────────────────────────────────────────────────────
     def read(self, limit: int = 200) -> Dict[str, Any]:
@@ -494,6 +582,8 @@ def from_env(client, log: Optional[Callable[..., None]] = None,
         read_fallback=os.getenv("MEMORY_READ_FALLBACK", "local"),
         log=log,
         flush_every_s=float(os.getenv("MEMORY_SYNC_FLUSH_S", str(FLUSH_EVERY_S))),
+        batch_bytes=int(os.getenv("MEMORY_SYNC_BATCH_BYTES", str(BATCH_BYTES))),
+        flush_budget_s=float(os.getenv("MEMORY_SYNC_FLUSH_BUDGET_S", str(FLUSH_BUDGET_S))),
     )
 
 

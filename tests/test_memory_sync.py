@@ -244,6 +244,115 @@ class RiconsegnaTests(BaseSync):
         self.assertEqual(self.sync.flush(force=True)["sent"], 1)
 
 
+class HermesConLimite(FintoHermes):
+    """Un Hermes che, come il bridge vero, rifiuta i corpi troppo grandi."""
+
+    def __init__(self, max_bytes: int):
+        super().__init__()
+        self.max_bytes = max_bytes
+
+    def import_entries(self, entries):
+        self._forse_giu()
+        payload = json.dumps({"entries": entries}, ensure_ascii=False).encode("utf-8")
+        if len(payload) > self.max_bytes:
+            raise HermesMemoryError("finto: request body too large")
+        return super().import_entries(entries)
+
+
+class HermesCheRifiutaUnLotto(FintoHermes):
+    """Il bridge che rifiuta alcune voci: ok=false, ma solo per un lotto."""
+
+    def __init__(self):
+        super().__init__()
+        self.chiamate = 0
+
+    def import_entries(self, entries):
+        self.chiamate += 1
+        if self.chiamate == 2:
+            return {"ok": False, "stored": 0, "duplicates": 0, "failed": len(entries),
+                    "errors": [{"index": 0, "error": "entry has no searchable content"}]}
+        return super().import_entries(entries)
+
+
+class LottiTests(BaseSync):
+    """La coda si riconsegna a lotti: il bridge rifiuta i corpi oltre 8 MB, quindi
+    una coda mandata tutta in una volta non solo fallisce, fallisce *sempre* —
+    e più la coda cresce, più la richiesta diventa grande (il vicolo cieche che
+    ha bloccato 7520 voci per due mesi)."""
+
+    def test_la_coda_grande_si_svuota_a_lotti(self):
+        self.hermes.acceso = False
+        for indice in range(40):
+            self.sync.write(self.voce(f"voce {indice}" + "x" * 150))
+        self.assertEqual(self.outbox.count(), 40)
+        limite = HermesConLimite(max_bytes=900)
+        self.sync.client = limite
+        self.sync.batch_bytes = 600
+        esito = self.sync.flush(force=True)
+        self.assertTrue(esito["ok"])
+        self.assertEqual(esito["sent"], 40)
+        self.assertEqual(self.outbox.count(), 0)
+        self.assertGreater(len(limite.lotti), 5, "la coda è stata divisa in più lotti")
+        for lotto in limite.lotti:
+            corpo = json.dumps({"entries": lotto}, ensure_ascii=False).encode("utf-8")
+            self.assertLessEqual(len(corpo), limite.max_bytes)
+
+    def test_un_lotto_rifiutato_non_blocca_gli_altri(self):
+        """Una voce senza contenuto viene rifiutata per sempre: il lotto resta in
+        coda per il prossimo giro, ma gli altri lotti arrivano comunque."""
+        self.hermes.acceso = False
+        for indice in range(10):
+            self.sync.write(self.voce(f"voce {indice}" + "y" * 150))
+        rifiuta = HermesCheRifiutaUnLotto()
+        self.sync.client = rifiuta
+        self.sync.batch_bytes = 600
+        esito = self.sync.flush(force=True)
+        self.assertFalse(esito["ok"])
+        self.assertGreaterEqual(len(rifiuta.lotti), 3, "i lotti successivi sono stati provati")
+        self.assertLess(self.outbox.count(), 10, "i lotti consegnati sono usciti dalla coda")
+        # Quando il bridge recupera, il lotto rifiutato si riconsegna: i doppioni
+        # sono gratis e la coda arriva a zero.
+        self.sync.client = FintoHermes()
+        esito = self.sync.flush(force=True)
+        self.assertTrue(esito["ok"])
+        self.assertEqual(self.outbox.count(), 0)
+
+    def test_un_errore_di_trasporto_ferma_e_riprende_dopo(self):
+        """Se il bridge è irraggiungibile a metà consegna ci si ferma (i lotti
+        seguenti ripeterebbero lo stesso timeout) e si riprova tutto dopo."""
+        self.hermes.acceso = False
+        for indice in range(6):
+            self.sync.write(self.voce(f"voce {indice}" + "z" * 150))
+
+        class Caduta(HermesConLimite):
+            """Un bridge su cui cade la connessione al primo lotto, poi torna."""
+
+            def __init__(self):
+                super().__init__(max_bytes=10 ** 9)
+                self.chiamate = 0
+                self.giu = True
+
+            def import_entries(self, entries):
+                self.chiamate += 1
+                if self.giu and self.chiamate == 1:
+                    super().import_entries(entries)  # il primo lotto passa…
+                    raise HermesMemoryError("finto: connessione caduta a metà")
+                return super().import_entries(entries)
+
+        caduto = Caduta()
+        self.sync.client = caduto
+        self.sync.batch_bytes = 600
+        esito = self.sync.flush(force=True)
+        self.assertFalse(esito["ok"])
+        self.assertEqual(caduto.chiamate, 1, "ci si è fermati al primo errore di trasporto")
+        self.assertGreater(self.outbox.count(), 0)
+        # Bridge di nuovo su: la coda si svuota tutta.
+        caduto.giu = False
+        esito = self.sync.flush(force=True)
+        self.assertTrue(esito["ok"])
+        self.assertEqual(self.outbox.count(), 0)
+
+
 class LetturaTests(BaseSync):
 
     def test_le_voci_arrivano_da_hermes_quando_risponde(self):
@@ -397,6 +506,13 @@ class CostruzioneTests(unittest.TestCase):
                             memory_file=str(self.cartella / "memory.json.gz"))
         self.assertEqual(Path(sync.outbox.path).parent, self.cartella)
         self.assertEqual(Path(sync.mirror.path), self.cartella / "memory.json.gz")
+
+    def test_la_misura_del_lotto_si_legge_dall_ambiente(self):
+        with unittest.mock.patch.dict(os.environ,
+                                      {"MEMORY_SYNC_BATCH_BYTES": "123456"}, clear=False):
+            sync = from_env(FintoHermes(), log=None,
+                            memory_file=str(self.cartella / "memory.json.gz"))
+        self.assertEqual(sync.batch_bytes, 123456)
 
 
 class CablaggioControlPlaneTests(unittest.TestCase):
