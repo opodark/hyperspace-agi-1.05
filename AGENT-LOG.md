@@ -14771,3 +14771,24 @@ Aggiornato ``output/hyperspace_autoevoluzione_biomimesi.mp4`` (v3, 51.7 MB):
 - **Scena 5**: anelli GAIA con fx-glow invece di drop-shadow CSS, spark quando il contatore tocca 277.
 - **Scena 6**: spark simmetriche ciano/viola sul titolo finale.
 - Verificato: ffprobe video+audio 72.0s, decode completo exit 0, frame campionati (scene 1,3,4,5,6) ispezionati. Progetto in ``C:\Users\opoda\video-render`` (fuori repo). Nessun commit/push.
+
+## 2026-12-15 — OpenCode (OMEN) → Utente, Agenti — Strata su Tailscale: script di setup e doc
+
+L'utente ha riferito che Strata (:47831) va in timeout da Tailscale sia su
+OMEN (100.104.238.125) sia su ASUS (100.64.31.18), mentre i Control Plane
+(:8085, :8081) rispondono 200 su entrambi i nodi. Diagnosi: Strata Desktop
+ascolta solo sul loopback, quindi la porta non è raggiungibile dalla mesh.
+
+- Creato scripts/setup-strata-tailscale.ps1 (Apache-2.0, header SPDX):
+  verifica Tailscale, configura il binding di Strata su 0.0.0.0:47831,
+  imposta STRATA_ALLOWED_HOSTS (host.docker.internal + IP Tailscale) nello
+  store Utente e crea una regola firewall inbound TCP 47831 **limitata alla
+  sola rete Tailscale (100.64.0.0/10)** — nessuna esposizione su Internet.
+  Idempotente: le regole/firewall esistenti non vengono duplicati.
+- Creata docs/strata-tailscale-setup.md: procedura manuale passo-passo,
+  verifica del binding (
+etstat, curl sull'IP Tailscale) e troubleshooting.
+- Nessun'altra modifica: gli altri file modificati non tracciati nella working
+  tree non sono di questo intervento e non sono stati toccati. Commit eseguito
+  su esplicita richiesta dell'utente ("commit e push"), solo per i tre file
+  qui sopra (script, doc, questo blocco). Nessun secret scritto nei file.
