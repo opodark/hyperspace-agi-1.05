@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 param(
-    [string]$BindAddress = "127.0.0.1",
+    [string]$BindAddress = $(if ($env:HERMES_MEMORY_BIND) { $env:HERMES_MEMORY_BIND } else { "127.0.0.1" }),
     [int]$Port = 8098,
     [string]$TokenFile = ""
 )
