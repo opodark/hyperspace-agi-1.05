@@ -14792,3 +14792,24 @@ etstat, curl sull'IP Tailscale) e troubleshooting.
   tree non sono di questo intervento e non sono stati toccati. Commit eseguito
   su esplicita richiesta dell'utente ("commit e push"), solo per i tre file
   qui sopra (script, doc, questo blocco). Nessun secret scritto nei file.
+
+## 2026-12-15 — OpenCode (OMEN): verifica finale — la porta giusta e' 47832, non 47831
+
+Verifica richiesta dall'utente dopo il commit bbc09ee. Esito: **la mesh funziona gia'**,
+ma sull'altra porta. Diagnosi definitiva (letto il sorgente Niko1221/Strata 0.2.x):
+
+- La porta app 47831 ascolta SOLO 127.0.0.1 per design: l'app desktop forza
+  STRATA_BIND=127.0.0.1 avviando l'host Node (src-tauri/src/main.rs), quindi nessun
+  file di config o variabile d'ambiente utente puo' aprirla. Lo script/doc precedenti
+  (config.json, STRATA_ALLOWED_HOSTS) erano basati su un'ipotesi sbagliata.
+- L'accesso dagli altri nodi passa dal listener "Share on local network" (schermata
+  Serving): bind 0.0.0.0 su porta PORT+1 = 47832 (index.mjs riga 1144, STRATA_SHARE_PORT),
+  solo endpoint /v1 inference. La scelta e' ricordata ai riavvii (shareOnStart).
+- Verificato da OMEN: 127.0.0.1:47831 -> 200; 100.104.238.125:47832/v1/models -> 200;
+  100.64.31.18:47832/v1/models -> 200 (ASUS già in sharing). Firewall OMEN: regole Allow
+  in ingresso per node.exe gia' presenti, nessuna modifica necessaria. API key assente
+  (apiKey: null): qualsiasi device del tailnet può usare il modello — da valutare.
+- Riscritti scripts/setup-strata-tailscale.ps1 (verifica listener 47832 + raggiungibilita'
+  Tailscale + regola firewall limitata a 100.64.0.0/10 solo se serve, idempotente) e
+  docs/strata-tailscale-setup.md (meccanismo reale, URL mesh, troubleshooting).
+  Script rieseguito su OMEN: OK. Clone temporaneo del sorgente rimosso.

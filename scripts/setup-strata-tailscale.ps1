@@ -1,111 +1,97 @@
 # SPDX-License-Identifier: Apache-2.0
-# Setup Strata per accesso via Tailscale (ASUS e OMEN).
-# Espone Strata Desktop (:47831) sulla rete Tailscale: binding su tutte le
-# interfacce, STRATA_ALLOWED_HOSTS e regola firewall limitata a 100.64.0.0/10
-# (mai su Internet). Esegui questo script su OGNI nodo Windows che deve
-# esporre Strata, come Amministratore:
+# Verifica/setup Strata per accesso via Tailscale (ASUS e OMEN).
+#
+# Come funziona Strata Desktop (verificato sul sorgente, Niko1221/Strata 0.2.x):
+# - La porta dell'app (default 47831) ascolta SOLO su 127.0.0.1: l'app desktop
+#   forza STRATA_BIND=127.0.0.1 avviando l'host Node (src-tauri/src/main.rs),
+#   quindi NON si puo' widenare da ambiente o file di config.
+# - L'accesso dagli altri dispositivi passa dal listener "Share on local
+#   network" (schermata Serving dell'app): bind 0.0.0.0 sulla porta PORT+1
+#   (default 47832, variabile STRATA_SHARE_PORT; app/host/server/index.mjs
+#   riga 1144), servono solo /v1/models, /v1/chat/completions, /v1/messages,
+#   /v1/responses. La scelta survive ai riavvii (shareOnStart).
+# - Il firewall deve allowing in ingresso TCP verso la porta di sharing dalla
+#   sola rete Tailscale (100.64.0.0/10), mai su Internet.
+#
+# Uso (su OGNI nodo Windows):
 #   powershell -ExecutionPolicy Bypass -File scripts\setup-strata-tailscale.ps1
+#   (la verifica funziona anche senza admin; la regola firewall richiede admin)
 # Documentazione: docs/strata-tailscale-setup.md
 
-Write-Host "=== Setup Strata Tailscale ===" -ForegroundColor Cyan
+[CmdletBinding()]
+param(
+    [int]$SharePort = 47832   # porta di sharing Strata = porta app (47831) + 1
+)
 
-# 1. Verifica che Tailscale sia attivo
-$tailscaleIP = tailscale ip -4 2>$null
+Write-Host "=== Strata via Tailscale: verifica ===" -ForegroundColor Cyan
+
+# 1. Tailscale attivo?
+$tailscaleIP = (tailscale ip -4 2>$null | Select-Object -First 1)
 if (-not $tailscaleIP) {
-    Write-Host "ERRORE: Tailscale non è attivo o non ha un IP IPv4" -ForegroundColor Red
+    Write-Host "ERRORE: Tailscale non e' attivo o non ha un IP IPv4" -ForegroundColor Red
     exit 1
 }
-Write-Host "Tailscale IP: $tailscaleIP" -ForegroundColor Green
+Write-Host "Tailscale IP di questo nodo: $tailscaleIP" -ForegroundColor Green
 
-# 2. Configura Strata per ascoltare su 0.0.0.0 (tutte le interfacce)
-# Nota: Strata Desktop usa una variabile d'ambiente o file di config
-# Verifica se esiste già una configurazione
-$strataConfigPath = "$env:APPDATA\strata\config.json"
-if (Test-Path $strataConfigPath) {
-    Write-Host "Trovata config Strata in: $strataConfigPath" -ForegroundColor Yellow
-    
-    # Leggi la config esistente
-    $config = Get-Content $strataConfigPath -Raw | ConvertFrom-Json
-    
-    # Aggiorna il binding address
-    if ($config.PSObject.Properties.Name -contains "host") {
-        $config.host = "0.0.0.0"
-    } else {
-        $config | Add-Member -NotePropertyName "host" -NotePropertyValue "0.0.0.0" -Force
-    }
-    
-    if ($config.PSObject.Properties.Name -contains "port") {
-        # Mantieni la porta esistente (47831)
-    } else {
-        $config | Add-Member -NotePropertyName "port" -NotePropertyValue 47831 -Force
-    }
-    
-    # Salva la config
-    $config | ConvertTo-Json -Depth 10 | Set-Content $strataConfigPath
-    Write-Host "Config aggiornata: host=0.0.0.0, port=47831" -ForegroundColor Green
-} else {
-    Write-Host "ATTENZIONE: Config Strata non trovata in $strataConfigPath" -ForegroundColor Yellow
-    Write-Host "Potrebbe essere in un'altra posizione o usare variabili d'ambiente" -ForegroundColor Yellow
-}
+# 2. Il listener di sharing risponde in locale? (0.0.0.0:SharePort)
+$localOk = $false
+try {
+    $r = Invoke-WebRequest -Uri "http://127.0.0.1:$SharePort/v1/models" -TimeoutSec 6 -UseBasicParsing -ErrorAction Stop
+    $localOk = ($r.StatusCode -eq 200)
+} catch { }
 
-# 3. Imposta STRATA_ALLOWED_HOSTS per includere l'IP Tailscale
-$currentAllowedHosts = [Environment]::GetEnvironmentVariable("STRATA_ALLOWED_HOSTS", "User")
-if (-not $currentAllowedHosts) {
-    $currentAllowedHosts = ""
-}
-
-# Aggiungi host.docker.internal se non presente
-if ($currentAllowedHosts -notlike "*host.docker.internal*") {
-    if ($currentAllowedHosts) {
-        $currentAllowedHosts += ","
-    }
-    $currentAllowedHosts += "host.docker.internal"
-}
-
-# Aggiungi l'IP Tailscale
-if ($currentAllowedHosts -notlike "*$tailscaleIP*") {
-    $currentAllowedHosts += ",$tailscaleIP"
-}
-
-[Environment]::SetEnvironmentVariable("STRATA_ALLOWED_HOSTS", $currentAllowedHosts, "User")
-Write-Host "STRATA_ALLOWED_HOSTS impostato a: $currentAllowedHosts" -ForegroundColor Green
-
-# 4. Apri il firewall per la porta 47831 (solo dalla rete Tailscale)
-$ruleName = "Strata Tailscale 47831"
-$existingRule = Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue
-
-if ($existingRule) {
-    Write-Host "Regola firewall già esistente: $ruleName" -ForegroundColor Yellow
-} else {
-    # Crea regola per consentire connessioni dalla rete Tailscale (100.64.0.0/10)
-    New-NetFirewallRule -DisplayName $ruleName `
-        -Direction Inbound `
-        -Action Allow `
-        -Protocol TCP `
-        -LocalPort 47831 `
-        -RemoteAddress "100.64.0.0/10" `
-        -Profile Any `
-        -Description "Consente accesso Strata dalla rete Tailscale" | Out-Null
-    
-    Write-Host "Regola firewall creata: $ruleName (porta 47831, solo da 100.64.0.0/10)" -ForegroundColor Green
-}
-
-# 5. Verifica che Strata sia in esecuzione
-$strataProcess = Get-Process -Name "strata*" -ErrorAction SilentlyContinue
-if ($strataProcess) {
-    Write-Host "Strata è in esecuzione (PID: $($strataProcess.Id))" -ForegroundColor Green
+if (-not $localOk) {
     Write-Host ""
-    Write-Host "ORA RIAGGIorna Strata Desktop per applicare la nuova configurazione" -ForegroundColor Yellow
-    Write-Host "Oppure riavvia il processo con:" -ForegroundColor Yellow
-    Write-Host "  Stop-Process -Name 'strata*' -Force; Start-Process 'C:\Program Files\Strata\Strata.exe'" -ForegroundColor Cyan
-} else {
-    Write-Host "ATTENZIONE: Strata non sembra in esecuzione" -ForegroundColor Yellow
-    Write-Host "Avvia Strata Desktop manualmente dopo questo setup" -ForegroundColor Yellow
+    Write-Host "Il listener di sharing NON risponde su 127.0.0.1:$SharePort." -ForegroundColor Yellow
+    Write-Host "Attivalo da Strata Desktop: schermata Serving -> bottone"
+    Write-Host "\"Share on local network\" (la scelta viene ricordata ai riavvii)." -ForegroundColor Yellow
+    Write-Host "Poi ri-esegui questo script." -ForegroundColor Yellow
+    exit 2
+}
+Write-Host "Sharing Strata attivo in locale su 0.0.0.0:$SharePort" -ForegroundColor Green
+
+# 3. Raggiungibile via Tailscale?
+$tsOk = $false
+try {
+    $r = Invoke-WebRequest -Uri "http://${tailscaleIP}:$SharePort/v1/models" -TimeoutSec 6 -UseBasicParsing -ErrorAction Stop
+    $tsOk = ($r.StatusCode -eq 200)
+} catch { }
+
+if (-not $tsOk) {
+    Write-Host ""
+    Write-Host "Il listener risponde in locale ma NON via Tailscale: probabile firewall." -ForegroundColor Yellow
+    $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+    if ($isAdmin) {
+        $ruleName = "Strata Tailscale share $SharePort"
+        if (-not (Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue)) {
+            New-NetFirewallRule -DisplayName $ruleName `
+                -Direction Inbound -Action Allow -Protocol TCP `
+                -LocalPort $SharePort -RemoteAddress "100.64.0.0/10" -Profile Any `
+                -Description "Strata share API: solo rete Tailscale, mai Internet" | Out-Null
+            Write-Host "Regola firewall creata: $ruleName (TCP $SharePort, solo 100.64.0.0/10)" -ForegroundColor Green
+        } else {
+            Write-Host "Regola gia' presente: $ruleName" -ForegroundColor Yellow
+        }
+        try {
+            $r = Invoke-WebRequest -Uri "http://${tailscaleIP}:$SharePort/v1/models" -TimeoutSec 6 -UseBasicParsing -ErrorAction Stop
+            $tsOk = ($r.StatusCode -eq 200)
+        } catch { }
+    } else {
+        Write-Host "Serve una shell da Amministratore per la regola firewall:" -ForegroundColor Yellow
+        Write-Host "  New-NetFirewallRule -DisplayName 'Strata Tailscale share $SharePort' -Direction Inbound -Action Allow -Protocol TCP -LocalPort $SharePort -RemoteAddress '100.64.0.0/10' -Profile Any" -ForegroundColor Gray
+    }
 }
 
+# 4. Esito
 Write-Host ""
-Write-Host "=== Setup completato ===" -ForegroundColor Cyan
-Write-Host "Dopo il riavvio di Strata, verifica con:" -ForegroundColor White
-Write-Host "  curl http://$tailscaleIP`:47831/v1/models" -ForegroundColor Gray
-Write-Host ""
-Write-Host "Se risponde, la mesh può usare Strata su questo nodo." -ForegroundColor Green
+if ($tsOk) {
+    Write-Host "=== OK: Strata raggiungibile dalla mesh ===" -ForegroundColor Green
+    Write-Host "URL per gli altri nodi: http://${tailscaleIP}:$SharePort/v1" -ForegroundColor White
+    Write-Host "Endpoint: /v1/models, /v1/chat/completions, /v1/messages, /v1/responses" -ForegroundColor Gray
+    Write-Host "Nota: senza API key (Serving -> Set key) qualsiasi dispositivo del" -ForegroundColor DarkYellow
+    Write-Host "tailnet puo' usare il modello. La porta $(( $SharePort - 1 )) (porta app) resta loopback-only per design." -ForegroundColor DarkYellow
+} else {
+    Write-Host "=== NON ancora raggiungibile via Tailscale ===" -ForegroundColor Red
+    Write-Host "Verifica: Get-NetTCPConnection -State Listen -LocalPort $SharePort (deve mostrare 0.0.0.0)" -ForegroundColor Gray
+    exit 3
+}
