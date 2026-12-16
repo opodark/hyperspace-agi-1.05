@@ -365,11 +365,11 @@ def _execute_via_local_cp(
 ) -> Dict[str, Any]:
     """Esegue il prompt sul Control Plane locale (/v1/chat/completions -> nodo Strata/Mesh).
     Di default usa think=False (disabilita la catena reasoning_content illimitata di Qwen4
-    che supera i timeout) e max_tokens=2048 (configurabili via ALLNIGHT_STRATA_THINK e
+    che supera i timeout) e max_tokens=8192 (configurabili via ALLNIGHT_STRATA_THINK e
     ALLNIGHT_STRATA_MAX_TOKENS), lasciando al prompt eventuali tag <think> concisi."""
     resolved_model = _local_active_model(model)
-    eff_timeout = max(timeout, int(os.getenv("ALLNIGHT_STRATA_TIMEOUT", "300")))
-    default_max_tok = int(os.getenv("ALLNIGHT_STRATA_MAX_TOKENS", "2048"))
+    eff_timeout = max(timeout, int(os.getenv("ALLNIGHT_STRATA_TIMEOUT", "1200")))
+    default_max_tok = int(os.getenv("ALLNIGHT_STRATA_MAX_TOKENS", "8192"))
     max_tok = min(num_predict, default_max_tok) if num_predict is not None else default_max_tok
     use_think = os.getenv("ALLNIGHT_STRATA_THINK", "false").strip().lower() in ("1", "true", "yes")
     t0 = time.perf_counter()
