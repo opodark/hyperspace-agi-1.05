@@ -60,13 +60,15 @@ def _mission_model_for(role):
     return MISSION_MODEL
 
 
-def _mission_inference_base() -> str:
-    """Base URL delle chiamate di inferenza della missione (planner/worker/verifier).
+def _mission_inference_base(role="worker") -> str:
+    """Base URL della missione, separando esecutore e revisore.
 
-    Default invariato: l'Ollama del control-plane (`advanced_config["ollama"]["url"]`).
-    `MISSION_INFERENCE_URL`, se impostata, devia la sola missione su un altro backend
-    OpenAI-compatibile.
+    Il planner/worker usa ``MISSION_WORKER_URL`` (ASUS); verifier/reviewer usa
+    ``MISSION_REVIEWER_URL`` (OMEN). Il fallback resta il backend configurato,
+    così la modalità precedente continua a funzionare quando le variabili non
+    sono impostate.
     """
+    role = str(role or "worker").strip().lower()
     advanced_url = "http://host.docker.internal:11434"
     cfg = None
     try:
@@ -81,11 +83,15 @@ def _mission_inference_base() -> str:
             pass
     if isinstance(cfg, dict):
         advanced_url = cfg.get("ollama", {}).get("url", advanced_url)
-    base = MISSION_INFERENCE_URL or advanced_url
+    worker_url = os.getenv("MISSION_WORKER_URL", "").strip()
+    reviewer_url = os.getenv("MISSION_REVIEWER_URL", "").strip()
+    role_url = reviewer_url if role in {"verifier", "reviewer", "tester"} else worker_url
+    base = role_url or MISSION_INFERENCE_URL or advanced_url
     return base.rstrip("/")
 
 
-def _mission_llm(prompt, model, temperature=0.2, system="", mission=None, execution=None):
+def _mission_llm(prompt, model, temperature=0.2, system="", mission=None, execution=None,
+                 role="worker"):
     """Una singola completion, senza tool. Non solleva mai: il loop tollera il vuoto."""
     from shared.tool_runtime import Invocation
     from shared.mission_policy import effective_budget
@@ -102,7 +108,7 @@ def _mission_llm(prompt, model, temperature=0.2, system="", mission=None, execut
     try:
         data = execution.model_payload(data)
         try:
-            response = _call_ollama(_mission_inference_base(), data, sign=False)
+            response = _call_ollama(_mission_inference_base(role), data, sign=False)
         except Exception:
             execution.model_failed(data)
             raise
@@ -689,7 +695,7 @@ def _mission_worker(task, mission):
             if prefix:
                 data["messages"][0]["content"] = prefix + system
             response = _run_tool_loop(
-                data, _mission_inference_base(),
+                data, _mission_inference_base(role),
                 max_iterations=int(manifest.get("max_iterations", 6)), sign=False,
                 builtin_tools=tools, execution=execution)
             if isinstance(response, dict) and response.get("error"):
@@ -830,7 +836,7 @@ def _mission_verify(scope, mission, task=None, outcome=None):
         payload = _mission_json(_mission_llm(
             prompt, MISSION_MODEL, temperature=0.0,
             system=prefix + "You are a strict verifier. You never execute code and never approve a change.",
-            mission=mission))
+            mission=mission, role="verifier"))
         verdict = str(payload.get("verdict", "")).strip().lower()
         if verdict not in {"pass", "retry", "replan", "fail"}:
             verdict = "retry" if scope == "task" else "fail"

@@ -106,8 +106,16 @@ def _direct_backend() -> str:
     return (getattr(_cp_config, "INFERENCE_BACKEND", "") or os.getenv("INFERENCE_BACKEND", "ollama")).strip().lower()
 
 
-def _direct_headers() -> dict:
-    api_key = (getattr(_cp_config, "STRATA_API_KEY", "") or os.getenv("STRATA_API_KEY", "")).strip()
+def _direct_headers(endpoint: str = "") -> dict:
+    # Worker e reviewer possono essere due istanze Strata con chiavi diverse.
+    # La selezione è per endpoint e le chiavi restano esclusivamente in env.
+    endpoint = str(endpoint or "").lower()
+    if "100.104.238.125" in endpoint or "reviewer" in endpoint:
+        api_key = os.getenv("STRATA_REVIEWER_API_KEY", "").strip()
+    else:
+        api_key = os.getenv("STRATA_WORKER_API_KEY", "").strip()
+    if not api_key:
+        api_key = (getattr(_cp_config, "STRATA_API_KEY", "") or os.getenv("STRATA_API_KEY", "")).strip()
     if _direct_backend() == "strata" and api_key:
         return {"Authorization": f"Bearer {api_key}"}
     return {}
@@ -159,7 +167,7 @@ def _call_ollama_one(ollama_base: str, payload: dict, sign: bool = False, node_i
                               timeout=_inference_timeout(payload.get("model", "")))
         else:
             direct_payload = _prepare_direct_payload(payload)
-            direct_headers = _direct_headers()
+            direct_headers = _direct_headers(ollama_base)
             kwargs = {"json": direct_payload, "timeout": _inference_timeout(direct_payload.get("model", ""))}
             if direct_headers:
                 kwargs["headers"] = direct_headers

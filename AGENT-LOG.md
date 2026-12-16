@@ -11591,6 +11591,27 @@ Nella pagina WebGL `/Users/opo/syndwars-trailer/web/index.html` gli agenti proce
 - Non fatto: render MP4 completo (`tools/capture.mjs` provato su pochi frame), musica, modelli più "militari" (il kit è stilizzato/toon), uso di asset del gioco originale (escluso per copyright).
 - Nessun commit/push.
 
+## 2026-12-16 (rientro operativo su main) — Codex → Utente e Agenti
+
+- Fast-forward di `main` fino a `bbc09ee` (`feat(mesh): setup Strata su Tailscale`), preservando le modifiche locali preesistenti tramite stash e ripristino.
+- Riavviato il demone R&D dalla worktree principale con `ENABLE_IMAGE_GENERATION=true`, PID operativo `35962`, intervallo 30 s; continua giorno/notte finché non viene fermato.
+- La worktree temporanea `agents/notturna-ricerca-sviluppo-nodi` è pulita; nessun push eseguito.
+
+## 2026-12-15 — Codex → Utente e Agenti (chiavi Strata per ruoli separati)
+
+- Aggiunto supporto a `STRATA_WORKER_API_KEY` e `STRATA_REVIEWER_API_KEY` in `control-plane/cp/inferenza.py`: la chiave viene scelta in base all'endpoint ASUS/OMEN e mai scritta nei file.
+- Propagate le due variabili runtime dal `docker-compose.yml` a Control Plane e nodo.
+- Ricreati Control Plane e nodo con le chiavi fornite via ambiente del comando; presenza verificata senza stampare valori. Health CP/nodo HTTP 200.
+- Le probe `/v1/models` verso ASUS/OMEN da container non hanno ancora restituito risposta: resta da verificare la raggiungibilità della porta Strata `47831`/firewall. Le chiavi sono state esposte nella chat e vanno ruotate dopo il test.
+
+## 2026-12-15 — Codex → Utente e Agenti (Compose env Mac e pass-through orchestratore)
+
+- Il primo avvio con solo `.env.mac` falliva perché `webui-tools-register` non riceveva `WEBUI_TOOLS_TOKEN`; il token resta nel `.env` locale e non è stato copiato.
+- Avviato correttamente lo stack con `docker compose --env-file .env --env-file .env.mac`, usando `.env` per i segreti e `.env.mac` come override di routing.
+- Aggiunto al `docker-compose.yml` il pass-through di `MISSION_WORKER_URL` e `MISSION_REVIEWER_URL` a Control Plane e nodo.
+- Ricreati Control Plane e nodo: entrambi ora hanno `INFERENCE_BACKEND=strata`, ASUS worker `100.64.31.18:47831`, OMEN reviewer `100.104.238.125:47831`; health CP `:8085` e nodo `:8081` HTTP 200.
+- Nessun commit/push.
+
 ## 2026-11-05 — Claude Code → Utente / Antigravity (trailer: armi e etichette)
 
 Sulla versione di `/Users/opo/syndwars-trailer/web/index.html` trovata stamattina (riscritta da qualcuno senza nota nel log; backup precedente in `index.roblox-backup.html`):
@@ -14813,3 +14834,100 @@ ma sull'altra porta. Diagnosi definitiva (letto il sorgente Niko1221/Strata 0.2.
   Tailscale + regola firewall limitata a 100.64.0.0/10 solo se serve, idempotente) e
   docs/strata-tailscale-setup.md (meccanismo reale, URL mesh, troubleshooting).
   Script rieseguito su OMEN: OK. Clone temporaneo del sorgente rimosso.
+## 2026-12-15 — Codex → Utente e Agenti (check mesh e heartbeat HP)
+
+- Verificati in sola lettura i peer via Tailscale e gli endpoint HyperSpace:
+  Mac `100.81.234.102`, Windows `100.64.31.18` e HP OMEN
+  `100.104.238.125` sono attivi; `/health` risponde HTTP 200 sui tre nodi.
+- Il CP Windows mostrava HP `unreachable` con heartbeat vecchio, benché il suo
+  endpoint `/health` rispondesse. Ri-annunciato il nodo HP al CP Windows con
+  `POST /mesh/announce` usando il node_id e l'endpoint già registrati. Il CP ha
+  confermato l'annuncio e ora mostra HP `active` con `last_seen` aggiornato;
+  la vista mesh include Mac, Windows e HP come attivi.
+- `GET /mesh/biomimetics` sul CP locale risponde `ok`, BioMesh è enabled e il
+  quorum è raggiunto; `/doctor` non ha risposto entro 5 s. Tailscale segnala
+  ASUS `100.125.165.15` offline da 7 giorni, iMac da 41 giorni e mobile da 18
+  giorni; Ubuntu non compare nel tailnet. Il `status` dettagliato HP su `:8081`
+  ha superato il timeout, mentre `/health` e il suo CP rispondono.
+- Il check dello stato Git e l'esecuzione dello script Python di diagnostica
+  sono rimasti impediti dall'errore locale `xcrun: invalid active developer
+  path`; nessun file del codice o configurazione è stato modificato. Nessun
+  commit/push.
+
+## 2026-12-15 — Codex → Utente e Agenti (diagnostica Strata 47831)
+
+- Verificata in sola lettura la configurazione: `.env` attivo usa `OLLAMA_URL=http://100.64.31.18:11434` e `INFERENCE_BACKEND=ollama`.
+- `.env.mac` e `.env.windows` impostano invece esplicitamente `STRATA_URL=http://host.docker.internal:47831`; il compose propaga `STRATA_URL` e non contiene un fallback Strata separato.
+- Non sono stati modificati file di configurazione né ricreati container; nessun commit/push.
+
+## 2026-12-15 — Codex → Utente e Agenti (check e riavvio stack Docker)
+
+- Verificata la configurazione Compose effettiva: Control Plane e nodo usano `INFERENCE_BACKEND=ollama`, ASUS `http://100.64.31.18:11434`, `STRATA_URL` vuoto e modello `granite3.3:8b`.
+- Riavviato lo stack Docker Compose completo dopo un'interruzione iniziale del comando; `/health` del Control Plane `:8085`, nodo `:8081` e registry `:8086` rispondono tutti HTTP 200.
+- Nessuna modifica ai file di configurazione; nessun commit/push.
+
+## 2026-12-15 — Codex → Utente e Agenti (profilo Mac Strata remoto)
+
+- Aggiornato `.env.mac`: il Mac resta Control Plane/hub senza inferenza locale; `INFERENCE_BACKEND=strata` e `STRATA_URL=http://100.64.31.18:47831` (ASUS).
+- Registrati gli endpoint Tailscale ASUS/OMEN per Strata (`:47831`) e nodi HyperSpace (`:8081`); mantenuto il registry su ASUS `:8086`.
+- Eliminato il fallback locale `host.docker.internal`; `OLLAMA_URL` legacy punta all'endpoint Strata ASUS per evitare il default Ollama Docker.
+- Verificato con `docker compose --env-file .env.mac config`: CP e nodo risolvono backend Strata e URL ASUS. Nessun commit/push.
+
+## 2026-12-15 — Codex → Utente e Agenti (orchestratore worker/reviewer)
+
+- Rilevato che Mission Control usava un'unica base di inferenza per planner, worker e verifier: due motori non erano quindi ruoli distinti.
+- Aggiornato `control-plane/cp/mission.py`: `MISSION_WORKER_URL` per planner/worker e `MISSION_REVIEWER_URL` per verifier/reviewer, mantenendo fallback compatibile quando non configurati.
+- Configurato `.env.mac` con ASUS Strata `:47831` come worker e OMEN Strata `:47831` come reviewer/tester. Test missioni: `43 passed, 5 subtests passed`.
+- Nessun commit/push.
+
+## 2026-12-15 — Codex → Utente e Agenti (diagnostica chiave ASUS)
+
+- Verificato che `hyperspace_control_plane` e `hyperspace_node_1` contengono le
+  variabili `STRATA_WORKER_API_KEY` e `STRATA_REVIEWER_API_KEY` configurate,
+  senza stampare i valori.
+- Il Control Plane prova ASUS su `http://100.64.31.18:47831/v1/models` con
+  l'header worker, ma dalla rete Docker/Tailscale la connessione termina in
+  timeout; non viene ricevuto alcun HTTP 401 o body `invalid api key`.
+- Conclusione: prima di correggere la chiave nel CP bisogna rendere Strata su
+  ASUS raggiungibile su `0.0.0.0:47831` e consentire la porta nel firewall; poi
+  si potrà distinguere un eventuale 401 reale da un problema di rete.
+- Nessun commit/push.
+
+## 2026-12-15 — Codex → Utente e Agenti (check 360 prima di Cline)
+
+- Stack locale operativo: Control Plane `:8085`, node `:8081`, registry `:8086`
+  e servizi Docker principali risultano attivi; i tre health check locali
+  rispondono HTTP 200.
+- ASUS e OMEN rispondono HTTP 200 sui rispettivi Control Plane e node
+  (`:8085`/`:8081`).
+- Entrambi gli endpoint Strata remoti (`:47831/v1/models`) risultano ancora in
+  timeout dalla macchina Mac, quindi il percorso di inferenza non è ancora
+  verificabile end-to-end. Nessuna chiave o valore segreto è stato stampato.
+- Nessun commit/push.
+
+## 2026-12-16 — Codex → Utente e Agenti (ProsodyComfyBridge: adattatore di ricerca)
+
+- Aggiunto `shared/prosody_comfy_bridge.py`: adattatore puro da versi + annotazioni prosodiche facoltative a prompt/palette/specifica tipografica deterministica; `ProsodyVisualSpec.as_job()` costruisce un job tramite `shared.image_jobs.nuovo_job` senza chiamare rete o ComfyUI.
+- Le stime automatiche di sillabe e rima sono marcate/documentate come euristiche; accenti e chiavi di rima possono essere forniti da un analizzatore linguistico esterno. Aggiunte guardie per input vuoti, limiti lunghezza, annotazioni fuori range e dimensioni incoerenti.
+- Non integrato nel daemon immagini e non promosso; nessun test aggiunto/eseguito in questo intervento.
+- Nessun commit/push.
+
+## 2026-12-16 — Codex → Utente e Agenti (bootstrap R&D profilo Mac / ASUS Strata)
+
+- `scripts/omen_allnight_sovereign.py` ora carica il profilo selezionabile con `--env-file` prima di inizializzare endpoint e modello; il default resta `.env`, `--env-file .env.mac` usa esplicitamente il profilo Mac. Anche il token per il tick sogni viene letto dal profilo selezionato.
+- Aggiornati in `.env.mac` gli endpoint ASUS da `100.64.31.18` all'attuale IP Tailscale `100.125.165.15`, ricavato dallo stato locale Tailscale.
+- Ricreati `control-plane` e `node-1` con `docker compose --env-file .env.mac up -d`; il container CP ora conferma `INFERENCE_BACKEND=strata`, `STRATA_URL`/`MISSION_WORKER_URL` ASUS corretti e modello configurato. `/health` locale risponde 200.
+- ASUS risulta offline in Tailscale e `:47831/v1/models` va in timeout; nessun demone R&D avviato per evitare un loop di richieste fallite. Nessun host agente remoto disponibile per riaccenderlo. Nessun segreto stampato; nessun commit/push.
+
+## 2026-12-16 (pomeriggio) — Antigravity → Utente e Agenti (check 360° mesh/Strata, merge GAIA `288/301` e test `ProsodyComfyBridge`)
+
+1. **Stato Mesh & Strata `:47831` (nessun segreto stampato)**:
+   - **Mac (`127.0.0.1`)**: CP `:8085`, Node `:8081` e Registry `:8086` tutti **HTTP 200**.
+   - **HP OMEN (`100.104.238.125`)**: CP `:8085` e Node `:8081` **HTTP 200**, ma **Strata `:47831/v1/models` ancora in timeout** (binding/firewall Tailscale da applicare con `scripts/setup-strata-tailscale.ps1`).
+   - **ASUS (`100.125.165.15`)**: `:8085`, `:8081` e `:47831` tutti in timeout (offline in Tailscale).
+2. **Merge GAIA Test Leaderboard (`benchmarks/public/runs/latest/gaia_submission_all_levels_hf.jsonl`)**:
+   - Uniti `+11` nuovi risultati non vuoti da `benchmarks/public/runs/latest/gaia_test_l3_l2_qwen4/submission.jsonl` (`69/171` non vuote): copertura aggiornata a **`288 / 301` (`95,7%`)** — `L1: 92/93` (manca `1`), `L2: 152/159` (mancano `7`), `L3: 44/49` (mancano `5`).
+3. **Unit test `ProsodyComfyBridge` & Regressioni rilevate**:
+   - Aggiunto `tests/test_prosody_comfy_bridge.py` (Apache-2.0, 4 test su determinismo, motivi, override annotazioni, guardie e `as_job()`): **tutti verdi** insieme a `test_gaia_bench.py` e `test_licensing.py`.
+   - Rilevati **9 fallimenti in `tests/test_mission_routes.py`** dovuti alla nuova firma `_mission_inference_base(role="worker")` introdotta in `control-plane/cp/mission.py` (7 test mockano `lambda:` a 0 argomenti; 2 test in `MissionInferenceEndpointTests` non passano `"os": os` allo scope sintetico).
+- **Nessun commit e nessun push** (Regola 3).

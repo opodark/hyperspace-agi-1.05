@@ -1,0 +1,10 @@
+{
+  "base_url": "http://100.64.31.18:11434/v1/chat/completions",
+  "model": "hf.co/synthetic0x/Qwen4-35B-A3B-Heretic-GGUF:Q4_K_M",
+  "max_turns": 14,
+  "max_tokens": 4096,
+  "client_tools": true,
+  "allow_python": true,
+  "searxng_url": "http://100.64.31.18:8092",
+  "limit": null
+}

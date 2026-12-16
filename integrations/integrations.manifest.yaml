@@ -114,7 +114,7 @@ integrations:
     local_bin: ${REA_BIN:-/Users/opo/.npm-global/bin/rea}
     description: Superficie di analisi statica ed esame artefatti binari (Ghidra/Hopper/LLM)
     upstream_url: https://github.com/morluto/rea.git
-    pinned_ref: 7.0.0
+    pinned_ref: 7.1.0
     test_command: .venv/bin/python -m pytest tests/test_rea_surface.py -q
     auto_sync: true
   agency_agents:

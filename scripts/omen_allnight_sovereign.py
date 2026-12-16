@@ -43,6 +43,45 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+
+def _bootstrap_runtime_env() -> Path:
+    """Load the selected env profile before endpoint/model constants are read.
+
+    ``--env-file`` is pre-scanned because module-level routing configuration is
+    initialized before ``main()`` parses argparse. Explicit process variables
+    always win over the file, matching dotenv's non-overriding behavior.
+    """
+    selected = os.getenv("ALLNIGHT_ENV_FILE", "")
+    argv = sys.argv[1:]
+    for index, value in enumerate(argv):
+        if value.startswith("--env-file="):
+            selected = value.split("=", 1)[1]
+            break
+        if value == "--env-file" and index + 1 < len(argv):
+            selected = argv[index + 1]
+            break
+    path = Path(selected) if selected else ROOT / ".env"
+    if not path.is_absolute():
+        path = ROOT / path
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        lines = []
+    for line in lines:
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        key = key.strip()
+        value = value.split(" #", 1)[0].strip().strip('"').strip("'")
+        if key:
+            os.environ.setdefault(key, value)
+    os.environ.setdefault("ALLNIGHT_ENV_FILE", str(path))
+    return path
+
+
+_RUNTIME_ENV_FILE = _bootstrap_runtime_env()
+
 from shared.identity import generate_or_load_identity, make_request_headers
 from shared.universal_model_parser import CavemanEngine, UniversalModelParser
 from shared.codebase_journal import CodebaseJournal
@@ -822,7 +861,7 @@ def run_nightly_dreams() -> Dict[str, Any]:
     _log("DREAM", "Esecuzione sogni notturni & consolidamento identità...")
     t0 = time.perf_counter()
 
-    env_vals = leggi_env(ROOT / ".env")
+    env_vals = leggi_env(_RUNTIME_ENV_FILE)
     network_token = env_vals.get("NETWORK_ADMIN_TOKEN", "")
 
     # 3.1 Trigger Sogno Identità via Control Plane (Anna Persona Dream o Nightly Tick)
@@ -1095,10 +1134,9 @@ def get_nightly_status() -> Dict[str, Any]:
 
 
 def main():
-    for _ek, _ev in leggi_env(ROOT / ".env").items():
-        if _ev:
-            os.environ.setdefault(_ek, _ev)
     parser = argparse.ArgumentParser(description="Motore Notturno Sovrano per HP OMEN 16 & Mesh HyperSpace")
+    parser.add_argument("--env-file", default=str(_RUNTIME_ENV_FILE),
+                        help="Profilo env caricato prima del routing (default: .env)")
     parser.add_argument("--once", action="store_true", help="Esegui un singolo ciclo notturno completo")
     parser.add_argument("--daemon", action="store_true", help="Esegui in loop continuo per tutta la notte")
     parser.add_argument("--interval", type=int, default=300, help="Intervallo fra i cicli in secondi (default: 300s)")

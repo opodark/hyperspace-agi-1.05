@@ -596,7 +596,7 @@ class MissionWorkerFailureTests(unittest.TestCase):
             "advanced_config": {"ollama": {"url": "http://ollama.invalid"}},
             # L'endpoint di inferenza della missione è iniettato come gli altri
             # collaboratori: `_mission_worker` non deve cablare l'URL a mano.
-            "_mission_inference_base": lambda: "http://ollama.invalid",
+            "_mission_inference_base": lambda role="worker": "http://ollama.invalid",
         }
         exec(compile(module, "<mission-worker>", "exec"), namespace)
         return namespace["_mission_worker"]
@@ -812,14 +812,16 @@ class MissionInferenceEndpointTests(unittest.TestCase):
     """
 
     @staticmethod
-    def base(env_url, cp_url):
+    def base(env_url, cp_url, worker_url="", reviewer_url=""):
         tree = cp_source.albero()
         module = ast.Module(
             body=[node for node in tree.body
                   if isinstance(node, ast.FunctionDef)
                   and node.name == "_mission_inference_base"],
             type_ignores=[])
-        namespace = {"MISSION_INFERENCE_URL": env_url,
+        namespace = {"os": os, "MISSION_INFERENCE_URL": env_url,
+                     "MISSION_WORKER_URL": worker_url,
+                     "MISSION_REVIEWER_URL": reviewer_url,
                      "advanced_config": {"ollama": {"url": cp_url}}}
         exec(compile(module, "<mission-inference-base>", "exec"), namespace)
         return namespace["_mission_inference_base"]
@@ -831,6 +833,15 @@ class MissionInferenceEndpointTests(unittest.TestCase):
     def test_without_an_override_the_control_plane_ollama_is_used(self):
         base = self.base("", "http://host.docker.internal:11434/")
         self.assertEqual(base(), "http://host.docker.internal:11434")
+
+    def test_worker_and_reviewer_overrides_route_by_role(self):
+        base = self.base("", "http://ollama.invalid")
+        with unittest.mock.patch.dict(os.environ, {
+            "MISSION_WORKER_URL": "http://asus:47831/",
+            "MISSION_REVIEWER_URL": "http://omen:47831/",
+        }, clear=False):
+            self.assertEqual(base("worker"), "http://asus:47831")
+            self.assertEqual(base("reviewer"), "http://omen:47831")
 
     def test_the_worker_does_not_cable_the_endpoint_by_hand(self):
         """Solo `_mission_inference_base` conosce l'URL: il worker lo chiede."""
