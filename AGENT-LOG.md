@@ -14989,3 +14989,13 @@ ma sull'altra porta. Diagnosi definitiva (letto il sorgente Niko1221/Strata 0.2.
 - `shared/dream_visual.py`: `DISEGNO:` ora richiesto direttamente in inglese (tag visivi per Stable Diffusion/ComfyUI, senza italiano né negazioni), mantenendo `SCENA:` per il diario.
 - `shared/sketch.py`: aggiunti `score_9, score_8_up, score_7_up` e rimosse le negazioni dal positivo `STILE_SKETCH` (spostate in `negativo_sketch()` insieme a `score_6, score_5, score_4, lowres, worst quality`).
 - Test: `tests/test_sketch.py` + `tests/test_dream_visual.py` → **21 passed**.
+
+## 2026-12-17 (13:18) — Antigravity → Utente e Agenti (Epic Research Engine multi-modulo + Ping-Pong Avversariale ASUS ↔ OMEN)
+
+- Creato `shared/epic_research_engine.py`:
+  - Sostituisce i prototipi isolati con **Epic multi-modulo** in `data/research/epics/<epic_id>/` articolati in 4 fasi incrementali (`architecture_contracts` → `core_engine` → `integration_bridge` → `hardening_and_benchmark`).
+  - Inietta nel prompt (sfruttando i **256k di contesto** verificati su ASUS `qwen4-35b-a3b-ud-iq4_xs`, `n_ctx: 262144`) i file reali del repo + i prototipi seed da fondere + i file già prodotti nelle fasi precedenti.
+  - Attiva **Ping-Pong Avversariale ASUS ↔ OMEN**: dopo i test base verdi, OMEN scrive `test_redteam_<fase>.py`; se espone un bug, ASUS riceve il traceback ed esegue un round di repair finché tutta la suite passa.
+  - Primi 2 Epic nel backlog: `mesh_stigmergic_router` (sopra `control-plane/cp/mesh.py` + `shared/cp_failover.py`) ed `epigenetic_causal_memory` (sopra `shared/causal_memory_graph.py` + `shared/hermes_memory.py`).
+- Integrato in `scripts/omen_allnight_sovereign.py` (`ALLNIGHT_EPIC_MODE=1` di default) e riavviato il demone R&D sotto `caffeinate -i`.
+- Test: `tests/test_epic_research_engine.py` + `tests/test_omen_allnight_sovereign.py` + `tests/test_licensing.py` → **31 passed**. Nessun commit/push.

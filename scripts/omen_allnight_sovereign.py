@@ -368,7 +368,7 @@ def _get_cp_pool() -> ControlPlaneFailoverPool:
     global _CP_POOL
     with _CP_POOL_LOCK:
         if _CP_POOL is None:
-            urls = parse_cp_urls(LOCAL_CP_URL)
+            urls = parse_cp_urls(LOCAL_CP_URL, env_keys=("CP_FAILOVER_URLS",))
             _CP_POOL = ControlPlaneFailoverPool(urls)
         return _CP_POOL
 
@@ -1344,6 +1344,28 @@ def run_single_allnight_cycle() -> Dict[str, Any]:
         return {"dev": dev_res, "promote_parallel": promote_res}
 
     def step_research(state: RunState) -> Dict[str, Any]:
+        epic_mode = os.getenv("ALLNIGHT_EPIC_MODE", "1").strip().lower() in ("1", "true", "yes")
+        if epic_mode and _dual_engine_enabled():
+            from shared.epic_research_engine import EpicResearchEngine
+            _log("EPIC", "Avvio step Epic multi-modulo (ASUS 256k Architect + OMEN Red-Team avversariale)...", node="MESH-BALANCER")
+            epic_engine = EpicResearchEngine()
+            epic_rec = epic_engine.execute_next_epic_step(
+                primary_executor_fn=execute_omen_prompt,
+                reviewer_executor_fn=_peer_dev_executor,
+                log_fn=lambda msg: _log("EPIC", msg, node="PRIMARY-BRAIN"),
+            )
+            rt = epic_rec.get("redteam") or {}
+            _log(
+                "EPIC",
+                f"✓ Epic `{epic_rec.get('epic_id')}` fase `{epic_rec.get('phase')}`: "
+                f"status={epic_rec.get('status')} files={epic_rec.get('files_written')} "
+                f"tests={epic_rec.get('tests_passed')}/{epic_rec.get('tests_failed')} "
+                f"advanced={epic_rec.get('advanced')} redteam={rt.get('executed', False)} "
+                f"in {epic_rec.get('elapsed_s')}s",
+                node="PRIMARY-BRAIN",
+            )
+            return {"research": epic_rec, "epic": epic_rec}
+
         filone = ALLNIGHT_RESEARCH_PILLAR or "auto (rotazione pesata)"
         _log("RESEARCH", f"Approfondimento autonomo AGI, Coscienza Sintetica & Decision Models (filone: {filone})...")
         from shared.agi_research_engine import AGIResearchEngine
