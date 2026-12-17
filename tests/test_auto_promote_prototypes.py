@@ -187,6 +187,37 @@ class TestReviewGate(unittest.TestCase):
                 ap.run_auto_promotion(apply=False, min_nodes=10, executor=ex)
         self.assertEqual(calls, [])
 
+    def test_strict_review_rinvia_su_errore_senza_promuovere(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            (d / "proto_x_1.py").write_text(self.CODE)
+            with patch.object(ap, "PROTOTYPES_DIR", d), patch.object(ap, "STATE_FILE", d / "state.json"), \
+                 patch.object(ap, "PROMOTIONS_FILE", d / "none.jsonl"), \
+                 patch.object(ap, "SHARED_DIR", d), patch.object(ap, "TESTS_DIR", d), \
+                 patch("scripts.diagnostics.promote_research_prototype.PrototypePromoter.promote_single",
+                       lambda self, *a, **k: {"success": True, "evidence": {"tier": "verified"}}):
+                rep = ap.run_auto_promotion(
+                    apply=True, max_promotions=1, min_nodes=10,
+                    executor=lambda p, model, timeout: {"status": "error"},
+                    require_review_approval=True,
+                )
+            self.assertEqual(rep["promoted"], [])
+            self.assertEqual(rep["deferred_review"], ["proto_x_1.py"])
+            import json as _json
+            state = _json.loads((d / "state.json").read_text(encoding="utf-8"))
+            self.assertNotIn("proto_x_1.py", state["rejected"])
+
+    def test_min_test_methods_rifiuta_prototipi_con_pochi_test(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            (d / "proto_x_1.py").write_text(self.CODE)
+            with patch.object(ap, "PROTOTYPES_DIR", d), patch.object(ap, "STATE_FILE", d / "state.json"), \
+                 patch.object(ap, "PROMOTIONS_FILE", d / "none.jsonl"), \
+                 patch.object(ap, "SHARED_DIR", d), patch.object(ap, "TESTS_DIR", d):
+                rep = ap.run_auto_promotion(apply=False, max_promotions=1, min_nodes=10, min_test_methods=3)
+            self.assertEqual(rep["eligible"], [])
+            self.assertEqual(rep["static_rejected"], 1)
+
 
 class TestParseReviewVerdict(unittest.TestCase):
     def test_approva_e_rigetta_case_insensitive(self):

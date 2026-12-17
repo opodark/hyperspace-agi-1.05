@@ -238,6 +238,84 @@ class TestOmenAllnightSovereign(unittest.TestCase):
         req_arg = mock_urlopen.call_args[0][0]
         self.assertIn("100.64.31.18:11434", req_arg.full_url)
 
+    @patch("urllib.request.urlopen")
+    def test_execute_reviewer_prompt_routes_to_asus_strata(self, mock_urlopen):
+        allnight._STRATA_MODEL_CACHE.clear()
+        models_resp = MagicMock()
+        models_resp.read.return_value = json.dumps({
+            "data": [{"id": "qwen4-35b-a3b-ud-iq4_xs", "status": "loaded"}]
+        }).encode("utf-8")
+        models_resp.__enter__.return_value = models_resp
+
+        chat_resp = MagicMock()
+        chat_resp.read.return_value = json.dumps({
+            "choices": [{"message": {"content": "def ok():\n    return 42"}}],
+            "usage": {"completion_tokens": 12, "prompt_tokens": 20},
+        }).encode("utf-8")
+        chat_resp.__enter__.return_value = chat_resp
+        mock_urlopen.side_effect = [models_resp, chat_resp]
+
+        env = {
+            "INFERENCE_BACKEND": "strata",
+            "STRATA_URL": "http://100.104.238.125:47832",
+            "ASUS_STRATA_URL": "http://100.64.31.18:47832",
+            "ALLNIGHT_DUAL_ENGINE_PARALLEL": "1",
+        }
+        with patch.dict("os.environ", env, clear=False):
+            self.assertTrue(allnight._dual_engine_enabled())
+            res = allnight.execute_reviewer_prompt("Valida questo prototipo")
+
+        self.assertEqual(res["status"], "ok")
+        self.assertEqual(res["routed_via"], "ASUS_STRATA_DIRECT")
+        self.assertEqual(res["model"], "qwen4-35b-a3b-ud-iq4_xs")
+        self.assertIn("return 42", res["response"])
+        urls = [c[0][0].full_url for c in mock_urlopen.call_args_list]
+        self.assertEqual(urls[0], "http://100.64.31.18:47832/v1/models")
+        self.assertEqual(urls[1], "http://100.64.31.18:47832/v1/chat/completions")
+
+    @patch("scripts.omen_allnight_sovereign.execute_omen_prompt")
+    @patch("urllib.request.urlopen")
+    def test_execute_reviewer_prompt_falls_back_to_omen_when_asus_down(self, mock_urlopen, mock_omen):
+        allnight._STRATA_MODEL_CACHE.clear()
+        mock_urlopen.side_effect = OSError("ASUS offline")
+        mock_omen.return_value = {"status": "ok", "routed_via": "LOCAL_STRATA_CP", "response": "fallback"}
+
+        env = {
+            "INFERENCE_BACKEND": "strata",
+            "STRATA_URL": "http://100.104.238.125:47832",
+            "ASUS_STRATA_URL": "http://100.64.31.18:47832",
+        }
+        with patch.dict("os.environ", env, clear=False):
+            res = allnight.execute_reviewer_prompt("Test fallback")
+
+        self.assertEqual(res["routed_via"], "LOCAL_STRATA_CP")
+        mock_omen.assert_called_once()
+
+    @patch("scripts.omen_allnight_sovereign.execute_omen_prompt")
+    @patch("urllib.request.urlopen")
+    def test_execute_reviewer_prompt_no_fallback_opens_circuit_breaker(self, mock_urlopen, mock_omen):
+        allnight._STRATA_MODEL_CACHE.clear()
+        allnight._PEER_COOLDOWN_UNTIL.clear()
+        mock_urlopen.side_effect = OSError("502 Bad Gateway")
+
+        env = {
+            "INFERENCE_BACKEND": "strata",
+            "STRATA_URL": "http://100.64.31.18:47832",
+            "MISSION_REVIEWER_URL": "http://100.104.238.125:47832",
+        }
+        with patch.dict("os.environ", env, clear=False):
+            res = allnight.execute_reviewer_prompt("Task parallelo", allow_fallback=False)
+            self.assertEqual(res["status"], "error")
+            self.assertTrue(allnight._peer_in_cooldown("http://100.104.238.125:47832"))
+            mock_omen.assert_not_called()
+        allnight._PEER_COOLDOWN_UNTIL.clear()
+
+    def test_pick_next_dev_task_deduplicates_full_round(self):
+        allnight._DEV_TASK_BAG.clear()
+        n = len(allnight.AUTONOMOUS_DEV_TASKS)
+        picked = [allnight._pick_next_dev_task()["topic"] for _ in range(n)]
+        self.assertEqual(len(set(picked)), n)
+
 
 class TestPauseWindow(unittest.TestCase):
     def _at(self, hour):

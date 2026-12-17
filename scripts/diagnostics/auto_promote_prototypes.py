@@ -62,13 +62,59 @@ NO_TESTS = "nessun test incluso (serve generazione test)"
 REVIEW_MODEL = os.getenv("HYPERSPACE_REVIEW_MODEL", "flint-1.1:latest")
 
 
-def _review_prompt(code: str) -> str:
+def _shared_module_names() -> List[str]:
+    try:
+        return sorted(p.stem for p in SHARED_DIR.glob("*.py") if not p.name.startswith("_"))
+    except Exception:
+        return []
+
+
+def _count_real_test_methods(tree: ast.Module) -> int:
+    """Conta i metodi test_* nelle classi Test* che contengono almeno un'asserzione reale."""
+    count = 0
+    for node in tree.body:
+        if not (isinstance(node, ast.ClassDef) and node.name.startswith("Test")):
+            continue
+        for item in node.body:
+            if not (isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and item.name.startswith("test_")):
+                continue
+            has_assert = any(
+                isinstance(sub, ast.Assert)
+                or (
+                    isinstance(sub, ast.Call)
+                    and isinstance(sub.func, ast.Attribute)
+                    and sub.func.attr.startswith("assert")
+                )
+                for sub in ast.walk(item)
+            )
+            if has_assert:
+                count += 1
+    return count
+
+
+def _review_prompt(code: str, existing_modules: Optional[List[str]] = None) -> str:
+    mods_hint = ""
+    if existing_modules:
+        mods_hint = (
+            "Moduli gia' esistenti in shared/ (RIGETTA se il prototipo e' un doppione "
+            "concettuale o versione piu' povera di uno di questi): "
+            + ", ".join(existing_modules[:60])
+            + ".\n\n"
+        )
     return (
-        "Sei un revisore indipendente: NON hai scritto questo codice. Prima che venga "
-        "promosso in produzione, controlla se ha bug evidenti, logica sbagliata, o non fa "
-        "davvero quello che la docstring/i nomi dicono. Non limitarti a controllare se pytest "
-        "passa: quello e' gia' stato verificato. Rispondi SOLO con una prima riga che e' "
-        "esattamente APPROVA oppure RIGETTA, seguita da una riga con il motivo.\n\n"
+        "Sei un revisore senior indipendente: NON hai scritto questo codice. Prima che venga "
+        "promosso in produzione in shared/, fai una code review SEVERA. "
+        "Non limitarti a verificare che pytest passi (gia' verificato). "
+        "DEVI rispondere RIGETTA se rilevi anche UNO solo di questi difetti:\n"
+        "1. Codice giocattolo, stub, placeholder o euristiche banali (es. riempire testi con caratteri fissi, "
+        "dizionari hardcoded finti, formule banali vendute come algoritmi avanzati).\n"
+        "2. Duplicato concettuale o versione piu' povera di un modulo gia' esistente in shared/.\n"
+        "3. Bug reali di produzione: uso di time.monotonic() confrontato tra nodi remoti, strutture/liste "
+        "che crescono senza limite, race condition, o sicurezza basata solo su substring banali.\n"
+        "4. Test deboli o tautologici (es. assertIsInstance(x, bool) invece di verificare il valore atteso).\n"
+        "Rispondi SOLO con una prima riga che e' esattamente APPROVA oppure RIGETTA, "
+        "seguita da una riga concisa con il motivo tecnico.\n\n"
+        f"{mods_hint}"
         f"```python\n{code}\n```"
     )
 
@@ -116,8 +162,12 @@ def run_auto_promotion(
     executor: Optional[Any] = None,
     backfill: int = 3,
     budget_s: Optional[float] = None,
+    require_review_approval: Optional[bool] = None,
+    min_test_methods: int = 0,
 ) -> Dict[str, Any]:
     executor = executor if apply else None  # il recupero dei test modifica i prototipi: solo con --apply
+    if require_review_approval is None:
+        require_review_approval = os.environ.get("HYPERSPACE_PROMOTE_STRICT_REVIEW", "0").strip().lower() in ("1", "true", "yes")
     # Tetto di tempo: il passo non deve allungare il ciclo notturno oltre il necessario.
     budget_s = budget_s if budget_s is not None else float(os.environ.get("HYPERSPACE_PROMOTE_BUDGET_S", "300"))
     started = time.monotonic()
@@ -132,9 +182,11 @@ def run_auto_promotion(
     state.setdefault("backfill_attempts", {})
     promoted_already = _already_promoted()
     known_classes = _shared_class_names()
+    existing_modules = _shared_module_names()
     report: Dict[str, Any] = {
         "apply": apply, "scanned": 0, "static_rejected": 0, "tested": 0,
-        "eligible": [], "promoted": [], "rolled_back": [], "skipped_known": 0, "backfilled": 0,
+        "eligible": [], "promoted": [], "rolled_back": [], "deferred_review": [],
+        "skipped_known": 0, "backfilled": 0,
         "budget_s": budget_s, "time_exhausted": False,
     }
     needs_tests: List[Any] = []
@@ -157,6 +209,10 @@ def run_auto_promotion(
             reason = "nessuna classe pubblica"
         if not reason and not tests:
             reason = NO_TESTS
+        if not reason and min_test_methods > 0:
+            real_tests = _count_real_test_methods(tree)
+            if real_tests < min_test_methods:
+                reason = f"test insufficienti ({real_tests} metodi con asserzioni < {min_test_methods})"
         if reason == NO_TESTS and executor and state["backfill_attempts"].get(p.name, 0) < 2:
             needs_tests.append((sum(1 for _ in ast.walk(tree)), p, pub))
             continue
@@ -237,12 +293,25 @@ def run_auto_promotion(
         # asincrona, il costo di una chiamata in piu' e' irrilevante rispetto al rischio di
         # mandare in produzione codice con un difetto che il solo pytest non cattura.
         if executor:
-            review_res = executor(_review_prompt(path.read_text(encoding="utf-8")),
-                                   model=REVIEW_MODEL, timeout=int(max(30, min(120, remaining() / 2))))
+            review_res = executor(
+                _review_prompt(path.read_text(encoding="utf-8"), existing_modules=existing_modules),
+                model=REVIEW_MODEL,
+                timeout=int(max(30, min(120, remaining() / 2))),
+            )
             verdict = (_parse_review_verdict(review_res.get("response", ""))
                        if review_res.get("status") == "ok" else None)
             if verdict is False:
-                state["rejected"][path.name] = f"revisione indipendente ({REVIEW_MODEL}) ha rigettato il codice"
+                reason_line = ""
+                lines = [ln.strip() for ln in str(review_res.get("response", "")).splitlines() if ln.strip()]
+                if len(lines) > 1:
+                    reason_line = f": {lines[1][:120]}"
+                state["rejected"][path.name] = f"revisione indipendente ({REVIEW_MODEL}) ha rigettato il codice{reason_line}"
+                report["eligible"].remove(entry)
+                continue
+            if verdict is None and require_review_approval:
+                # Fail-closed: non promuovere al buio se il revisore e' in timeout/errore,
+                # ma NON marcare come rigettato permanente cosi' verra' riprovato al ciclo dopo.
+                report["deferred_review"].append(path.name)
                 report["eligible"].remove(entry)
                 continue
 

@@ -2622,6 +2622,7 @@ def omega_health():
         "memory_pending": memory_sync.pending() if _memory_effective_backend() == "hermes" else 0,
         "ttl_days": MEMORY_TTL_DAYS,
         "ts": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        **failover_health_fields(),
     })
 
 # ── MCP SERVER ────────────────────────────────────────────────────────────────
@@ -4797,6 +4798,10 @@ monta_responses(app)
 # Nessuna iniezione: il forge non chiama il modello, non tocca la rete e non ha
 # bisogno di nessuno stato del boot.
 monta_forge(app)
+
+# ── MONTAGGIO FAILOVER STANDBY (Mac -> ASUS / CP secondario) ─────────────────
+from cp.failover import monta_failover, failover_health_fields
+monta_failover(app, push_log=push_log)
 
 # ── MONTAGGIO DELLA MEMORIA ───────────────────────────────────────────────────
 # Nessuna iniezione: il negozio e' costruito dentro `cp/memoria.py`, che e' anche

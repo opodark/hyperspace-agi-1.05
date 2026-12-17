@@ -493,6 +493,10 @@ services:
       - ${COMFY_OUTPUT_DIR:-/Users/opo/ComfyUI-Shared/output}/HyperSpace:/app/anna-images:rw
       - /Users/opo/hyperspace_share:/app/hyperspace_share:rw
     environment:
+      CP_STANDBY_PRIMARY_URL: "${CP_STANDBY_PRIMARY_URL:-}"
+      CP_FAILOVER_CHECK_INTERVAL_S: "${CP_FAILOVER_CHECK_INTERVAL_S:-10}"
+      CP_FAILOVER_THRESHOLD_MISSES: "${CP_FAILOVER_THRESHOLD_MISSES:-3}"
+      CP_FAILOVER_RECOVERY_HITS: "${CP_FAILOVER_RECOVERY_HITS:-2}"
       PYTHONUNBUFFERED: "1"
       LIBRETRANSLATE_URL: ${LIBRETRANSLATE_URL:-http://libretranslate:5000}
       ENV_FILE_PATH:    /repo/.env
@@ -664,6 +668,8 @@ services:
       REGISTRY_URL: "http://registry:${REGISTRY_PORT:-8086}"
       REGISTRY_PUBLIC_URL: "${REGISTRY_PUBLIC_URL:-}"
       CONTROL_PLANE_URL: ${CONTROL_PLANE_URL:-http://control-plane:8085}
+      CONTROL_PLANE_URLS: "${CONTROL_PLANE_URLS:-}"
+      CP_FAILOVER_URLS: "${CP_FAILOVER_URLS:-}"
       HEARTBEAT_EVERY: "${HEARTBEAT_EVERY:-15}"
       PEER_MAX_AGE_S: "${PEER_MAX_AGE_S:-120}"
       NODE_TTL: "${NODE_TTL:-300}"

@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import concurrent.futures
 import datetime
 import json
 import os
@@ -34,8 +35,9 @@ import random
 import shutil
 import subprocess
 import sys
+import threading
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 import urllib.error
 import urllib.request
 
@@ -88,6 +90,7 @@ from shared.codebase_journal import CodebaseJournal
 from shared.harness_reflector import HarnessReflector
 from shared.dream_visual import build_dream_prompt, parse_dream, filtra_dream
 from shared.image_jobs import nuovo_job, workflow
+from shared.cp_failover import ControlPlaneFailoverPool, parse_cp_urls
 from shared.resumable_state_machine import (
     CheckpointStore,
     ResumableStateMachine,
@@ -357,13 +360,30 @@ def _local_active_model(requested: str) -> str:
     return requested or active
 
 
+_CP_POOL_LOCK = threading.Lock()
+_CP_POOL: Optional[ControlPlaneFailoverPool] = None
+
+
+def _get_cp_pool() -> ControlPlaneFailoverPool:
+    global _CP_POOL
+    with _CP_POOL_LOCK:
+        if _CP_POOL is None:
+            urls = parse_cp_urls(LOCAL_CP_URL)
+            _CP_POOL = ControlPlaneFailoverPool(urls)
+        return _CP_POOL
+
+
+def _active_cp_url() -> str:
+    return _get_cp_pool().active_url() or LOCAL_CP_URL
+
+
 def _execute_via_local_cp(
     prompt: str,
     model: str,
     timeout: int = 240,
     num_predict: Optional[int] = None,
 ) -> Dict[str, Any]:
-    """Esegue il prompt sul Control Plane locale (/v1/chat/completions -> nodo Strata/Mesh).
+    """Esegue il prompt sul Control Plane attivo (Mac locale con failover automatico su ASUS :8085).
     Di default usa think=False (disabilita la catena reasoning_content illimitata di Qwen4
     che supera i timeout) e max_tokens=8192 (configurabili via ALLNIGHT_STRATA_THINK e
     ALLNIGHT_STRATA_MAX_TOKENS), lasciando al prompt eventuali tag <think> concisi."""
@@ -372,14 +392,237 @@ def _execute_via_local_cp(
     default_max_tok = int(os.getenv("ALLNIGHT_STRATA_MAX_TOKENS", "8192"))
     max_tok = min(num_predict, default_max_tok) if num_predict is not None else default_max_tok
     use_think = os.getenv("ALLNIGHT_STRATA_THINK", "false").strip().lower() in ("1", "true", "yes")
+    pool = _get_cp_pool()
+    candidates = pool.ordered_candidates() or [LOCAL_CP_URL]
+    t0 = time.perf_counter()
+    last_exc: Optional[Exception] = None
+    for cp_base in candidates:
+        try:
+            _log_stream(
+                "ROUTING",
+                f"Inoltro prompt ({resolved_model}) verso Control Plane {cp_base} (timeout {eff_timeout}s, max_tokens {max_tok}, think={use_think})...",
+                node="PRIMARY-BRAIN",
+            )
+            cp_payload = json.dumps({
+                "model": resolved_model,
+                "messages": [{"role": "user", "content": prompt}],
+                "stream": False,
+                "think": use_think,
+                "max_tokens": max_tok,
+                "temperature": 0.1,
+            }).encode("utf-8")
+            cp_req = urllib.request.Request(
+                f"{cp_base}/v1/chat/completions",
+                data=cp_payload,
+                headers={
+                    "Content-Type": "application/json",
+                    "X-Hyperspace-Tools": "off",
+                },
+            )
+            with urllib.request.urlopen(cp_req, timeout=eff_timeout) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            pool.mark_ok(cp_base)
+            msg = ((data.get("choices") or [{}])[0] or {}).get("message") or {}
+            resp_str = str(msg.get("content") or "").strip()
+            thinking_str = str(msg.get("reasoning_content") or msg.get("reasoning") or msg.get("thinking") or "").strip()
+            if thinking_str and resp_str and "<think>" not in resp_str:
+                full_resp = f"<think>\n{thinking_str}\n</think>\n\n{resp_str}"
+            elif resp_str:
+                full_resp = resp_str
+            else:
+                full_resp = f"<think>\n{thinking_str}\n</think>" if thinking_str else ""
+            elapsed = round(time.perf_counter() - t0, 2)
+            usage = data.get("usage") or {}
+            timings = data.get("timings") or {}
+            tok_s = round(float(timings.get("predicted_per_second") or 0.0), 2)
+            if not tok_s and usage.get("completion_tokens") and elapsed > 0:
+                tok_s = round(float(usage["completion_tokens"]) / elapsed, 2)
+            return {
+                "status": "ok",
+                "model": resolved_model,
+                "elapsed_s": elapsed,
+                "response": full_resp,
+                "routed_via": "LOCAL_STRATA_CP" if cp_base == LOCAL_CP_URL else f"FAILOVER_CP:{cp_base}",
+                "tok_s": tok_s,
+                "eval_count": usage.get("completion_tokens", 0),
+                "prompt_eval_count": usage.get("prompt_tokens", 0),
+            }
+        except Exception as exc_cp:
+            last_exc = exc_cp
+            pool.mark_failed(cp_base)
+            _log_stream("ROUTING", f"Control Plane {cp_base} non ha risposto ({exc_cp})", node="PRIMARY-BRAIN")
+    elapsed = round(time.perf_counter() - t0, 2)
+    return {
+        "status": "error",
+        "model": resolved_model,
+        "elapsed_s": elapsed,
+        "routed_via": "LOCAL_STRATA_CP",
+        "error": f"LOCAL_STRATA_CP: {last_exc}",
+    }
+
+
+_STRATA_MODEL_CACHE_LOCK = threading.Lock()
+_STRATA_MODEL_CACHE: Dict[str, tuple[float, str]] = {}
+_COT_WRITE_LOCK = threading.Lock()
+_PEER_CB_LOCK = threading.Lock()
+_PEER_COOLDOWN_UNTIL: Dict[str, float] = {}
+_DEV_TASK_LOCK = threading.Lock()
+_DEV_TASK_BAG: List[Dict[str, str]] = []
+
+
+def _peer_in_cooldown(base_url: str) -> bool:
+    """True se il nodo peer è temporaneamente in cooldown dopo un 502/timeout/reset."""
+    with _PEER_CB_LOCK:
+        until = _PEER_COOLDOWN_UNTIL.get(base_url, 0.0)
+    return time.monotonic() < until
+
+
+def _mark_peer_failure(base_url: str, cooldown_s: Optional[float] = None) -> None:
+    cd = cooldown_s if cooldown_s is not None else float(os.getenv("ALLNIGHT_PEER_COOLDOWN_S", "180"))
+    with _PEER_CB_LOCK:
+        _PEER_COOLDOWN_UNTIL[base_url] = time.monotonic() + cd
+
+
+def _mark_peer_success(base_url: str) -> None:
+    with _PEER_CB_LOCK:
+        _PEER_COOLDOWN_UNTIL.pop(base_url, None)
+
+
+def _pick_next_dev_task() -> Dict[str, str]:
+    """Estrae un task DEV senza ripetizioni finché la lista non è esaurita (evita duplicati tra ASUS e OMEN)."""
+    with _DEV_TASK_LOCK:
+        if not _DEV_TASK_BAG:
+            _DEV_TASK_BAG.extend(AUTONOMOUS_DEV_TASKS)
+            random.shuffle(_DEV_TASK_BAG)
+        return _DEV_TASK_BAG.pop()
+
+
+def _reviewer_strata_url() -> str:
+    """Restituisce l'URL Strata del nodo secondario/reviewer se distinto dal primario (STRATA_URL)."""
+    primary = os.getenv("STRATA_URL", "").strip().rstrip("/")
+    for env_key in ("MISSION_REVIEWER_URL", "ASUS_STRATA_URL", "OMEN_STRATA_URL"):
+        cand = os.getenv(env_key, "").strip().rstrip("/")
+        if cand and cand != primary:
+            return cand
+    return ""
+
+
+def _reviewer_node_label(url: str = "") -> str:
+    """Etichetta leggibile del nodo secondario/reviewer per i log."""
+    target = (url or _reviewer_strata_url()).lower()
+    if "100.104.238.125" in target:
+        return "OMEN-STRATA"
+    if "100.64.31.18" in target:
+        return "ASUS-STRATA"
+    return "PEER-STRATA"
+
+
+def _resolve_strata_loaded_model(base_url: str, fallback: str = "") -> str:
+    """Interroga /v1/models sul nodo Strata per ottenere il modello effettivamente caricato (cache 60s)."""
+    now = time.monotonic()
+    with _STRATA_MODEL_CACHE_LOCK:
+        cached = _STRATA_MODEL_CACHE.get(base_url)
+        if cached and (now - cached[0]) < 60.0 and cached[1]:
+            return cached[1]
+    resolved = fallback
+    try:
+        headers: Dict[str, str] = {}
+        api_key = (
+            os.getenv("STRATA_REVIEWER_API_KEY", "").strip()
+            or os.getenv("STRATA_API_KEY", "").strip()
+        )
+        if api_key:
+            headers["Authorization"] = f"Bearer {api_key}"
+        req = urllib.request.Request(f"{base_url}/v1/models", headers=headers)
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        models = data.get("data") or []
+
+        def _is_loaded(item: Any) -> bool:
+            if not isinstance(item, dict) or not item.get("id"):
+                return False
+            st = item.get("status")
+            if isinstance(st, dict):
+                return str(st.get("value") or "").lower() == "loaded"
+            return str(st or "").lower() == "loaded"
+
+        loaded = [m.get("id") for m in models if _is_loaded(m)]
+        if loaded:
+            resolved = str(loaded[0])
+        elif models and isinstance(models[0], dict) and models[0].get("id"):
+            resolved = str(models[0]["id"])
+    except Exception:
+        pass
+    if resolved:
+        with _STRATA_MODEL_CACHE_LOCK:
+            _STRATA_MODEL_CACHE[base_url] = (now, resolved)
+    return resolved or _local_active_model(fallback)
+
+
+def _dual_engine_enabled() -> bool:
+    """True quando Strata è attivo e il secondo motore (ASUS) è configurato per lavoro parallelo."""
+    if os.getenv("INFERENCE_BACKEND", "").strip().lower() != "strata":
+        return False
+    if os.getenv("ALLNIGHT_DUAL_ENGINE_PARALLEL", "1").strip().lower() not in ("1", "true", "yes"):
+        return False
+    return bool(_reviewer_strata_url())
+
+
+def execute_reviewer_prompt(
+    prompt: str,
+    model: str = "",
+    timeout: int = 240,
+    num_predict: Optional[int] = None,
+    num_ctx: Optional[int] = None,
+    allow_fallback: bool = True,
+) -> Dict[str, Any]:
+    """Esegue un prompt sul motore Strata secondario/reviewer per validazione, promozione e lavoro parallelo.
+
+    - Se il peer è in cooldown (dopo 502/timeout/reset) o fallisce:
+      - con allow_fallback=True (es. review/promote): fa fallback su execute_omen_prompt.
+      - con allow_fallback=False (es. task paralleli DEV): ritorna status='skipped_peer_cooldown'
+        senza invadere lo slot single-slot del motore primario.
+    """
+    reviewer_url = _reviewer_strata_url()
+    if os.getenv("INFERENCE_BACKEND", "").strip().lower() != "strata" or not reviewer_url:
+        if not allow_fallback:
+            return {"status": "error", "routed_via": "PEER_UNCONFIGURED", "error": "peer Strata non configurato"}
+        return execute_omen_prompt(prompt, model=model or _local_active_model(""), timeout=timeout, num_predict=num_predict, num_ctx=num_ctx)
+
+    node_label = _reviewer_node_label(reviewer_url)
+    if _peer_in_cooldown(reviewer_url):
+        _log_stream(
+            f"ROUTING-{node_label}",
+            f"{node_label} in cooldown dopo errore recente: salto chiamata per non rallentare il primario.",
+            node=node_label,
+        )
+        if not allow_fallback:
+            return {"status": "error", "routed_via": f"{node_label.replace('-', '_')}_COOLDOWN", "error": "peer in cooldown"}
+        return execute_omen_prompt(prompt, model=model or _local_active_model(""), timeout=timeout, num_predict=num_predict, num_ctx=num_ctx)
+
+    resolved_model = _resolve_strata_loaded_model(
+        reviewer_url,
+        fallback=os.getenv("MISSION_REVIEWER_MODEL", "").strip() or model,
+    )
+    eff_timeout = max(timeout, int(os.getenv("ALLNIGHT_STRATA_TIMEOUT", "1200")))
+    default_max_tok = int(os.getenv("ALLNIGHT_STRATA_MAX_TOKENS", "8192"))
+    max_tok = min(num_predict, default_max_tok) if num_predict is not None else default_max_tok
+    use_think = os.getenv("ALLNIGHT_STRATA_THINK", "false").strip().lower() in ("1", "true", "yes")
     t0 = time.perf_counter()
     try:
         _log_stream(
-            "ROUTING",
-            f"Inoltro prompt ({resolved_model}) verso Control Plane locale {LOCAL_CP_URL} (timeout {eff_timeout}s, max_tokens {max_tok}, think={use_think})...",
-            node="PRIMARY-BRAIN",
+            f"ROUTING-{node_label}",
+            f"Inoltro prompt ({resolved_model}) verso {node_label} {reviewer_url} (timeout {eff_timeout}s, max_tokens {max_tok}, think={use_think})...",
+            node=node_label,
         )
-        cp_payload = json.dumps({
+        headers = {"Content-Type": "application/json"}
+        api_key = (
+            os.getenv("STRATA_REVIEWER_API_KEY", "").strip()
+            or os.getenv("STRATA_API_KEY", "").strip()
+        )
+        if api_key:
+            headers["Authorization"] = f"Bearer {api_key}"
+        payload = json.dumps({
             "model": resolved_model,
             "messages": [{"role": "user", "content": prompt}],
             "stream": False,
@@ -387,15 +630,12 @@ def _execute_via_local_cp(
             "max_tokens": max_tok,
             "temperature": 0.1,
         }).encode("utf-8")
-        cp_req = urllib.request.Request(
-            f"{LOCAL_CP_URL}/v1/chat/completions",
-            data=cp_payload,
-            headers={
-                "Content-Type": "application/json",
-                "X-Hyperspace-Tools": "off",
-            },
+        req = urllib.request.Request(
+            f"{reviewer_url}/v1/chat/completions",
+            data=payload,
+            headers=headers,
         )
-        with urllib.request.urlopen(cp_req, timeout=eff_timeout) as resp:
+        with urllib.request.urlopen(req, timeout=eff_timeout) as resp:
             data = json.loads(resp.read().decode("utf-8"))
         msg = ((data.get("choices") or [{}])[0] or {}).get("message") or {}
         resp_str = str(msg.get("content") or "").strip()
@@ -412,26 +652,38 @@ def _execute_via_local_cp(
         tok_s = round(float(timings.get("predicted_per_second") or 0.0), 2)
         if not tok_s and usage.get("completion_tokens") and elapsed > 0:
             tok_s = round(float(usage["completion_tokens"]) / elapsed, 2)
+        _mark_peer_success(reviewer_url)
         return {
             "status": "ok",
             "model": resolved_model,
             "elapsed_s": elapsed,
             "response": full_resp,
-            "routed_via": "LOCAL_STRATA_CP",
+            "routed_via": f"{node_label.replace('-', '_')}_DIRECT",
             "tok_s": tok_s,
             "eval_count": usage.get("completion_tokens", 0),
             "prompt_eval_count": usage.get("prompt_tokens", 0),
         }
-    except Exception as exc_cp:
-        elapsed = round(time.perf_counter() - t0, 2)
-        _log_stream("ROUTING", f"Control Plane locale non ha risposto ({exc_cp})", node="PRIMARY-BRAIN")
-        return {
-            "status": "error",
-            "model": resolved_model,
-            "elapsed_s": elapsed,
-            "routed_via": "LOCAL_STRATA_CP",
-            "error": f"LOCAL_STRATA_CP: {exc_cp}",
-        }
+    except Exception as exc_peer:
+        _mark_peer_failure(reviewer_url)
+        if not allow_fallback:
+            _log_stream(
+                f"ROUTING-{node_label}",
+                f"{node_label} ({reviewer_url}) non ha risposto ({exc_peer}): messo in cooldown 180s senza invadere il primario.",
+                node=node_label,
+            )
+            return {
+                "status": "error",
+                "model": resolved_model,
+                "elapsed_s": round(time.perf_counter() - t0, 2),
+                "routed_via": f"{node_label.replace('-', '_')}_DIRECT",
+                "error": f"{node_label}: {exc_peer}",
+            }
+        _log_stream(
+            f"ROUTING-{node_label}",
+            f"{node_label} ({reviewer_url}) non ha risposto ({exc_peer}): messo in cooldown e fallback su CP locale.",
+            node=node_label,
+        )
+        return execute_omen_prompt(prompt, model=model or resolved_model, timeout=timeout, num_predict=num_predict, num_ctx=num_ctx)
 
 
 def execute_omen_prompt(
@@ -721,19 +973,24 @@ def run_test_and_audit() -> Dict[str, Any]:
 # =============================================================================
 # FASE 2: SVILUPPO AUTONOMO & DISTILLAZIONE CoT
 # =============================================================================
-def run_autonomous_dev_distillation(cycles: int = 1) -> Dict[str, Any]:
-    """Genera e valida codice su OMEN con verifica AST e riflessione Harness²."""
-    _log("DEV", f"Avvio sviluppo autonomo e distillazione ({cycles} task)...")
+def run_autonomous_dev_distillation(
+    cycles: int = 1,
+    executor_fn: Optional[Callable[..., Dict[str, Any]]] = None,
+    label: str = "DEV",
+) -> Dict[str, Any]:
+    """Genera e valida codice sul motore assegnato (OMEN di default, oppure ASUS in parallelo) con verifica AST e riflessione Harness²."""
+    _log(label, f"Avvio sviluppo autonomo e distillazione ({cycles} task)...")
     t0 = time.perf_counter()
     distilled = 0
     results = []
+    exec_call = executor_fn or execute_omen_prompt
 
     for i in range(cycles):
-        task_info = random.choice(AUTONOMOUS_DEV_TASKS)
+        task_info = _pick_next_dev_task()
         model = random.choice(CODE_MODELS)
-        _log("DEV", f"Esecuzione task '{task_info['topic']}' su modello {model}...")
+        _log(label, f"Esecuzione task '{task_info['topic']}' su modello {model}...")
 
-        res = execute_omen_prompt(task_info["prompt"], model=model, timeout=DEV_TIMEOUT)
+        res = exec_call(task_info["prompt"], model=model, timeout=DEV_TIMEOUT)
         node = res.get("routed_via", "unknown")
         if res.get("status") == "ok":
             parsed = UniversalModelParser.parse(res["response"])
@@ -797,20 +1054,21 @@ def run_autonomous_dev_distillation(cycles: int = 1) -> Dict[str, Any]:
                         "code": first_code,
                         "ast_valid": True,
                     }
-                    with open(COT_DATASET, "a", encoding="utf-8") as f:
-                        f.write(json.dumps(entry) + "\n")
+                    with _COT_WRITE_LOCK:
+                        with open(COT_DATASET, "a", encoding="utf-8") as f:
+                            f.write(json.dumps(entry) + "\n")
                     distilled += 1
                     results.append({"topic": task_info["topic"], "model": model, "node": node, "valid": True})
-                    _log("DEV", f"✓ Task '{task_info['topic']}' distillato e verificato AST con successo.{laya_note}", node=node)
+                    _log(label, f"✓ Task '{task_info['topic']}' distillato e verificato AST con successo.{laya_note}", node=node)
                 else:
                     results.append({"topic": task_info["topic"], "model": model, "node": node, "valid": False, "reason": f"Scartato dal triage Laya{laya_note}"})
-                    _log("DEV", f"✗ Task '{task_info['topic']}' scartato dal triage Laya (qualità insufficiente).{laya_note}", node=node)
+                    _log(label, f"✗ Task '{task_info['topic']}' scartato dal triage Laya (qualità insufficiente).{laya_note}", node=node)
             else:
                 results.append({"topic": task_info["topic"], "model": model, "node": node, "valid": False, "reason": "No CoT or AST invalid"})
-                _log("DEV", f"○ Task '{task_info['topic']}' senza CoT o AST non valido (modello {model}).", node=node)
+                _log(label, f"○ Task '{task_info['topic']}' senza CoT o AST non valido (modello {model}).", node=node)
         else:
             results.append({"topic": task_info["topic"], "model": model, "node": node, "valid": False, "error": res.get("error")})
-            _log("DEV", f"✗ Task '{task_info['topic']}' errore di rete su modello {model}: {res.get('error')}", node=node)
+            _log(label, f"✗ Task '{task_info['topic']}' errore di rete su modello {model}: {res.get('error')}", node=node)
 
         time.sleep(2)
 
@@ -871,12 +1129,13 @@ def run_nightly_dreams() -> Dict[str, Any]:
         hdrs["X-Hyperspace-Network-Token"] = network_token
 
     try:
-        req = urllib.request.Request(f"{LOCAL_CP_URL}/dreams/nightly/tick", data=b"{}", headers=hdrs, method="POST")
+        cp_base = _active_cp_url()
+        req = urllib.request.Request(f"{cp_base}/dreams/nightly/tick", data=b"{}", headers=hdrs, method="POST")
         with urllib.request.urlopen(req, timeout=10) as resp:
             data = json.loads(resp.read().decode("utf-8"))
             persona_res["triggered"] = True
             persona_res["report"] = data
-            _log("DREAM", f"Tick sogni CP: HTTP {resp.status} - {data.get('esito', data.get('motivo', 'ok'))}")
+            _log("DREAM", f"Tick sogni CP ({cp_base}): HTTP {resp.status} - {data.get('esito', data.get('motivo', 'ok'))}")
     except Exception as exc:
         persona_res["error"] = str(exc)
         _log("DREAM", f"Tick sogni CP info: {exc}")
@@ -1019,21 +1278,116 @@ def run_single_allnight_cycle() -> Dict[str, Any]:
     store = CheckpointStore(wal_dir)
     machine = ResumableStateMachine(store)
 
-    # Registra i 5 passi atomici della pipeline notturna
+    def _peer_dev_executor(prompt: str, model: str = "", timeout: int = 240, **kwargs: Any) -> Dict[str, Any]:
+        # Nei task paralleli di bilanciamento non invadiamo mai lo slot single-slot del primario.
+        return execute_reviewer_prompt(prompt, model=model, timeout=timeout, allow_fallback=False, **kwargs)
+
+    def _run_promote_pass(tag: str = "PROMOTE") -> Dict[str, Any]:
+        if os.environ.get("HYPERSPACE_AUTO_PROMOTE", "1") != "1":
+            return {"skipped": "HYPERSPACE_AUTO_PROMOTE!=1"}
+        peer_label = _reviewer_node_label()
+        try:
+            from scripts.diagnostics.auto_promote_prototypes import run_auto_promotion
+            rep = run_auto_promotion(
+                apply=True,
+                max_promotions=3,
+                max_tested=10,
+                min_nodes=int(os.getenv("ALLNIGHT_PROMOTE_MIN_NODES", "350")),
+                executor=execute_reviewer_prompt,
+                backfill=3,
+                require_review_approval=True,
+                min_test_methods=int(os.getenv("ALLNIGHT_PROMOTE_MIN_TESTS", "3")),
+            )
+            deferred = len(rep.get("deferred_review") or [])
+            _log(
+                tag,
+                f"Promozione automatica ({peer_label}, strict-review): {len(rep['promoted'])} promossi, "
+                f"{len(rep['rolled_back'])} annullati, {deferred} rinviati, {rep['tested']} testati, "
+                f"{rep['backfilled']} test recuperati in {rep['elapsed_s']}s"
+                f"{' (tetto di tempo raggiunto)' if rep['time_exhausted'] else ''}",
+                node=peer_label,
+            )
+            return rep
+        except Exception as exc:
+            _log(tag, f"Promozione automatica fallita (ciclo non interrotto): {exc}")
+            return {"error": str(exc)}
+
+    # Registra i 6 passi atomici della pipeline notturna (con bilanciamento parallelo primario + reviewer)
     def step_audit(state: RunState) -> Dict[str, Any]:
         return {"audit": run_test_and_audit()}
 
     def step_dev(state: RunState) -> Dict[str, Any]:
-        return {"dev": run_autonomous_dev_distillation(cycles=1)}
+        if not _dual_engine_enabled():
+            return {"dev": run_autonomous_dev_distillation(cycles=1)}
+        peer_label = _reviewer_node_label()
+        _log("PARALLEL", f"Avvio fase parallela 1: PRIMARY=Dev/Prototipazione || {peer_label}=Validazione & Promozione (+ Dev di bilanciamento se coda vuota)", node="MESH-BALANCER")
+
+        def _peer_phase1() -> Dict[str, Any]:
+            prom = _run_promote_pass(f"PROMOTE-{peer_label}")
+            if isinstance(prom, dict) and not prom.get("error") and prom.get("tested", 0) == 0 and prom.get("backfilled", 0) == 0:
+                if _peer_in_cooldown(_reviewer_strata_url()):
+                    _log("PARALLEL", f"{peer_label} in cooldown: salto task Dev parallelo per non sovraccaricare il primario.", node=peer_label)
+                else:
+                    _log("PARALLEL", f"Coda promozione vuota: assegno subito task Dev/CoT parallelo a {peer_label}.", node=peer_label)
+                    prom["dev_overflow"] = run_autonomous_dev_distillation(
+                        cycles=1,
+                        executor_fn=_peer_dev_executor,
+                        label=f"DEV-{peer_label}",
+                    )
+            return prom
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            fut_primary = pool.submit(run_autonomous_dev_distillation, 1)
+            fut_peer = pool.submit(_peer_phase1)
+            dev_res = fut_primary.result()
+            promote_res = fut_peer.result()
+        return {"dev": dev_res, "promote_parallel": promote_res}
 
     def step_research(state: RunState) -> Dict[str, Any]:
         filone = ALLNIGHT_RESEARCH_PILLAR or "auto (rotazione pesata)"
         _log("RESEARCH", f"Approfondimento autonomo AGI, Coscienza Sintetica & Decision Models (filone: {filone})...")
         from shared.agi_research_engine import AGIResearchEngine
-        engine = AGIResearchEngine()
-        record = engine.execute_study_cycle(pillar_id=ALLNIGHT_RESEARCH_PILLAR or None, omen_executor_fn=execute_omen_prompt)
-        _log("RESEARCH", f"✓ Studio completato: {record.get('domain')} (AST valid: {record.get('ast_valid')}, tests: {record.get('tests_passed')})")
-        return {"research": record}
+
+        primary_done = threading.Event()
+
+        def _primary_research() -> Dict[str, Any]:
+            try:
+                engine = AGIResearchEngine()
+                rec = engine.execute_study_cycle(pillar_id=ALLNIGHT_RESEARCH_PILLAR or None, omen_executor_fn=execute_omen_prompt)
+                _log("RESEARCH", f"✓ Studio completato: {rec.get('domain')} (AST valid: {rec.get('ast_valid')}, tests: {rec.get('tests_passed')})")
+                return rec
+            finally:
+                primary_done.set()
+
+        if not _dual_engine_enabled():
+            return {"research": _primary_research()}
+
+        peer_label = _reviewer_node_label()
+        _log("PARALLEL", f"Avvio fase parallela 2: PRIMARY=Ricerca AGI || {peer_label}=Distillazione CoT continua finché Ricerca è attiva", node="MESH-BALANCER")
+
+        def _peer_continuous_dev() -> List[Dict[str, Any]]:
+            runs: List[Dict[str, Any]] = []
+            max_peer_tasks = int(os.getenv("ALLNIGHT_PEER_MAX_TASKS", "3"))
+            while len(runs) < max_peer_tasks:
+                if _peer_in_cooldown(_reviewer_strata_url()):
+                    _log("PARALLEL", f"{peer_label} in cooldown: interrompo loop Dev parallelo per questo ciclo.", node=peer_label)
+                    break
+                res = run_autonomous_dev_distillation(
+                    cycles=1,
+                    executor_fn=_peer_dev_executor,
+                    label=f"DEV-{peer_label}",
+                )
+                runs.append(res)
+                if primary_done.is_set() or _peer_in_cooldown(_reviewer_strata_url()):
+                    break
+            return runs
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            fut_primary = pool.submit(_primary_research)
+            fut_peer = pool.submit(_peer_continuous_dev)
+            record = fut_primary.result()
+            dev_peer = fut_peer.result()
+        return {"research": record, "dev_peer": dev_peer}
 
     def step_dream(state: RunState) -> Dict[str, Any]:
         return {"dream": run_nightly_dreams()}
@@ -1049,21 +1403,9 @@ def run_single_allnight_cycle() -> Dict[str, Any]:
     machine.register_step(1, "dev", step_dev)
     machine.register_step(2, "research", step_research)
     machine.register_step(3, "dream", step_dream)
+
     def step_promote(state: RunState) -> Dict[str, Any]:
-        if os.environ.get("HYPERSPACE_AUTO_PROMOTE", "1") != "1":
-            return {"promote": {"skipped": "HYPERSPACE_AUTO_PROMOTE!=1"}}
-        try:
-            from scripts.diagnostics.auto_promote_prototypes import run_auto_promotion
-            rep = run_auto_promotion(apply=True, max_promotions=3, max_tested=10,
-                                     executor=execute_omen_prompt, backfill=3)
-            _log("PROMOTE", f"Promozione automatica: {len(rep['promoted'])} promossi, "
-                            f"{len(rep['rolled_back'])} annullati, {rep['tested']} testati, "
-                            f"{rep['backfilled']} test recuperati in {rep['elapsed_s']}s"
-                            f"{' (tetto di tempo raggiunto)' if rep['time_exhausted'] else ''}")
-            return {"promote": rep}
-        except Exception as exc:
-            _log("PROMOTE", f"Promozione automatica fallita (ciclo non interrotto): {exc}")
-            return {"promote": {"error": str(exc)}}
+        return {"promote": _run_promote_pass("PROMOTE")}
 
     machine.register_step(4, "image", step_image)
     machine.register_step(5, "promote", step_promote)

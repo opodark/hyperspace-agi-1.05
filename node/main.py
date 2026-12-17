@@ -711,8 +711,26 @@ async def register_to_registry():
     except Exception as e:
         print(f"[NODE:{NODE_ID[:10]}] registry /register failed: {e}")
 
+def _control_plane_targets() -> list[str]:
+    """Lista ordinata di Control Plane (primario + failover, es. Mac -> ASUS :8085)."""
+    raw = []
+    if CONTROL_PLANE_URL:
+        raw.append(CONTROL_PLANE_URL)
+    for key in ("CONTROL_PLANE_URLS", "CP_FAILOVER_URLS"):
+        val = os.getenv(key, "").strip()
+        if val:
+            raw.extend(val.split(","))
+    out = []
+    for item in raw:
+        u = item.strip().rstrip("/")
+        if u and u not in out:
+            out.append(u)
+    return out
+
+
 async def register_to_control_plane():
-    if not CONTROL_PLANE_URL:
+    targets = _control_plane_targets()
+    if not targets:
         return
     payload = {
         "node_id":      NODE_ID,
@@ -729,15 +747,16 @@ async def register_to_control_plane():
     }
     body = str(payload).encode()
     hdrs = _signed_headers(body)
-    try:
-        async with httpx.AsyncClient(timeout=8.0) as client:
-            r = await client.post(f"{CONTROL_PLANE_URL}/mesh/announce", json=payload, headers=hdrs)
-            if r.status_code == 200:
-                print(f"[NODE:{NODE_ID[:10]}] registered to control-plane OK")
-            else:
-                print(f"[NODE:{NODE_ID[:10]}] control-plane announce HTTP {r.status_code}")
-    except Exception as e:
-        print(f"[NODE:{NODE_ID[:10]}] control-plane announce failed: {e}")
+    async with httpx.AsyncClient(timeout=8.0) as client:
+        for cp_url in targets:
+            try:
+                r = await client.post(f"{cp_url}/mesh/announce", json=payload, headers=hdrs)
+                if r.status_code == 200:
+                    print(f"[NODE:{NODE_ID[:10]}] registered to control-plane OK ({cp_url})")
+                    return
+                print(f"[NODE:{NODE_ID[:10]}] control-plane announce HTTP {r.status_code} ({cp_url})")
+            except Exception as e:
+                print(f"[NODE:{NODE_ID[:10]}] control-plane announce failed ({cp_url}): {e}")
 
 
 # ── AUTO-DISCOVERY DAL REGISTRY ──────────────────────────
@@ -773,8 +792,9 @@ async def _discover_peers_from_registry():
     # irraggiungibile da un peer fuori dal compose (telefono in tailnet). Il
     # control-plane invece pubblica /nodes/active con gli endpoint reali
     # (tailnet) di tutti i nodi annunciati: lo si prova come fallback.
-    if CONTROL_PLANE_URL and CONTROL_PLANE_URL not in urls_to_try:
-        urls_to_try.append(CONTROL_PLANE_URL)
+    for cp_url in _control_plane_targets():
+        if cp_url not in urls_to_try:
+            urls_to_try.append(cp_url)
 
     discovered = []
     for base_url in urls_to_try:

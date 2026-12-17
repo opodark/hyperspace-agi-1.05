@@ -14931,3 +14931,55 @@ ma sull'altra porta. Diagnosi definitiva (letto il sorgente Niko1221/Strata 0.2.
    - Aggiunto `tests/test_prosody_comfy_bridge.py` (Apache-2.0, 4 test su determinismo, motivi, override annotazioni, guardie e `as_job()`): **tutti verdi** insieme a `test_gaia_bench.py` e `test_licensing.py`.
    - Rilevati **9 fallimenti in `tests/test_mission_routes.py`** dovuti alla nuova firma `_mission_inference_base(role="worker")` introdotta in `control-plane/cp/mission.py` (7 test mockano `lambda:` a 0 argomenti; 2 test in `MissionInferenceEndpointTests` non passano `"os": os` allo scope sintetico).
 - **Nessun commit e nessun push** (Regola 3).
+
+## 2026-12-16 (notte) — Antigravity → Utente e Agenti (bilanciamento parallelo dual-engine OMEN + ASUS su R&D notturno)
+
+- **Ruoli e configurazione (`.env.mac`, non committata)**:
+  - **OMEN** (`http://100.104.238.125:47832`, `qwen4-35b-a3b-ud-iq3_xxs`): ricerca, prototipazione e distillazione primaria via Control Plane locale (`127.0.0.1:8085`).
+  - **ASUS** (`http://100.64.31.18:47832`, `qwen4-35b-a3b-ud-iq4_xs`): validatore, promotore (`auto_promote_prototypes`) e worker parallelo diretto via `ASUS_STRATA_URL` / `MISSION_REVIEWER_URL`.
+- **Modifiche in `scripts/omen_allnight_sovereign.py`**:
+  - Aggiunti `_reviewer_strata_url()`, `_resolve_strata_loaded_model()` (cache 60s su `/v1/models`), `_dual_engine_enabled()` e `execute_reviewer_prompt()` con fallback automatico su OMEN se ASUS è irraggiungibile.
+  - Resa thread-safe la scrittura su `COT_DATASET` (`_COT_WRITE_LOCK`) e reso parametrizzabile `run_autonomous_dev_distillation(cycles, executor_fn, label)`.
+  - Bilanciamento parallelo in `run_single_allnight_cycle()` via `ThreadPoolExecutor(max_workers=2)` (controllabile con `ALLNIGHT_DUAL_ENGINE_PARALLEL=1`):
+    - **Fase 1 (`step_dev`)**: OMEN esegue `dev` mentre ASUS esegue `promote` (e se la coda promozione è vuota prende subito un task `DEV-ASUS` di bilanciamento).
+    - **Fase 2 (`step_research`)**: OMEN esegue `AGIResearchEngine` mentre ASUS esegue un task `DEV-ASUS` parallelo.
+    - **Fase 5 (`step_promote`)**: ASUS valida/promuove anche il nuovo prototipo prodotto da `step_research`.
+- **Verifica**: aggiunti 2 test unitari in `tests/test_omen_allnight_sovereign.py`; `tests/test_omen_allnight_sovereign.py` + `tests/test_auto_promote_prototypes.py` -> **41 passed**. Demone R&D riavviato con `--env-file .env.mac --daemon --interval 120`.
+- **Nessun commit e nessun push** (Regola 3).
+
+## 2026-12-16 (23:40) — Antigravity → Utente e Agenti (inversione ruoli: ASUS 5060 primario + OMEN reviewer/parallelo continuo)
+
+- Dai tempi misurati nel ciclo precedente ASUS (`qwen4-35b-a3b-ud-iq4_xs`, RTX 5060) ha completato i task `DEV` in **2m44s–4m08s** (vs **7m22s** su OMEN `iq3_xxs`), restando poi in attesa durante la fase `RESEARCH` di OMEN.
+- Invertiti i ruoli in `.env.mac` e ricreati `control-plane` + `node-1`: **ASUS** (`http://100.64.31.18:47832`, `qwen4-35b-a3b-ud-iq4_xs`) è ora primario (`STRATA_URL`, `MISSION_WORKER_URL`, ricerca AGI multi-step + dev), **OMEN** (`http://100.104.238.125:47832`, `qwen4-35b-a3b-ud-iq3_xxs`) è reviewer/promotore e worker parallelo (`MISSION_REVIEWER_URL`).
+- In `scripts/omen_allnight_sovereign.py`: generalizzato `_reviewer_strata_url()` su `MISSION_REVIEWER_URL`, gestito `status: {"value": "loaded"}` in `_resolve_strata_loaded_model()`, e aggiunto loop continuo (`threading.Event`) in `step_research` così il nodo secondario continua a macinare task `DEV` finché il primario non chiude la ricerca AGI.
+- Test: `tests/test_omen_allnight_sovereign.py` → **19 passed**; demone R&D riavviato (PID `81687`) con entrambi i motori attivi dal secondo 1. Nessun commit/push.
+
+## 2026-12-17 (10:40) — Antigravity → Utente e Agenti (review R&D notturno, pulizia prototipo giocattolo, avvio con `caffeinate -i`)
+
+- **Pulizia**: rimossi `shared/prosodic_vision_synthesizer.py` e `tests/test_auto_prosodic_vision_synthesizer.py` (auto-promossi alle 10:01, ma ridondanti rispetto a `shared/prosody_comfy_bridge.py`).
+- **Code review dei 2 prototipi migliori (entrambi 4/4 test verdi, ma da NON promuovere as-is)**:
+  - `proto_swarm_emergence_1797499820.py` (`StigmergicGradientMesh`): buona base vector-clock + decay, ma usa `time.monotonic()` (non confrontabile tra nodi remoti), manca deduplica tracce e cap su `_gradient_history`.
+  - `proto_fast_decision_models_1797498572.py` (`JEPAActionArbiter`): pulito e tipizzato, ma `verify_action_safety` è solo substring-match e `evaluate_jepa_latent_state` è un RMSE lineare; utile semmai `route_mesh_task` come spunto per il router VRAM/latenza nel Control Plane.
+- **Anti-sleep**: riavviato il demone R&D sotto `caffeinate -i` (`PID 97779` → `97777`) per evitare il buco notturno da sleep del Mac (01:25–10:01). Nessun commit/push.
+
+## 2026-12-17 (10:46) — Antigravity → Utente e Agenti (upgrade qualità auto-promozione e dual-engine R&D)
+
+- **`scripts/diagnostics/auto_promote_prototypes.py`**:
+  - Prompt di revisione indipendente (`_review_prompt`) irrigidito: boccia esplicitamente prototipi giocattolo/stub, duplicati funzionali dei moduli già in `shared/` (iniettati nel prompt), bug di produzione (`time.monotonic()` tra nodi remoti, strutture non limitate, sicurezza solo substring) e test tautologici.
+  - Aggiunti `require_review_approval` (fail-closed: su timeout/errore/verdetto `None` non promuove e accoda in `deferred_review` per riprova al ciclo successivo) e `min_test_methods` (conteggio statico di metodi `test_*` con asserzioni reali).
+- **`scripts/omen_allnight_sovereign.py`**:
+  - Circuit breaker per il peer Strata (`_peer_in_cooldown` / `_mark_peer_failure`, cooldown 180s) e `allow_fallback=False` sui task paralleli `DEV`: se OMEN ha un 502/reset non invade più lo slot single-slot di ASUS.
+  - `_pick_next_dev_task()` thread-safe senza duplicati nello stesso round (ASUS e OMEN lavorano sempre su topic distinti).
+  - Promozione nel ciclo R&D configurata con `require_review_approval=True`, `min_nodes=350`, `min_test_methods=3`.
+- **Verifica**: `tests/test_omen_allnight_sovereign.py` + `tests/test_auto_promote_prototypes.py` → **45 passed**. Demone riavviato sotto `caffeinate -i`. Nessun commit/push.
+
+## 2026-12-17 (11:45) — Antigravity → Utente e Agenti (failover automatico Control Plane Mac → ASUS)
+
+- **Standby & Auto-promozione Control Plane** ([control-plane/cp/failover.py](control-plane/cp/failover.py) + `control-plane/main.py` + `docker-compose.yml`):
+  - Integrato `PocketHubGuard` nel Control Plane tramite env opzionale `CP_STANDBY_PRIMARY_URL` (spento sul Mac primario, attivo su ASUS verso il Mac).
+  - Esposti `GET /failover/status`, `POST /failover/force` e i campi `cp_role` + `failover_active` dentro `GET /health`.
+  - Transizioni automatiche verificate: `standby` → (3 miss) `active_failover` → (2 hit) `recovering` → (1 hit) `standby`.
+- **Pool multi-CP lato client e worker** ([shared/cp_failover.py](shared/cp_failover.py), `scripts/omen_allnight_sovereign.py`, `node/main.py`, `.env.mac`):
+  - Aggiunto `ControlPlaneFailoverPool` + `parse_cp_urls` su `CP_FAILOVER_URLS` / `CONTROL_PLANE_URLS` (Mac `:8085` → failover automatico su ASUS `100.64.31.18:8085` con rientro automatico sul primario).
+  - `node/main.py` ora prova tutti i CP configurati in `_control_plane_targets()` sia in `register_to_control_plane()` sia in `_discover_peers_from_registry()`.
+- **Verifica**: `tests/test_cp_failover.py` + `tests/test_omen_allnight_sovereign.py` + `tests/test_licensing.py` → **32 passed**. Nessun commit/push.
