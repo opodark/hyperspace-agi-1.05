@@ -15009,3 +15009,9 @@ ma sull'altra porta. Diagnosi definitiva (letto il sorgente Niko1221/Strata 0.2.
   - Routing (500 task, fault-injection): **HyperSpace-Stigmergic** = **100% completamento (0 down, 0 OOM)**, **-68.2% p95 latency** (`477.2 ms` vs `1500.0 ms` Greedy-VRAM-Only) e **-39.3% mean latency** (`351.4 ms` vs `578.6 ms`).
   - Memoria Epigenetica (300 eventi, 10 cicli): **-78.7% memoria trattenuta** (`64` vs `300`), **100% rilevamento cicli**, lineage 20-hop in **17.2 µs p50 / 22.4 µs p95**.
 - Creata prima bozza completa del paper preprint in `docs/paper/hyperspace_bio_mesh_preprint.md`.
+
+## 2026-12-17 (22:43) — Antigravity → Utente e Agenti (pacchetto LaTeX arXiv, figure SVG e Esperimento 3 live Tailscale)
+
+- `benchmarks/live_mesh_trace_bench.py` (Esperimento 3 live su Tailscale): Mac CP p50 `1.33 ms`, ASUS Strata p50 `21.40 ms`, OMEN Strata p50 `19.97 ms`; inferenza parallela ASUS (`15.9 tok/s`, `8.63s`) + OMEN (`13.3 tok/s`, `9.60s`) → wall-clock `9.63s` vs `18.23s` sequenziale (**speedup `1.89×`**).
+- `benchmarks/generate_paper_figures.py`: generate `docs/paper/figures/fig1_mesh_architecture.svg` e `fig2_ablation_results.svg`.
+- `docs/paper/hyperspace_bio_mesh_preprint.tex` + `docs/paper/references.bib`: pacchetto LaTeX arXiv completo dei 3 esperimenti + GAIA 2023. `tests/test_licensing.py` → **7 passed**.

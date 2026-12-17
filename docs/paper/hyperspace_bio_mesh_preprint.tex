@@ -1,0 +1,121 @@
+% SPDX-License-Identifier: Apache-2.0
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{geometry}
+\geometry{margin=1in}
+
+\title{\textbf{Bio-Inspired Stigmergic Routing and Epigenetic Causal Memory for Heterogeneous Consumer LLM Meshes}}
+\author{
+  Alberto (opodark) \and HyperSpace Sovereign Research Lab \\
+  \texttt{https://github.com/opodark/hyperspace-agi-1.05}
+}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Deploying autonomous Large Language Model (LLM) agent swarms outside hyperscale data centers requires orchestrating heterogeneous, intermittent consumer hardware---such as Apple Silicon laptops, mobile GPUs, and edge nodes connected over overlay networks (e.g., Tailscale)---under strict single-slot concurrency, asymmetric VRAM budgets, and frequent disconnections. We present \textbf{HyperSpace Bio-Mesh}, a sovereign multi-agent runtime combining three bio-inspired mechanisms: (1) a \textbf{Stigmergic VRAM-Latency Router} using UTC-safe exponentially decaying pheromone traces, causal vector clocks, and deterministic failover; (2) an \textbf{Epigenetic Causal Memory} layer providing bounded-memory episodic storage, reinforcement weighting, and cycle-safe lineage queries; and (3) an \textbf{Adversarial Dual-Engine R\&D Loop} with fail-closed review gating.
+
+In reproducible fault-injection ablation experiments (500 tasks across 4 heterogeneous nodes), HyperSpace-Stigmergic achieves \textbf{100.0\% task completion} (0 OOM, 0 downed-node failures) while reducing \textbf{p95 latency by 68.2\%} (477.2\,ms vs.\ 1500.0\,ms) and \textbf{mean latency by 39.3\%} (351.4\,ms vs.\ 578.6\,ms) compared to Greedy-VRAM-Only routing. On causal memory workloads (300 events, 10 injected cycles), Epigenetic Causal Memory enforces a \textbf{78.7\% memory reduction} (64 vs.\ 300 retained events), \textbf{100.0\% cycle detection}, and \textbf{17.2\,$\mu$s p50} 20-hop lineage retrieval. Finally, in a live Tailscale dual-engine trace across an ASUS RTX~5060 (Qwen4-35B IQ4\_XS, 256K context) and an HP OMEN~16 (Qwen4-35B IQ3\_XXS), simultaneous parallel execution achieves a \textbf{1.89$\times$ wall-clock speedup} (9.63\,s vs.\ 18.23\,s sequential; 15.9 and 13.3\,tok/s). All code, 53/53 passing tests, and benchmark scripts are released under Apache-2.0.
+\end{abstract}
+
+\section{Introduction}
+Modern agentic frameworks~\cite{langgraph2025,wu2023autogen} focus primarily on cloud APIs and homogeneous workers. Sovereign AI deployments running quantized open-weights LLMs on personal consumer clusters (Apple Silicon hub + Windows GPU laptops over Tailscale) face four systemic failure modes: (i) single-slot contention and asymmetric VRAM causing OOMs or HTTP~502/504 timeouts; (ii) intermittent availability and Control Plane single points of failure; (iii) unbounded $O(N)$ episodic memory growth and causal cycles; and (iv) self-evaluation blind spots when a single model generates both code and tests.
+
+We formalize biological self-organization---stigmergy~\cite{dorigo2004aco}, \emph{Physarum} conductance adaptation~\cite{tero2010physarum}, and epigenetic modulation---into deterministic, stdlib-only Python modules integrated into HyperSpace~AGI~1.05.
+
+\section{System Architecture \& Bio-Inspired Mechanisms}
+
+\subsection{Heterogeneous Mesh \& Standby Failover}
+HyperSpace connects a primary Mac hub (\texttt{:8085}), an ASUS V16 RTX~5060 architect node (\texttt{:47832}, 256K context) hosting a Standby Control Plane (\texttt{PocketHubGuard}, promoting to \texttt{active\_failover} after 3 missed health probes), and an HP OMEN~16 reviewer/red-team node (\texttt{:47832}) protected by a 180\,s circuit breaker.
+
+\subsection{Stigmergic VRAM-Latency Routing}
+Nodes deposit immutable \texttt{PheromoneTrace} records with UTC timestamp $t_0$ (preventing cross-host \texttt{time.monotonic()} skew), Lamport \texttt{VectorClock}~\cite{lamport1978time}, initial strength $s_0$, and decay rate $\lambda \ge 0$:
+\begin{equation}
+  s(t) = s_0 \cdot \exp\bigl(-\lambda \cdot \max(0,\, t - t_0)\bigr)
+\end{equation}
+For each healthy candidate $n \in \mathcal{C}_{\text{alive}}$ with $V_n \ge V_{\text{req}}$ and perceived load $\bar{s}_n$ (mean effective strength of active \texttt{INFO} traces), the router selects:
+\begin{equation}
+  n^* = \arg\max_{n \in \mathcal{C}_{\text{alive}}} \frac{V_n}{1 + \bar{s}_n}
+\end{equation}
+
+\subsection{Epigenetic Causal Memory}
+Episodic events are linked via directed \texttt{CausalArc} edges modulated by \texttt{EpigeneticAnnotation} marks (\texttt{REINFORCEMENT}, \texttt{ATTENUATION}, \texttt{ANNOTATION}). The event store enforces a strict FIFO cap (\texttt{max\_events}), while \texttt{trace\_lineage(effect\_id, max\_depth)} performs depth-bounded DFS with active-path cycle detection (\texttt{CycleDetectedError}).
+
+\section{Experimental Evaluation}
+
+\subsection{Experiment 1: Heterogeneous Routing Ablation (500 Tasks)}
+Table~\ref{tab:routing} summarizes 500 deterministic tasks (\texttt{seed=42}) across 4 heterogeneous nodes with injected node outages and load spikes (\texttt{benchmarks/bio\_mesh\_ablation.py}).
+
+\begin{table}[h]
+\centering
+\caption{Routing \& Fault Tolerance Ablation (500 tasks, fault injection, \texttt{seed=42}).}
+\label{tab:routing}
+\begin{tabular}{lrrrrrr}
+\toprule
+Strategy & Comp.\ (\%) & Down & OOM & p50 (ms) & p95 (ms) & Mean (ms) \\
+\midrule
+Static-RoundRobin & 70.80 & 38 & 108 & 245.7 & 1342.9 & 371.5 \\
+Greedy-VRAM-Only & 100.00 & 0 & 0 & 329.4 & 1500.0 & 578.6 \\
+Greedy-Latency-Only & 89.60 & 0 & 52 & 252.3 & 308.8 & 253.1 \\
+\textbf{HyperSpace-Stigmergic} & \textbf{100.00} & \textbf{0} & \textbf{0} & 332.9 & \textbf{477.2} & \textbf{351.4} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Experiment 2: Epigenetic Causal Memory (300 Events, 10 Cycles)}
+Table~\ref{tab:memory} compares Epigenetic Causal Memory (\texttt{max\_events=64}) against a flat unbounded log.
+
+\begin{table}[h]
+\centering
+\caption{Epigenetic Causal Memory vs.\ Flat Unbounded Log (300 events, 10 injected cycles).}
+\label{tab:memory}
+\begin{tabular}{lrr}
+\toprule
+Metric & Flat Unbounded Log & HyperSpace Epigenetic Memory \\
+\midrule
+Retained Events (\texttt{cap=64}) & 300 & \textbf{64} (-78.7\%) \\
+Cycle Detection (10 injected) & 0\% & \textbf{100.0\%} (10/10) \\
+20-Hop Lineage Query (p50 / p95) & N/A & \textbf{17.21\,$\mu$s / 22.37\,$\mu$s} \\
+300-Event Ingest Time & --- & \textbf{0.9\,ms} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Experiment 3: Live Tailscale Dual-Engine Trace}
+Using \texttt{benchmarks/live\_mesh\_trace\_bench.py} on our live Tailscale mesh (10 probes per endpoint plus simultaneous \texttt{max\_tokens=96} inference), Table~\ref{tab:live} reports real-world latencies and parallel speedup.
+
+\begin{table}[h]
+\centering
+\caption{Live Tailscale Mesh Probes and Parallel Dual-Engine Inference (\texttt{max\_tokens=96}).}
+\label{tab:live}
+\begin{tabular}{llrrr}
+\toprule
+Node / Endpoint & Model / Role & Avail. & Elapsed / p50 & Throughput \\
+\midrule
+Mac Primary CP (\texttt{/health}) & Control Plane & 100\% & 1.33\,ms (p50) & --- \\
+ASUS Strata (\texttt{/v1/models}) & Discovery & 100\% & 21.40\,ms (p50) & --- \\
+OMEN Strata (\texttt{/v1/models}) & Discovery & 100\% & 19.97\,ms (p50) & --- \\
+\textbf{ASUS RTX 5060 (Live Inf.)} & \texttt{qwen4-35b-iq4\_xs} & ok & 8.63\,s & \textbf{15.9\,tok/s} \\
+\textbf{HP OMEN 16 (Live Inf.)} & \texttt{qwen4-35b-iq3\_xxs} & ok & 9.60\,s & \textbf{13.3\,tok/s} \\
+\midrule
+\multicolumn{5}{l}{\textbf{Parallel Wall-Clock:} 9.63\,s vs.\ 18.23\,s sequential $\rightarrow$ \textbf{1.89$\times$ speedup} (94.5\% scaling efficiency).} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+In addition, the sovereign cluster completed \textbf{301/301} tasks on the GAIA~2023 test split~\cite{mialon2023gaia} (L1:~93/93, L2:~159/159, L3:~49/49, 0 empty answers) using local quantized models.
+
+\section{Limitations \& Reproducibility}
+Experiment~1 relies on a controlled fault-injection simulator for fair strategy comparison, while Experiment~3 validates real Tailscale dual-engine scaling. All 53 unit/stress tests and benchmark scripts are open-source (Apache-2.0) and reproducible in under 30 seconds.
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}
