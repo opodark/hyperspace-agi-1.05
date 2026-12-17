@@ -14999,3 +14999,13 @@ ma sull'altra porta. Diagnosi definitiva (letto il sorgente Niko1221/Strata 0.2.
   - Primi 2 Epic nel backlog: `mesh_stigmergic_router` (sopra `control-plane/cp/mesh.py` + `shared/cp_failover.py`) ed `epigenetic_causal_memory` (sopra `shared/causal_memory_graph.py` + `shared/hermes_memory.py`).
 - Integrato in `scripts/omen_allnight_sovereign.py` (`ALLNIGHT_EPIC_MODE=1` di default) e riavviato il demone R&D sotto `caffeinate -i`.
 - Test: `tests/test_epic_research_engine.py` + `tests/test_omen_allnight_sovereign.py` + `tests/test_licensing.py` → **31 passed**. Nessun commit/push.
+
+## 2026-12-17 (22:28) — Antigravity → Utente e Agenti (Epic completati 53/53, ablation benchmark e bozza paper arXiv v0.1)
+
+- Completati entrambi gli Epic multi-modulo (`completed=True`, **53/53 test verdi**):
+  - `data/research/epics/mesh_stigmergic_router/` (`57.9 KB`, 7 file, **31/31 test verdi**).
+  - `data/research/epics/epigenetic_causal_memory/` (`42.4 KB`, 7 file, **22/22 test verdi**).
+- Creato e verificato `benchmarks/bio_mesh_ablation.py` (`seed=42`, deterministico):
+  - Routing (500 task, fault-injection): **HyperSpace-Stigmergic** = **100% completamento (0 down, 0 OOM)**, **-68.2% p95 latency** (`477.2 ms` vs `1500.0 ms` Greedy-VRAM-Only) e **-39.3% mean latency** (`351.4 ms` vs `578.6 ms`).
+  - Memoria Epigenetica (300 eventi, 10 cicli): **-78.7% memoria trattenuta** (`64` vs `300`), **100% rilevamento cicli**, lineage 20-hop in **17.2 µs p50 / 22.4 µs p95**.
+- Creata prima bozza completa del paper preprint in `docs/paper/hyperspace_bio_mesh_preprint.md`.
