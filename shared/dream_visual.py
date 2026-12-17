@@ -36,11 +36,12 @@ def build_dream_prompt(sistema: str, *, memorie=(), feed_recente=()) -> str:
     righe = [str(sistema or "").strip(),
              "",
              "Di notte sogni. Scrivi UN sogno breve per il tuo diario:",
-             "una scena onirica in una o due frasi, e un'idea per il disegno",
-             "che la illustra (uno schizzo, non una fotografia).",
-             "Puoi immaginare anche un disegno tipografico o una poesia illustrata:",
-             "in quel caso scrivi i versi esatti nella SCENA e riportali tra virgolette",
-             "nel DISEGNO, brevi; evita di affidare al disegno parole non presenti nella SCENA."]
+             "una scena onirica in una o due frasi, e un prompt visivo IN INGLESE",
+             "per lo schizzo che la illustra (monochrome pencil/ink sketch, concrete subject,",
+             "composition and lighting, short English visual tags for Stable Diffusion/ComfyUI,",
+             "no Italian words, no negative words like 'no/not').",
+             "Puoi immaginare anche un disegno tipografico o una poesia illustrata,",
+             "ma descrivi sempre la composizione visiva in inglese nel campo DISEGNO."]
     if memorie:
         righe += ["", "Echi anonimi delle conversazioni recenti:",
                   *[f"- {m}" for m in memorie[:5]]]
@@ -53,7 +54,7 @@ def build_dream_prompt(sistema: str, *, memorie=(), feed_recente=()) -> str:
     righe += ["",
               "Rispondi SOLO in questo formato:",
               "SCENA: <il sogno, breve>",
-              "DISEGNO: <idea per lo schizzo>",
+              "DISEGNO: <short English visual prompt for the pencil/ink sketch>",
               "Se non hai nulla da sognare, rispondi esattamente: NIENTE"]
     return "\n".join(righe)
 

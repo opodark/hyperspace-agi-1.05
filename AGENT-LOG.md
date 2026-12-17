@@ -14983,3 +14983,9 @@ ma sull'altra porta. Diagnosi definitiva (letto il sorgente Niko1221/Strata 0.2.
   - Aggiunto `ControlPlaneFailoverPool` + `parse_cp_urls` su `CP_FAILOVER_URLS` / `CONTROL_PLANE_URLS` (Mac `:8085` → failover automatico su ASUS `100.64.31.18:8085` con rientro automatico sul primario).
   - `node/main.py` ora prova tutti i CP configurati in `_control_plane_targets()` sia in `register_to_control_plane()` sia in `_discover_peers_from_registry()`.
 - **Verifica**: `tests/test_cp_failover.py` + `tests/test_omen_allnight_sovereign.py` + `tests/test_licensing.py` → **32 passed**. Nessun commit/push.
+
+## 2026-12-17 (13:00) — Antigravity → Utente e Agenti (fix qualità ComfyUI: sogni in inglese + quality tag Pony)
+
+- `shared/dream_visual.py`: `DISEGNO:` ora richiesto direttamente in inglese (tag visivi per Stable Diffusion/ComfyUI, senza italiano né negazioni), mantenendo `SCENA:` per il diario.
+- `shared/sketch.py`: aggiunti `score_9, score_8_up, score_7_up` e rimosse le negazioni dal positivo `STILE_SKETCH` (spostate in `negativo_sketch()` insieme a `score_6, score_5, score_4, lowres, worst quality`).
+- Test: `tests/test_sketch.py` + `tests/test_dream_visual.py` → **21 passed**.

@@ -18,11 +18,12 @@ from __future__ import annotations
 from shared.image_jobs import FAMIGLIA_SDXL, nuovo_job
 from shared.showcase import DICHIARAZIONE
 
-# Lo stile dello sketch: dichiaratamente non fotografico, così la regola
-# "figura digitale" di showcase è soddisfatta senza doverla chiedere ogni volta.
+# Lo stile dello sketch: tag positivi in inglese + quality tag Pony (score_9..score_7_up).
+# Nessuna negazione ("no color", "not a photo") nel positivo: CLIP ignora il "no"
+# e genera proprio foto/riviste; le esclusioni vivono in negativo_sketch().
 STILE_SKETCH = (
-    "single full-frame scene, monochrome pencil and ink line art, no color, "
-    "not a photo, rough artist sketch, no magazine layout, no caption"
+    "score_9, score_8_up, score_7_up, single full-frame scene, "
+    "monochrome pencil and ink line art, hand-drawn artist sketch, fine crosshatching"
 )
 
 # CyberRealistic Pony richiede 30+ passi; 30 è il minimo consigliato e contiene
@@ -60,9 +61,11 @@ def negativo_sketch() -> str:
     ragione: l'immagine si dichiara illustrata da sola.
     """
     return (
+        "score_6, score_5, score_4, lowres, worst quality, "
         "bad hands, bad anatomy, ugly, deformed, face asymmetry, eyes asymmetry, "
         "deformed eyes, deformed mouth, open mouth, extra fingers, extra limbs, "
-        "blurry, low quality, jpeg artifacts, lingerie, underwear, bikini, nude, "
+        "blurry, low quality, jpeg artifacts, color, photo, magazine layout, "
+        "caption, watermark, signature, lingerie, underwear, bikini, nude, "
         "nsfw, erotic, cleavage, glamour portrait, photorealistic"
     )
 
