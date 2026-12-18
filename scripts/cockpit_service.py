@@ -2131,7 +2131,7 @@ class CockpitHandler(SimpleHTTPRequestHandler):
                 now_str = datetime.datetime.now(datetime.timezone.utc).isoformat()
                 stream_entries = [
                     {"timestamp": now_str, "node": "OMEN-16", "tag": "DAEMON", "message": "Cluster loop R&D online. Watchdog termico safe (<80°C)."},
-                    {"timestamp": now_str, "node": "ASUS-V16", "tag": "40B/24B", "message": "Flint 40B & LFM 24B allocati su porta 11434."},
+                    {"timestamp": now_str, "node": "ASUS-V16", "tag": "256K", "message": "Qwen4-35B IQ4_XS (256K) attivo su Strata :47832 + Standby CP :8085."},
                     {"timestamp": now_str, "node": "Mac M5 Hub", "tag": "IMAGE", "message": "Generazione immagini disabilitata su richiesta (focus 100% CoT & AST)."}
                 ]
 
@@ -2141,7 +2141,7 @@ class CockpitHandler(SimpleHTTPRequestHandler):
                 "count": len(stream_entries),
                 "nodes": {
                     "omen": {"name": "HP OMEN 16", "role": "GPU Coder / Execution", "status": "active"},
-                    "asus": {"name": "ASUS V16", "role": "Flint 40B & LFM 24B Reasoning", "status": "active"},
+                    "asus": {"name": "ASUS V16", "role": "Qwen4-35B IQ4_XS (256K Architect)", "status": "active"},
                     "mac": {"name": "Mac M5 Hub", "role": "Control Plane / Cockpit / AST Gate", "status": "active"}
                 }
             })

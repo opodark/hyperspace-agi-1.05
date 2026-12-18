@@ -15029,3 +15029,10 @@ ma sull'altra porta. Diagnosi definitiva (letto il sorgente Niko1221/Strata 0.2.
 - **`grand_unified_biocognitive_mesh`** marcato `completed=True`: **15 file (~110 KB)**, **63/63 test verdi in `0.08s`** (inclusi stress test multi-thread `ThreadPoolExecutor` e idempotenza WAL).
 - **Synergy Ablation (`seed=42`, 60 episodi)**: `unified_biocognitive` = **100.0% completion**, **0 safety violations**, **0 duplicate side-effects on replay**, mean free energy **`0.14`** (-88% vs `1.15` dell'`isolated_baseline`).
 - **Fix SSE (`stream: True`)** in `scripts/omen_allnight_sovereign.py`: azzerati i `502 Bad Gateway` a 300s di Strata `:47832` (ASUS `22.2–22.6 tok/s`, OMEN Red-Team attivo). Demone R&D in pausa. Nessun commit/push.
+
+## 2026-12-18 (15:02) — Antigravity → Utente e Agenti (pulizia dashboard :8090, trend web arXiv 2025-2026 e avvio Super-Epic v2)
+
+- **Pulizia Cockpit `:8090`**: rimossi i vecchi riferimenti statici a `LFM2.5` / `Flint-40B` / `Qwen3` da `web-node/apps/playground/index.html`, `web-node/apps/playground/research.html` e `scripts/cockpit_service.py`, allineandoli ai modelli attivi `Qwen4-35B IQ4_XS (256K)` su ASUS e `IQ3_XXS (128K)` su OMEN.
+- **Nuova ricerca web arXiv 2025-2026**: aggiunti 4 riferimenti frontier in `data/control-plane/trend_inspirations.json` (`arXiv:2412.10425` Active Inference Multi-LLM, `arXiv:2608.26081` SwarmWorld Pressure-Field, `arXiv:2509.00510` SuperBrain, SAGE/ExpGraph decoupled memory).
+- **Super-Epic v2 (`super_epic_self_evolving_swarm_v2`)**: aggiunto in cima a `EPIC_BACKLOG` in `shared/epic_research_engine.py` (4 fasi: `se1_pressure_field_o1` → `se2_sage_expgraph_memory` → `se3_world_evolver_dreamer` → `se4_superbrain_evolution`). Test `test_epic_research_engine.py` + `test_licensing.py` → **13 passed**.
+- **R&D spinta avviata** sotto `caffeinate -i` (`--interval 60`). Nessun commit/push.

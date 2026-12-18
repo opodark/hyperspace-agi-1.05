@@ -47,7 +47,7 @@
         <h1 class="text-xl font-bold tracking-tight text-white flex items-center gap-2">
           HyperSpace Sovereign Mesh <span class="text-xs px-2 py-0.5 rounded-full bg-cyan-950 border border-cyan-800 text-cyan-300 font-mono">v1.05.0</span>
         </h1>
-        <p class="text-xs text-slate-400">Zero-Trust Peer-to-Peer Cluster • Liquid AI LFM2.5 Real-Time Engine</p>
+        <p class="text-xs text-slate-400">Zero-Trust Peer-to-Peer Cluster • Qwen4-35B Strata Dual-Engine (256K / 128K)</p>
       </div>
     </div>
 
@@ -250,7 +250,7 @@
           power: "AC Line Power",
           battery_pct: 100,
           ac_line: true,
-          active_model: "LFM2.5-24B-A2B-Uncensored (64k)",
+          active_model: "qwen4-35b-a3b-ud-iq3_xxs (Strata 128K · Red-Team)",
           status: "ONLINE",
           color: "border-cyan-500/50 bg-cyan-950/20"
         },
@@ -263,7 +263,7 @@
           power: "AC Power",
           battery_pct: 90,
           ac_line: true,
-          active_model: "LFM2.5-8B / Kokoro TTS / CP 1.05",
+          active_model: "Control Plane 1.05 · Kokoro TTS · Epic R&D Hub",
           status: "ONLINE",
           color: "border-emerald-500/50 bg-emerald-950/20"
         },
@@ -276,7 +276,7 @@
           power: "AC Line Power",
           battery_pct: 100,
           ac_line: true,
-          active_model: "Flint-40B-MoE (128k, NVFP4)",
+          active_model: "qwen4-35b-a3b-ud-iq4_xs (Strata 256K · Architect)",
           status: "ONLINE",
           color: "border-purple-500/50 bg-purple-950/20"
         }
@@ -477,9 +477,9 @@
             `  • dataset                 : Ultimo campione sintetico CoT distillato e verificato (AST)\n` +
             `  • nodes                   : Tabella telemetrica reale dei 3 nodi e del Control Plane\n` +
             `  • ping <omen|asus|mac|cp> : Ping reale di rete HTTP/TCP con misurazione latenza in ms\n` +
-            `  • ask <domanda>           : Invia una domanda a Liquid AI LFM2.5 su HP Omen con firma ECDSA\n` +
+            `  • ask <domanda>           : Invia una domanda a Qwen4-35B (Strata Dual-Engine) con firma ECDSA\n` +
             `  • exec <prompt>           : Alias di ask (esegue prompt libero su HP Omen con CoT)\n` +
-            `  • plan <obiettivo>        : Chiede a LFM2.5 di pianificare un DAG di compiti Mission Control\n` +
+            `  • plan <obiettivo>        : Chiede a Qwen4-35B (256K) di pianificare un DAG di compiti Mission Control\n` +
             `  • missions                : Visualizza la lista delle ultime missioni salvate\n` +
             `  • vram                    : Mostra l'allocazione VRAM/RAM reale dei nodi\n` +
             `  • select <omen|mac|asus>  : Commuta il nodo di default per le inferenze\n` +
@@ -649,7 +649,7 @@
             printToTerminal(`Uso: ask <tua domanda> (es: ask spiegami come funziona la mesh)`, 'text-amber-300');
             return;
           }
-          printToTerminal(`Invio richiesta a Liquid AI LFM2.5 (${selectedNodeId.toUpperCase()}) con firma ECDSA...`, 'text-slate-500');
+          printToTerminal(`Invio richiesta a Qwen4-35B Strata (${selectedNodeId.toUpperCase()}) con firma ECDSA...`, 'text-slate-500');
           try {
             const resp = await fetch('/api/exec', {
               method: 'POST',
@@ -671,7 +671,7 @@
           }
         } else if (lower.startsWith('plan ')) {
           const objective = trimmed.replace(/^plan\s+/i, '');
-          printToTerminal(`Generazione piano DAG Mission Control via LFM2.5 per: "${objective}"...`, 'text-purple-400');
+          printToTerminal(`Generazione piano DAG Mission Control via Qwen4-35B per: "${objective}"...`, 'text-purple-400');
           try {
             const resp = await fetch('/api/plan', {
               method: 'POST',
@@ -736,7 +736,7 @@
           }
         } else if (lower === 'vram') {
           printToTerminal(`Allocazione Memoria Grafica e Sistema:\n` +
-                          `  • HP Omen 16 : 8.0 GB VRAM GDDR6 (RTX 3070) [Alloca: 5.15 GB per LFM2.5 8B]\n` +
+                          `  • HP Omen 16 : 8.0 GB VRAM GDDR6 (RTX 3070) [Strata: qwen4-35b-a3b-ud-iq3_xxs 128K]\n` +
                           `  • Mac M5 Hub : 16 GB Unified Memory (Metal)  [Alloca: 5.15 GB locale]\n` +
                           `  • ASUS V16   : 48 GB System RAM (DDR4)       [Alloca: 15.35 GB per 24B in RAM]\n` +
                           `Memoria Cluster Totale: 96 GB | Attualmente Attiva: 25.65 GB`, 'text-pink-300');

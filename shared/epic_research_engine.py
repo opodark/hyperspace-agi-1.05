@@ -240,7 +240,96 @@ GRAND_UNIFIED_PHASES: List[Dict[str, Any]] = [
     },
 ]
 
+# Super-Epic v2 (Livello "Epic-Epic"): fonde Grand Unified Bio-Cognitive Mesh con la letteratura
+# arXiv 2025-2026 (Active Inference arXiv:2412.10425, SwarmWorld Pressure-Field arXiv:2608.26081,
+# SAGE/ExpGraph decoupled memory, WorldEvolver dream consolidation, SuperBrain arXiv:2509.00510).
+SUPER_EPIC_V2_PHASES: List[Dict[str, Any]] = [
+    {
+        "id": "se1_pressure_field_o1",
+        "title": "Super-Epic 1/4 — O(1) Pressure-Field & Bayesian Active-Inference Coordinator",
+        "pillars": ["biomimetic_nature_mesh", "swarm_emergence"],
+        "seed_files": [
+            "data/research/epics/grand_unified_biocognitive_mesh/unified_contracts.py",
+            "data/research/epics/grand_unified_biocognitive_mesh/physarum_quorum.py",
+        ],
+        "instructions": (
+            "Ispirandoti a SwarmWorld (arXiv:2608.26081) e Active Inference Multi-LLM (arXiv:2412.10425), "
+            "produci ESATTAMENTE `pressure_field.py` e `test_se1_pressure_field.py`.\n"
+            "Implementa `class PressureFieldCoordinator` (stdlib, thread-safe con RLock, memoria O(1) per topic):\n"
+            "- Mantiene un campo di pressione scalare con decay temporale UTC-safe per ciascun topic/risorsa "
+            "(coordinamento O(1) senza message-passing verboso tra agenti).\n"
+            "- Calcola Expected Free Energy (EFE = epistemic_value + pragmatic_value) per bilanciare "
+            "esplorazione (alta incertezza) e sfruttamento (bassa energia libera) in modo puramente bayesiano.\n"
+            "- Almeno 6 test deterministici in `test_se1_pressure_field.py`."
+        ),
+    },
+    {
+        "id": "se2_sage_expgraph_memory",
+        "title": "Super-Epic 2/4 — SAGE/ExpGraph Decoupled Self-Evolving Experience Graph",
+        "pillars": ["modular_intellect", "symbolic_causal_mesh"],
+        "seed_files": [
+            "data/research/epics/grand_unified_biocognitive_mesh/trimodal_memory.py",
+        ],
+        "instructions": (
+            "Importa da `pressure_field` e produci ESATTAMENTE `expgraph_memory.py` e `test_se2_expgraph.py`.\n"
+            "Implementa `class DecoupledExpGraph` (ispirato a SAGE, ExpGraph ed EvolveR):\n"
+            "- Grafo di esperienza portatile e serializzabile (to_json/from_json), disaccoppiato dal modello esecutore.\n"
+            "- Loop accoppiato write-read-update: registra traiettorie di successo e fallimento localizzato, "
+            "distilla automaticamente euristiche riusabili (`distill_heuristics(min_support)`), e pota nodi a bassa utilità.\n"
+            "- Almeno 6 test in `test_se2_expgraph.py` (inclusi round-trip JSON portatile, distillazione e pruning)."
+        ),
+    },
+    {
+        "id": "se3_world_evolver_dreamer",
+        "title": "Super-Epic 3/4 — WorldEvolver Dream Consolidation & Poisoned-Path Rollback",
+        "pillars": ["aleksander_axioms", "fast_decision_models"],
+        "seed_files": [
+            "data/research/epics/grand_unified_biocognitive_mesh/system2_aleksander.py",
+            "data/research/epics/grand_unified_biocognitive_mesh/closed_loop_orchestrator.py",
+        ],
+        "instructions": (
+            "Importa da `pressure_field` e `expgraph_memory` e produci ESATTAMENTE `world_evolver.py` e `test_se3_world_evolver.py`.\n"
+            "Implementa `class WorldEvolverDreamer`:\n"
+            "- Esegue cicli onirici di consolidamento offline (`run_dream_consolidation`) che simulano rollout multi-step "
+            "sul grafo di esperienza, identificano e mettono in quarantena i `poisoned_paths` (rami a fallimento ricorrente) "
+            "e salvano checkpoint di traiettoria per rollback istantaneo su nodi guasti.\n"
+            "- Almeno 6 test in `test_se3_world_evolver.py`."
+        ),
+    },
+    {
+        "id": "se4_superbrain_evolution",
+        "title": "Super-Epic 4/4 — SuperBrain Evolutionary Swarm & Cross-Generation Ablation",
+        "pillars": ["composite_macro_workflows"],
+        "seed_files": [
+            "data/research/epics/grand_unified_biocognitive_mesh/synergy_ablation.py",
+        ],
+        "instructions": (
+            "Importa `pressure_field`, `expgraph_memory` e `world_evolver` e produci ESATTAMENTE "
+            "`superbrain_evolution.py` e `test_se4_superbrain.py`.\n"
+            "Implementa `run_evolution_ablation(generations=5, episodes_per_gen=20, seed=42) -> dict` "
+            "(ispirato a SuperBrain arXiv:2509.00510): dimostra che scambiando euristiche distillate tra generazioni "
+            "e consolidando con WorldEvolver, il tasso di successo cresce e l'energia libera scende tra Gen 1 e Gen 5 "
+            "senza modificare i pesi del modello base.\n"
+            "- Almeno 5 test in `test_se4_superbrain.py` (incluso stress test multi-thread)."
+        ),
+    },
+]
+
 EPIC_BACKLOG: List[Dict[str, Any]] = [
+    {
+        "id": "super_epic_self_evolving_swarm_v2",
+        "title": "Super-Epic v2 — Self-Evolving Active-Inference Swarm (Pressure-Field + SAGE ExpGraph + WorldEvolver + SuperBrain)",
+        "goal": (
+            "Portare HyperSpace al livello successivo integrando i 4 filoni frontier arXiv 2025-2026 "
+            "(O(1) Pressure-Field & Bayesian EFE, Decoupled SAGE/ExpGraph Memory, WorldEvolver Dream Consolidation "
+            "con quarantena poisoned-paths, e SuperBrain Evolutionary Heuristic Exchange) sopra i moduli verificati di HyperSpace."
+        ),
+        "phases": SUPER_EPIC_V2_PHASES,
+        "repo_context_files": [
+            "shared/cp_failover.py",
+        ],
+        "seed_prototypes": [],
+    },
     {
         "id": "grand_unified_biocognitive_mesh",
         "title": "Grand Unified Bio-Cognitive Mesh (Physarum + Epigenetic Trimodal Memory + JEPA System-1 + Aleksander System-2 + WAL)",

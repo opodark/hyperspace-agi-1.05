@@ -149,7 +149,9 @@ class TestEpicResearchEngine(unittest.TestCase):
 
     def test_grand_unified_backlog_has_8_layers_and_api_digest_works(self):
         self.assertEqual(len(GRAND_UNIFIED_PHASES), 8)
-        self.assertEqual(EPIC_BACKLOG[0]["id"], "grand_unified_biocognitive_mesh")
+        epic_ids = [e["id"] for e in EPIC_BACKLOG]
+        self.assertIn("grand_unified_biocognitive_mesh", epic_ids)
+        self.assertEqual(EPIC_BACKLOG[0]["id"], "super_epic_self_evolving_swarm_v2")
 
         big_code = (
             "from dataclasses import dataclass\n\n"
