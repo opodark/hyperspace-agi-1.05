@@ -568,6 +568,135 @@ def _dual_engine_enabled() -> bool:
     return bool(_reviewer_strata_url())
 
 
+def _parse_openai_response_or_sse(resp: Any) -> Dict[str, Any]:
+    """Legge una risposta OpenAI-compatible sia in formato JSON classico sia in SSE (`stream: True`)."""
+    raw = resp.read().decode("utf-8", errors="ignore")
+    stripped = raw.lstrip()
+    if stripped.startswith("{"):
+        return json.loads(stripped)
+
+    content_parts: List[str] = []
+    reasoning_parts: List[str] = []
+    usage: Dict[str, Any] = {}
+    timings: Dict[str, Any] = {}
+    for line in raw.splitlines():
+        line = line.strip()
+        if not line.startswith("data:"):
+            continue
+        payload = line[5:].strip()
+        if not payload or payload == "[DONE]":
+            continue
+        try:
+            chunk = json.loads(payload)
+        except Exception:
+            continue
+        if isinstance(chunk.get("usage"), dict) and chunk["usage"]:
+            usage = chunk["usage"]
+        if isinstance(chunk.get("timings"), dict) and chunk["timings"]:
+            timings = chunk["timings"]
+        choices = chunk.get("choices") or []
+        if not choices or not isinstance(choices[0], dict):
+            continue
+        delta = choices[0].get("delta") or choices[0].get("message") or {}
+        if not isinstance(delta, dict):
+            continue
+        if delta.get("content"):
+            content_parts.append(str(delta["content"]))
+        r_part = delta.get("reasoning_content") or delta.get("reasoning") or delta.get("thinking")
+        if r_part:
+            reasoning_parts.append(str(r_part))
+
+    return {
+        "choices": [{
+            "message": {
+                "content": "".join(content_parts),
+                "reasoning_content": "".join(reasoning_parts),
+            }
+        }],
+        "usage": usage,
+        "timings": timings,
+    }
+
+
+def execute_primary_strata_direct(
+    prompt: str,
+    model: str = "",
+    timeout: int = 1200,
+    num_predict: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Invia prompt multi-file pesanti (Mega-Epic 256k) direttamente a STRATA_URL (ASUS),
+    evitando il timeout a 600s del proxy HTTP intermedio, con fallback automatico sul CP pool."""
+    primary_url = (
+        os.getenv("STRATA_URL", "").strip()
+        or os.getenv("MISSION_WORKER_URL", "").strip()
+    ).rstrip("/")
+    if os.getenv("INFERENCE_BACKEND", "").strip().lower() != "strata" or not primary_url:
+        return execute_omen_prompt(prompt, model=model or _local_active_model(""), timeout=timeout, num_predict=num_predict)
+
+    resolved_model = _resolve_strata_loaded_model(primary_url, fallback=_local_active_model(model))
+    eff_timeout = max(timeout, int(os.getenv("ALLNIGHT_STRATA_TIMEOUT", "1200")))
+    default_max_tok = int(os.getenv("ALLNIGHT_EPIC_MAX_TOKENS", os.getenv("ALLNIGHT_STRATA_MAX_TOKENS", "10240")))
+    max_tok = min(num_predict, default_max_tok) if num_predict is not None else default_max_tok
+    use_think = os.getenv("ALLNIGHT_STRATA_THINK", "false").strip().lower() in ("1", "true", "yes")
+    t0 = time.perf_counter()
+    try:
+        _log_stream(
+            "ROUTING-PRIMARY-DIRECT",
+            f"Inoltro Mega-Epic ({resolved_model}) diretto verso {primary_url} (timeout {eff_timeout}s, max_tokens {max_tok}, think={use_think})...",
+            node="ASUS-256K-DIRECT",
+        )
+        headers = {"Content-Type": "application/json"}
+        api_key = (
+            os.getenv("STRATA_WORKER_API_KEY", "").strip()
+            or os.getenv("STRATA_API_KEY", "").strip()
+        )
+        if api_key:
+            headers["Authorization"] = f"Bearer {api_key}"
+        payload = json.dumps({
+            "model": resolved_model,
+            "messages": [{"role": "user", "content": prompt}],
+            "stream": True,
+            "think": use_think,
+            "max_tokens": max_tok,
+            "temperature": 0.1,
+        }).encode("utf-8")
+        req = urllib.request.Request(f"{primary_url}/v1/chat/completions", data=payload, headers=headers)
+        with urllib.request.urlopen(req, timeout=eff_timeout) as resp:
+            data = _parse_openai_response_or_sse(resp)
+        msg = ((data.get("choices") or [{}])[0] or {}).get("message") or {}
+        resp_str = str(msg.get("content") or "").strip()
+        thinking_str = str(msg.get("reasoning_content") or msg.get("reasoning") or msg.get("thinking") or "").strip()
+        if thinking_str and resp_str and "<think>" not in resp_str:
+            full_resp = f"<think>\n{thinking_str}\n</think>\n\n{resp_str}"
+        elif resp_str:
+            full_resp = resp_str
+        else:
+            full_resp = f"<think>\n{thinking_str}\n</think>" if thinking_str else ""
+        elapsed = round(time.perf_counter() - t0, 2)
+        usage = data.get("usage") or {}
+        timings = data.get("timings") or {}
+        tok_s = round(float(timings.get("predicted_per_second") or 0.0), 2)
+        if not tok_s and usage.get("completion_tokens") and elapsed > 0:
+            tok_s = round(float(usage["completion_tokens"]) / elapsed, 2)
+        return {
+            "status": "ok",
+            "model": resolved_model,
+            "elapsed_s": elapsed,
+            "response": full_resp,
+            "routed_via": "PRIMARY_STRATA_DIRECT",
+            "tok_s": tok_s,
+            "eval_count": usage.get("completion_tokens", 0),
+            "prompt_eval_count": usage.get("prompt_tokens", 0),
+        }
+    except Exception as exc_direct:
+        _log_stream(
+            "ROUTING-PRIMARY-DIRECT",
+            f"Strata primario diretto ({primary_url}) errore ({exc_direct}): fallback su CP pool.",
+            node="ASUS-256K-DIRECT",
+        )
+        return execute_omen_prompt(prompt, model=model or resolved_model, timeout=timeout, num_predict=num_predict)
+
+
 def execute_reviewer_prompt(
     prompt: str,
     model: str = "",
@@ -625,7 +754,7 @@ def execute_reviewer_prompt(
         payload = json.dumps({
             "model": resolved_model,
             "messages": [{"role": "user", "content": prompt}],
-            "stream": False,
+            "stream": True,
             "think": use_think,
             "max_tokens": max_tok,
             "temperature": 0.1,
@@ -636,7 +765,7 @@ def execute_reviewer_prompt(
             headers=headers,
         )
         with urllib.request.urlopen(req, timeout=eff_timeout) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
+            data = _parse_openai_response_or_sse(resp)
         msg = ((data.get("choices") or [{}])[0] or {}).get("message") or {}
         resp_str = str(msg.get("content") or "").strip()
         thinking_str = str(msg.get("reasoning_content") or msg.get("reasoning") or msg.get("thinking") or "").strip()
@@ -1345,23 +1474,24 @@ def run_single_allnight_cycle() -> Dict[str, Any]:
 
     def step_research(state: RunState) -> Dict[str, Any]:
         epic_mode = os.getenv("ALLNIGHT_EPIC_MODE", "1").strip().lower() in ("1", "true", "yes")
-        if epic_mode and _dual_engine_enabled():
+        if epic_mode:
             from shared.epic_research_engine import EpicResearchEngine
-            _log("EPIC", "Avvio step Epic multi-modulo (ASUS 256k Architect + OMEN Red-Team avversariale)...", node="MESH-BALANCER")
+            _log("EPIC", "Avvio step Mega-Epic multi-layer (ASUS 256k Direct Architect + OMEN Red-Team avversariale)...", node="MESH-BALANCER")
             epic_engine = EpicResearchEngine()
             epic_rec = epic_engine.execute_next_epic_step(
-                primary_executor_fn=execute_omen_prompt,
-                reviewer_executor_fn=_peer_dev_executor,
+                primary_executor_fn=execute_primary_strata_direct,
+                reviewer_executor_fn=_peer_dev_executor if _dual_engine_enabled() else None,
                 log_fn=lambda msg: _log("EPIC", msg, node="PRIMARY-BRAIN"),
             )
             rt = epic_rec.get("redteam") or {}
             _log(
                 "EPIC",
-                f"✓ Epic `{epic_rec.get('epic_id')}` fase `{epic_rec.get('phase')}`: "
+                f"✓ Epic `{epic_rec.get('epic_id')}` fase {epic_rec.get('phase_index', 0) + 1}/{epic_rec.get('total_phases', 4)} (`{epic_rec.get('phase')}`): "
                 f"status={epic_rec.get('status')} files={epic_rec.get('files_written')} "
                 f"tests={epic_rec.get('tests_passed')}/{epic_rec.get('tests_failed')} "
-                f"advanced={epic_rec.get('advanced')} redteam={rt.get('executed', False)} "
-                f"in {epic_rec.get('elapsed_s')}s",
+                f"repaired={epic_rec.get('intracyle_repaired')} rollback={epic_rec.get('rolled_back')} "
+                f"advanced={epic_rec.get('advanced')} completed={epic_rec.get('completed')} "
+                f"redteam={rt.get('executed', False)} in {epic_rec.get('elapsed_s')}s",
                 node="PRIMARY-BRAIN",
             )
             return {"research": epic_rec, "epic": epic_rec}

@@ -15015,3 +15015,17 @@ ma sull'altra porta. Diagnosi definitiva (letto il sorgente Niko1221/Strata 0.2.
 - `benchmarks/live_mesh_trace_bench.py` (Esperimento 3 live su Tailscale): Mac CP p50 `1.33 ms`, ASUS Strata p50 `21.40 ms`, OMEN Strata p50 `19.97 ms`; inferenza parallela ASUS (`15.9 tok/s`, `8.63s`) + OMEN (`13.3 tok/s`, `9.60s`) → wall-clock `9.63s` vs `18.23s` sequenziale (**speedup `1.89×`**).
 - `benchmarks/generate_paper_figures.py`: generate `docs/paper/figures/fig1_mesh_architecture.svg` e `fig2_ablation_results.svg`.
 - `docs/paper/hyperspace_bio_mesh_preprint.tex` + `docs/paper/references.bib`: pacchetto LaTeX arXiv completo dei 3 esperimenti + GAIA 2023. `tests/test_licensing.py` → **7 passed**.
+
+## 2026-12-18 (00:46) — Antigravity → Utente e Agenti (Mega-Epic a 8 layer `grand_unified_biocognitive_mesh` per convergenza notturna)
+
+- Esteso `shared/epic_research_engine.py` con il Mega-Epic a **8 fasi** `grand_unified_biocognitive_mesh` che unifica tutti i pilastri di ricerca (Physarum/Stigmergia/Quorum/Gossip, Memoria Tri-Modale ModularIntellect + Epigenetica Causale, System-1 JEPA Safety Gate, System-2 Aleksander 5 Assiomi, Orchestratore Chiuso WAL Idempotente, Adapter HyperSpace e Synergy Ablation Suite) sotto il principio comune dell'Energia Libera Variazionale (`SurpriseSignal`) e ordine causale UTC-safe.
+- Aggiunti: `discover_best_prototypes()` (auto-discovery dai 7 pilastri in `data/research/prototypes/`), `summarize_python_api()` (digest AST delle firme pubbliche per scalare a 8+ moduli senza sforare il contesto), **self-repair intra-ciclo** immediato su pytest rosso e **rollback atomico anti-regressione** per preservare le fasi già verdi.
+- In `scripts/omen_allnight_sovereign.py`: aggiunto `execute_primary_strata_direct()` verso `STRATA_URL` (ASUS 256K, `max_tokens=10240`, zero proxy 502 a 600s) + OMEN Red-Team avversariale.
+- Test: `tests/test_epic_research_engine.py` + `tests/test_omen_allnight_sovereign.py` + `tests/test_licensing.py` → **34 passed**. Demone notturno avviato sotto `caffeinate -i` (`--interval 90`). Nessun commit/push.
+
+## 2026-12-18 (12:20) — Antigravity → Utente e Agenti (completato Mega-Epic a 8 layer `grand_unified_biocognitive_mesh` — 63/63 test verdi)
+
+- Consolidati in modo pulito Layer 6 (`closed_loop_orchestrator.py` + `test_u6_orchestrator.py`) e Layer 8 (`synergy_ablation.py` + `test_u8_synergy.py`), più fix compatibilità `dict`/tuple in `system1_jepa.py`.
+- **`grand_unified_biocognitive_mesh`** marcato `completed=True`: **15 file (~110 KB)**, **63/63 test verdi in `0.08s`** (inclusi stress test multi-thread `ThreadPoolExecutor` e idempotenza WAL).
+- **Synergy Ablation (`seed=42`, 60 episodi)**: `unified_biocognitive` = **100.0% completion**, **0 safety violations**, **0 duplicate side-effects on replay**, mean free energy **`0.14`** (-88% vs `1.15` dell'`isolated_baseline`).
+- **Fix SSE (`stream: True`)** in `scripts/omen_allnight_sovereign.py`: azzerati i `502 Bad Gateway` a 300s di Strata `:47832` (ASUS `22.2–22.6 tok/s`, OMEN Red-Team attivo). Demone R&D in pausa. Nessun commit/push.

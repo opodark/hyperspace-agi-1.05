@@ -7,9 +7,13 @@ import unittest
 from pathlib import Path
 
 from shared.epic_research_engine import (
+    EPIC_BACKLOG,
+    GRAND_UNIFIED_PHASES,
     EpicResearchEngine,
     _validate_epic_file,
+    discover_best_prototypes,
     parse_multifile_response,
+    summarize_python_api,
 )
 
 
@@ -142,6 +146,88 @@ class TestEpicResearchEngine(unittest.TestCase):
             self.assertEqual(st["phase_index"], 1)
             self.assertEqual(st["redteam_bugs_caught"], 1)
             self.assertEqual(st["redteam_bugs_fixed"], 1)
+
+    def test_grand_unified_backlog_has_8_layers_and_api_digest_works(self):
+        self.assertEqual(len(GRAND_UNIFIED_PHASES), 8)
+        self.assertEqual(EPIC_BACKLOG[0]["id"], "grand_unified_biocognitive_mesh")
+
+        big_code = (
+            "from dataclasses import dataclass\n\n"
+            "@dataclass(frozen=True)\n"
+            "class UnifiedSignal:\n"
+            "    energy: float\n"
+            "    def is_low(self, threshold: float = 0.5) -> bool:\n"
+            "        " + ("x = 1\n        " * 300) + "return self.energy <= threshold\n"
+        )
+        digest = summarize_python_api(big_code, max_chars=600)
+        self.assertIn("class UnifiedSignal", digest)
+        self.assertIn("energy: float", digest)
+        self.assertIn("def is_low", digest)
+        self.assertLessEqual(len(digest), 600)
+
+    def test_atomic_rollback_preserves_green_phase_when_next_phase_fails(self):
+        phase1_ok = (
+            "=== FILE: contracts.py ===\n```python\n"
+            "from dataclasses import dataclass\n"
+            "@dataclass(frozen=True)\nclass BaseItem:\n    x: int\n    y: int = 1\n"
+            "    def total(self) -> int:\n        return self.x + self.y\n"
+            "    def scaled(self, k: int = 2) -> int:\n        return (self.x + self.y) * k\n```\n"
+            "=== FILE: test_u1.py ===\n```python\n"
+            "import unittest\nfrom contracts import BaseItem\n"
+            "class TestU1(unittest.TestCase):\n"
+            "    def test_ok(self): self.assertEqual(BaseItem(3).x, 3)\n"
+            "    def test_y(self): self.assertEqual(BaseItem(3).total(), 4)\n```\n"
+        )
+        # Phase 2 breaks contracts.py AND fails even after intra-cycle repair -> must rollback cleanly!
+        phase2_broken = (
+            "=== FILE: contracts.py ===\n```python\n"
+            "from dataclasses import dataclass\n"
+            "@dataclass(frozen=True)\nclass BaseItem:\n    broken_field: int\n    z: int = 0\n"
+            "    def total(self) -> int:\n        return self.broken_field + self.z\n"
+            "    def scaled(self, k: int = 2) -> int:\n        return self.broken_field * k\n```\n"
+            "=== FILE: engine.py ===\n```python\n"
+            "from contracts import BaseItem\ndef run_e(v: int = 1) -> int:\n"
+            "    item = BaseItem(v)\n    return item.total() + item.scaled(3) + 99\n```\n"
+            "=== FILE: test_u2.py ===\n```python\n"
+            "import unittest\nfrom engine import run_e\n"
+            "class TestU2(unittest.TestCase):\n"
+            "    def test_fail(self): self.assertEqual(run_e(1), -999)\n```\n"
+        )
+        calls = []
+
+        def fake_primary(prompt, model="", timeout=60):
+            calls.append(1)
+            if len(calls) == 1:
+                return {"status": "ok", "response": phase1_ok}
+            return {"status": "ok", "response": phase2_broken}
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tp = Path(tmp)
+            engine = EpicResearchEngine(
+                epics_dir=tp / "epics",
+                backlog=[{"id": "rb_epic", "title": "RB", "goal": "g", "repo_context_files": [], "seed_prototypes": []}],
+                history_log=tp / "hist.jsonl",
+            )
+            r1 = engine.execute_next_epic_step(primary_executor_fn=fake_primary)
+            self.assertTrue(r1["tests_ok"])
+            self.assertTrue(r1["advanced"])
+
+            r2 = engine.execute_next_epic_step(primary_executor_fn=fake_primary)
+            self.assertEqual(r2["status"], "needs_retry")
+            self.assertTrue(r2["rolled_back"])
+            # contracts.py from Phase 1 must be intact and engine.py/test_u2.py removed!
+            epic_dir = tp / "epics" / "rb_epic"
+            self.assertIn("class BaseItem:\n    x: int", (epic_dir / "contracts.py").read_text(encoding="utf-8"))
+            self.assertFalse((epic_dir / "engine.py").exists())
+
+    def test_discover_best_prototypes_picks_largest_valid_ast(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pdir = Path(tmp)
+            body = "class MyBioProto:\n" + "".join(f"    def m{i}(self, a: int = {i}) -> int:\n        return a + {i}\n" for i in range(35))
+            (pdir / "proto_demo_1.py").write_text(body, encoding="utf-8")
+            found = discover_best_prototypes(["demo"], prototypes_dir=pdir)
+            self.assertEqual(len(found), 1)
+            self.assertEqual(found[0].name, "proto_demo_1.py")
 
 
 if __name__ == "__main__":
