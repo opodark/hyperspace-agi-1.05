@@ -92,6 +92,16 @@ class TestControlPlaneStandbyFailover(unittest.TestCase):
         self.assertTrue(r_force.get_json()["failover_active"])
         self.assertGreaterEqual(len(events), 2)
 
+    def test_standby_starts_watchdog_cleanly(self):
+        app = Flask(__name__)
+        guard = cp_failover.monta_failover(
+            app,
+            primary_url="http://127.0.0.1:19999",
+            start_watchdog=True,
+        )
+        self.assertIsNotNone(guard)
+        guard.stop_watchdog()
+
 
 if __name__ == "__main__":
     unittest.main()

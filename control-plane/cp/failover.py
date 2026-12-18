@@ -120,7 +120,7 @@ def monta_failover(
             on_state_change=_on_change,
         )
         if start_watchdog:
-            _guard.start()
+            _guard.start_watchdog()
             logger.info("[CP-FAILOVER] Modalità standby attiva: monitoraggio primario %s", target_primary)
     else:
         _guard = None
