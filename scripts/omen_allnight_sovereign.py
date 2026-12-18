@@ -635,7 +635,7 @@ def execute_primary_strata_direct(
 
     resolved_model = _resolve_strata_loaded_model(primary_url, fallback=_local_active_model(model))
     eff_timeout = max(timeout, int(os.getenv("ALLNIGHT_STRATA_TIMEOUT", "1200")))
-    default_max_tok = int(os.getenv("ALLNIGHT_EPIC_MAX_TOKENS", os.getenv("ALLNIGHT_STRATA_MAX_TOKENS", "10240")))
+    default_max_tok = int(os.getenv("ALLNIGHT_EPIC_MAX_TOKENS", os.getenv("ALLNIGHT_STRATA_MAX_TOKENS", "12288")))
     max_tok = min(num_predict, default_max_tok) if num_predict is not None else default_max_tok
     use_think = os.getenv("ALLNIGHT_STRATA_THINK", "false").strip().lower() in ("1", "true", "yes")
     t0 = time.perf_counter()

@@ -965,9 +965,9 @@ class EpicResearchEngine:
                 base_tests["output"] = failed_output_copy
                 _emit("[3/4] Rollback atomico applicato: fasi precedenti preservate 100% verdi.")
 
-        # 2. Ping-Pong Avversariale con OMEN (solo se i test base sono verdi e reviewer è disponibile)
+        # 2. Ping-Pong Avversariale con OMEN (solo se i file correnti sono stati scritti senza errori di gate e i test base sono verdi)
         redteam_info: Dict[str, Any] = {"executed": False}
-        if base_tests["ok"] and reviewer_executor_fn is not None:
+        if base_tests["ok"] and written and not val_errors and reviewer_executor_fn is not None:
             post_base_snapshot = _snapshot_epic_files(epic_dir)
             rt_fname = f"test_redteam_{phase['id']}.py"
             rt_prompt = self._build_redteam_prompt(epic, phase, epic_dir)
