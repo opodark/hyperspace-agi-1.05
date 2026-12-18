@@ -26,15 +26,23 @@ if (Test-Path "opencode.jsonc") {
 }
 
 # 2. Riallineamento pulito a origin/main (niente conflitti su AGENT-LOG.md / opencode.jsonc)
-git merge --abort 2>$null | Out-Null
+if (Test-Path ".git\MERGE_HEAD") {
+    git merge --abort
+}
+$prevEap = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
 git update-index --no-skip-worktree opencode.jsonc AGENT-LOG.md 2>$null | Out-Null
+$ErrorActionPreference = $prevEap
 git fetch origin
 git reset --hard origin/main
 
 # 3. Ripristina opencode.jsonc locale e nascondilo da git
 if ($OpenCodeBackup -and (Test-Path $OpenCodeBackup)) {
     Move-Item $OpenCodeBackup "opencode.jsonc" -Force
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
     git update-index --skip-worktree opencode.jsonc 2>$null | Out-Null
+    $ErrorActionPreference = $prevEap
     Write-Host "[SYNC] opencode.jsonc locale preservato (--skip-worktree)." -ForegroundColor DarkGray
 }
 
