@@ -12,7 +12,9 @@ param(
     [switch]$NoBuild
 )
 
-$ErrorActionPreference = "Stop"
+# Su PowerShell 5.1 "$ErrorActionPreference = 'Stop'" trasforma anche i warning
+# su stderr di git/docker in NativeCommandError: usiamo "Continue" + $LASTEXITCODE.
+$ErrorActionPreference = "Continue"
 $RepoRoot = Resolve-Path (Join-Path $PSScriptRoot "..")
 Set-Location $RepoRoot
 
@@ -34,7 +36,9 @@ $ErrorActionPreference = "Continue"
 git update-index --no-skip-worktree opencode.jsonc AGENT-LOG.md 2>$null | Out-Null
 $ErrorActionPreference = $prevEap
 git fetch origin
+if ($LASTEXITCODE -ne 0) { throw "git fetch origin fallito (exit $LASTEXITCODE)" }
 git reset --hard origin/main
+if ($LASTEXITCODE -ne 0) { throw "git reset --hard origin/main fallito (exit $LASTEXITCODE)" }
 
 # 3. Ripristina opencode.jsonc locale e nascondilo da git
 if ($OpenCodeBackup -and (Test-Path $OpenCodeBackup)) {
@@ -72,6 +76,7 @@ if ($NoBuild) {
 } else {
     docker compose up -d --build @Targets
 }
+if ($LASTEXITCODE -ne 0) { throw "docker compose up fallito (exit $LASTEXITCODE)" }
 
 # 6. Verifica rapida /health e /failover/status
 Start-Sleep -Seconds 3
