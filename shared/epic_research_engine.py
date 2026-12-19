@@ -315,7 +315,82 @@ SUPER_EPIC_V2_PHASES: List[Dict[str, Any]] = [
     },
 ]
 
+SUPER_EPIC_V3_PHASES: List[Dict[str, Any]] = [
+    {
+        "id": "v3_1_federated_bus",
+        "title": "Phase 1/4 — Federated Typed Message Bus & Idempotency",
+        "pillars": ["swarm_emergence", "distributed_systems"],
+        "seed_files": [
+            "data/research/epics/super_epic_self_evolving_swarm_v2/pressure_field.py",
+        ],
+        "instructions": (
+            "Produci ESATTAMENTE `federated_bus.py` (compatto, max ~220 righe) e `test_v3_1_bus.py`.\n"
+            "`federated_bus.py`: envelope tipizzato immutabile (`BusEnvelope`: msg_id, task_id, origin_node, "
+            "idempotency_key, attempt, deadline_utc, payload), `FederatedBus` thread-safe con deduplica O(1) "
+            "limitata (deque/cap) e coda di backpressure.\n"
+            "`test_v3_1_bus.py`: almeno 5 test deterministici su deduplica, deadline scadute, backpressure e thread-safety."
+        ),
+    },
+    {
+        "id": "v3_2_heuristic_gossip",
+        "title": "Phase 2/4 — Cross-Node CRDT Heuristic Gossip",
+        "pillars": ["biomimetic_nature_mesh", "causal_memory"],
+        "seed_files": [
+            "data/research/epics/super_epic_self_evolving_swarm_v2/expgraph_memory.py",
+        ],
+        "instructions": (
+            "Produci ESATTAMENTE `heuristic_gossip.py` (compatto, max ~220 righe) e `test_v3_2_gossip.py`.\n"
+            "`heuristic_gossip.py`: protocollo di gossip anti-entropy per sincronizzare euristiche tra Mac/ASUS/OMEN "
+            "con merge CRDT (supporto sommato, confidence pesata, timestamp UTC LWW) e firma compatta per rilevare conflitti.\n"
+            "`test_v3_2_gossip.py`: almeno 5 test su convergenza dopo partizione, idempotenza del merge e conflitti."
+        ),
+    },
+    {
+        "id": "v3_3_mission_bridge",
+        "title": "Phase 3/4 — Fail-Safe Mission Control Bridge",
+        "pillars": ["fast_decision_models", "reliability"],
+        "seed_files": [
+            "data/research/epics/super_epic_self_evolving_swarm_v2/world_evolver.py",
+        ],
+        "instructions": (
+            "Produci ESATTAMENTE `mission_bridge.py` (compatto, max ~220 righe) e `test_v3_3_bridge.py`.\n"
+            "`mission_bridge.py`: bridge puro stdlib che collega `FederatedBus` + `heuristic_gossip` a checkpoint "
+            "pre-azione, quarantena poisoned-paths e failover primario->standby con codici d'errore strutturati.\n"
+            "`test_v3_3_bridge.py`: almeno 5 test su failover, blocco azioni in quarantena e ripresa idempotente."
+        ),
+    },
+    {
+        "id": "v3_4_eval_harness",
+        "title": "Phase 4/4 — Reproducible End-to-End Eval Harness",
+        "pillars": ["evaluation", "swarm_emergence"],
+        "seed_files": [
+            "data/research/epics/super_epic_self_evolving_swarm_v2/superbrain_evolution.py",
+        ],
+        "instructions": (
+            "Produci ESATTAMENTE `eval_harness.py` (compatto, max ~220 righe) e `test_v3_4_eval.py`.\n"
+            "`eval_harness.py`: harness deterministico multi-nodo che simula Mac+ASUS+OMEN con latenza, "
+            "partizione temporanea e scambio euristiche; produce un `EvalReport` JSON con success_rate, "
+            "p95_latency_ms, duplicates_dropped e memory_bounded.\n"
+            "`test_v3_4_eval.py`: almeno 4 test su riproducibilità del seed, metriche JSON e convergenza."
+        ),
+    },
+]
+
 EPIC_BACKLOG: List[Dict[str, Any]] = [
+    {
+        "id": "super_epic_federated_cognitive_os_v3",
+        "title": "Super-Epic v3 — Federated Cognitive OS (Idempotent Bus + CRDT Heuristic Gossip + Fail-Safe Bridge + Eval Harness)",
+        "goal": (
+            "Trasformare i moduli bio-cognitivi di Super-Epic v2 in un layer distribuito federato "
+            "pronto per Mac + ASUS + OMEN: bus idempotente tipizzato, gossip CRDT delle euristiche, "
+            "bridge fail-safe con quarantena e harness di evaluation riproducibile."
+        ),
+        "phases": SUPER_EPIC_V3_PHASES,
+        "repo_context_files": [
+            "shared/cp_failover.py",
+        ],
+        "seed_prototypes": [],
+    },
     {
         "id": "super_epic_self_evolving_swarm_v2",
         "title": "Super-Epic v2 — Self-Evolving Active-Inference Swarm (Pressure-Field + SAGE ExpGraph + WorldEvolver + SuperBrain)",

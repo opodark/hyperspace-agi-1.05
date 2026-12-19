@@ -152,3 +152,45 @@ PYTHONPATH=data/research/epics/grand_unified_biocognitive_mesh \
 # 4. Reproduce Experiment 3 (Live Tailscale Dual-Engine Trace)
 .venv/bin/python benchmarks/live_mesh_trace_bench.py
 ```
+
+---
+
+## 9. Super-Epic v2 — Self-Evolving Active-Inference Swarm (No Weight Updates)
+
+Building on the 8-layer `grand_unified_biocognitive_mesh` (63/63 tests passing), Super-Epic v2 (`data/research/epics/super_epic_self_evolving_swarm_v2/`, **11/11 tests passing**) demonstrates how an external cognitive substrate can improve task performance across generations while keeping the base LLM weights completely frozen (`FrozenBasePolicy` with immutable FNV-1a checksum):
+
+1. **`pressure_field.py` (O(1) Stigmergy & Active Inference)** — Tracks per-topic pressure and uncertainty in constant time via `PressureFieldCoordinator.deposit(...)` with exponential decay, directing attention toward high-uncertainty or repeatedly failing tasks.
+2. **`expgraph_memory.py` (Decoupled SAGE/ExpGraph Memory)** — Portable JSON experience graph (`DecoupledExpGraph`) that records outcomes, updates Bayesian-smoothed node utilities, propagates discounted lineage deltas, and distills high-support patterns into reusable `Heuristic` objects.
+3. **`world_evolver.py` (Offline Dream Consolidation & Poisoned-Path Quarantine)** — Executes bounded offline dream rollouts (`WorldEvolverDreamer`), quarantines recurring failure branches (`PoisonedPath`) to prevent repeating toxic actions, and maintains `TrajectoryCheckpoint` snapshots for instant rollback.
+4. **`superbrain_evolution.py` (Cross-Generation Ablation Harness)** — Compares the frozen baseline policy against the evolving external memory/belief loop (`SuperBrainEvolutionHarness.run_ablation()`), measuring real reward gain across generations without mutating base model weights.
+
+---
+
+## 10. Super-Epic v3 — Federated Cognitive OS (Mac + ASUS + OMEN)
+
+To deploy these mechanisms reliably across a heterogeneous 3-node Tailscale cluster (**Mac** Hub, **ASUS** 256K Architect, **OMEN** 128K Red-Team/Standby), Super-Epic v3 (`data/research/epics/super_epic_federated_cognitive_os_v3/`, **19/19 tests passing**) adds a pure-stdlib distributed coordination layer:
+
+| Phase | Module | Responsibility | Tests |
+|---|---|---|---|
+| **1/4** | `federated_bus.py` | Immutable `BusEnvelope`, O(1) bounded deduplication, UTC deadline checks, and backpressure | 5/5 |
+| **2/4** | `heuristic_gossip.py` | Anti-entropy CRDT store (`HeuristicGossipStore`) with LWW UTC merge and bounded eviction | 5/5 |
+| **3/4** | `mission_bridge.py` | Pre-action `ActionCheckpoint`, poisoned-path quarantine enforcement, and primary → standby failover | 5/5 |
+| **4/4** | `eval_harness.py` | Deterministic multi-node simulator producing reproducible JSON `EvalReport` metrics | 4/4 |
+
+### Empirical Finding: Multi-Hop CRDT Idempotence
+
+During end-to-end evaluation (`eval_harness.py`), multi-hop anti-entropy gossip across 3 nodes exposed a subtle non-idempotence bug in an initial `merge_heuristics` implementation that summed `support` counts across repeated pulls when timestamps differed. Replacing it with a strict LWW join (`max(support)` and winner's `confidence`) restored commutativity, associativity, and idempotence, achieving full digest convergence (`converged: true`).
+
+### Reproducible End-to-End Evaluation (`eval_harness.py`, `seed=42`)
+
+| Metric | Value | Notes |
+|---|---:|---|
+| `total_tasks` | `40` | Simulated Mac → ASUS (primary) / OMEN (standby) |
+| `succeeded` | `28` | Effective non-duplicate, non-quarantined tasks |
+| `failovers` | `8` | Simulated primary 502s recovered cleanly on standby |
+| `duplicates_dropped` | `8` | Blocked by O(1) idempotency dedup |
+| `quarantined_blocked` | `4` | Poisoned paths rejected before execution |
+| `success_rate` | **`1.0`** | 100% of eligible tasks completed |
+| `p95_latency_ms` | **`0.026`** | Coordination overhead only (in-process) |
+| `converged` | **`true`** | Identical CRDT digest across Mac, ASUS, and OMEN |
+| `memory_bounded` | **`true`** | Checkpoints and gossip store strictly capped |
