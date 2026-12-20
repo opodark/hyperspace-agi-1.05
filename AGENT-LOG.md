@@ -15036,3 +15036,11 @@ ma sull'altra porta. Diagnosi definitiva (letto il sorgente Niko1221/Strata 0.2.
 - **Nuova ricerca web arXiv 2025-2026**: aggiunti 4 riferimenti frontier in `data/control-plane/trend_inspirations.json` (`arXiv:2412.10425` Active Inference Multi-LLM, `arXiv:2608.26081` SwarmWorld Pressure-Field, `arXiv:2509.00510` SuperBrain, SAGE/ExpGraph decoupled memory).
 - **Super-Epic v2 (`super_epic_self_evolving_swarm_v2`)**: aggiunto in cima a `EPIC_BACKLOG` in `shared/epic_research_engine.py` (4 fasi: `se1_pressure_field_o1` → `se2_sage_expgraph_memory` → `se3_world_evolver_dreamer` → `se4_superbrain_evolution`). Test `test_epic_research_engine.py` + `test_licensing.py` → **13 passed**.
 - **R&D spinta avviata** sotto `caffeinate -i` (`--interval 60`). Nessun commit/push.
+
+## 2026-12-20 — Antigravity
+- **Integrazione ACE-Step 1.5 (OMEN `:8001`) + ACE Music V1 Flash (ASUS `:23766`)**:
+  - Creato client dual-backend stdlib in `integrations/ace_step/client.py` (`POST /release_task` + `POST /query_result` + `GET /v1/audio` per ACE-Step 1.5; `POST /api/sessions` con `streaming: True` e `workspace: default` per V1 Flash).
+  - Creato script installer/launcher Windows one-click `integrations/ace_step/start-ace-step-omen.ps1` e guida `docs/ace-step.md`.
+  - Registrato in `integrations/integrations.manifest.yaml` e `THIRD-PARTY-NOTICES.md` (licenza MIT, `external_node`).
+  - Aggiunti test unitari in `tests/test_ace_step_integration.py`.
+- **Sessione notturna poesia → hip-hop/tekno**: aggiornato `scripts/poetry_hiphop_overnight.py` con `streaming: True`, `duration` auto e `workspace: default`, avviato su `data/music/poetry_hiphop/album_v2_streaming/`.

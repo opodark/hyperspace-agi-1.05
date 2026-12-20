@@ -114,7 +114,7 @@ integrations:
     local_bin: ${REA_BIN:-/Users/opo/.npm-global/bin/rea}
     description: Superficie di analisi statica ed esame artefatti binari (Ghidra/Hopper/LLM)
     upstream_url: https://github.com/morluto/rea.git
-    pinned_ref: 7.1.0
+    pinned_ref: 7.2.0
     test_command: .venv/bin/python -m pytest tests/test_rea_surface.py -q
     auto_sync: true
   agency_agents:
@@ -437,4 +437,13 @@ integrations:
     upstream_url: https://github.com/opodark/rea.git
     pinned_ref: 2f0bfa1f3165d0551df3dad13c495dfa2eff724b
     active_branch: main
+    auto_sync: false
+  ace_step_1_5:
+    name: ACE-Step 1.5 Music Generation Engine
+    category: external_node
+    local_path: integrations/ace_step
+    description: Motore musicale open-source (MIT) su nodo OMEN (:8001) con client dual-backend ACE-Step 1.5 + ACE Music V1 Flash
+    upstream_url: https://github.com/ACE-Music/ACE-Step-1.5.git
+    pinned_ref: main
+    test_command: .venv/bin/python -m pytest tests/test_ace_step_integration.py -q
     auto_sync: false

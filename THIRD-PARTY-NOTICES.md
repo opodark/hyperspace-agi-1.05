@@ -367,3 +367,6 @@ famiglie, incorporati come data URI nelle pagine e nei video dei Motion Reels
 
 
 
+## ACE-Step 1.5 (`ACE-Music/ACE-Step-1.5`) — generazione musicale open-source
+
+Integrazione esterna (`integrations/ace_step/`, `docs/ace-step.md`) collegata al servizio `acestep-api` sul nodo OMEN dal repository [ACE-Music/ACE-Step-1.5](https://github.com/ACE-Music/ACE-Step-1.5), rilasciato sotto licenza **MIT**. Nessun peso del modello è incluso nel repository HyperSpace.
