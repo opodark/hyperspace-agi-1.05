@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>00MESH · AI Poetry Radio</title>
+  <style>
+    :root {
+      --bg: #0b0c10;
+      --panel: #13151d;
+      --border: rgba(247, 198, 102, 0.18);
+      --gold: #f7c666;
+      --text: #eef0f6;
+      --muted: #9aa0b4;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at 20% 10%, #1a1826 0%, var(--bg) 65%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 28px 20px 60px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 24px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 16px;
+    }
+    .brand { font-size: 1.25rem; font-weight: 700; letter-spacing: 0.08em; color: var(--gold); }
+    .live-pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: rgba(247, 198, 102, 0.12); border: 1px solid var(--border);
+      padding: 6px 14px; border-radius: 999px; font-size: 0.85rem;
+    }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 8px #4ade80; }
+    .grid {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+    @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 22px;
+      box-shadow: 0 18px 48px rgba(0,0,0,0.45);
+    }
+    .vinyl-stage {
+      display: flex; justify-content: center; align-items: center;
+      padding: 12px 0 20px;
+    }
+    .vinyl {
+      width: 260px; height: 260px; border-radius: 50%;
+      background: repeating-radial-gradient(circle, #18181c 0 2px, #101014 2px 5px);
+      border: 2px solid rgba(255,255,255,0.12);
+      display: flex; justify-content: center; align-items: center;
+      position: relative;
+      box-shadow: 0 18px 40px rgba(0,0,0,0.7);
+      animation: spin 9s linear infinite;
+      animation-play-state: paused;
+    }
+    .vinyl.playing { animation-play-state: running; }
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    .vinyl-label {
+      width: 112px; height: 112px; border-radius: 50%;
+      object-fit: cover;
+      border: 3px solid var(--gold);
+      background: #1f2230;
+    }
+    .spindle {
+      position: absolute; width: 14px; height: 14px; border-radius: 50%;
+      background: #0b0c10; border: 2px solid #999;
+    }
+    .track-title { font-size: 1.2rem; font-weight: 700; margin: 4px 0; color: var(--gold); }
+    .track-meta { font-size: 0.9rem; color: var(--muted); margin-bottom: 16px; }
+    .controls { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+    button {
+      background: rgba(247,198,102,0.14); color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px;
+      padding: 9px 14px; cursor: pointer; font-weight: 600; font-size: 0.9rem;
+    }
+    button:hover { background: rgba(247,198,102,0.25); }
+    button.primary { background: var(--gold); color: #111; border-color: var(--gold); }
+    .progress-wrap { width: 100%; height: 6px; background: rgba(255,255,255,0.08); border-radius: 99px; overflow: hidden; margin: 10px 0 6px; }
+    .progress-bar { height: 100%; width: 0%; background: var(--gold); transition: width 0.4s linear; }
+    .time-row { display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--muted); }
+    .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    select {
+      background: #1b1e29; color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 7px 10px; font-size: 0.85rem;
+    }
+    .lyrics-box {
+      white-space: pre-wrap; line-height: 1.65; font-size: 0.96rem;
+      max-height: 360px; overflow-y: auto; padding-right: 8px;
+      color: #e2e5ef;
+    }
+    .queue-list { margin-top: 16px; border-top: 1px solid var(--border); padding-top: 12px; max-height: 220px; overflow-y: auto; }
+    .queue-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 8px 10px; border-radius: 8px; cursor: pointer; font-size: 0.86rem;
+    }
+    .queue-item:hover { background: rgba(255,255,255,0.05); }
+    .queue-item.active { background: rgba(247,198,102,0.12); color: var(--gold); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">00MESH · AI POETRY RADIO</div>
+      <div class="live-pill"><span class="dot"></span><span id="modeLabel">LIVE SYNC · Caricamento...</span></div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <div class="vinyl-stage">
+          <div class="vinyl" id="vinylDisc">
+            <img id="coverImg" class="vinyl-label" src="" alt="Cover" />
+            <div class="spindle"></div>
+          </div>
+        </div>
+        <div class="track-title" id="trackTitle">Caricamento playlist...</div>
+        <div class="track-meta" id="trackMeta">—</div>
+
+        <div class="controls">
+          <button class="primary" id="playBtn">▶ Ascolta Live</button>
+          <button id="modeBtn">Modalità: Live Sync</button>
+          <button id="nextBtn" style="display:none;">⏭ Prossimo</button>
+        </div>
+
+        <div class="progress-wrap"><div class="progress-bar" id="progressBar"></div></div>
+        <div class="time-row"><span id="curTime">0:00</span><span id="totTime">0:00</span></div>
+        <audio id="audioEl" preload="auto"></audio>
+      </div>
+
+      <div class="card">
+        <div class="filters">
+          <select id="langFilter">
+            <option value="all">Tutte le lingue</option>
+            <option value="it">Italiano (IT)</option>
+            <option value="en">English (EN)</option>
+            <option value="es">Español (ES)</option>
+            <option value="fr">Français (FR)</option>
+          </select>
+          <select id="genreFilter">
+            <option value="all">Tutti i generi</option>
+          </select>
+        </div>
+
+        <div class="lyrics-box" id="lyricsBox">Seleziona ▶ Ascolta Live per iniziare la trasmissione.</div>
+        <div class="queue-list" id="queueList"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let allTracks = [];
+    let filtered = [];
+    let totalDur = 0;
+    let liveMode = true;
+    let currentIdx = 0;
+
+    const audio = document.getElementById('audioEl');
+    const vinyl = document.getElementById('vinylDisc');
+    const playBtn = document.getElementById('playBtn');
+    const modeBtn = document.getElementById('modeBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const modeLabel = document.getElementById('modeLabel');
+
+    const fmt = (s) => {
+      s = Math.max(0, Math.floor(s || 0));
+      return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    };
+
+    function computeLivePosition() {
+      if (!filtered.length) return { idx: 0, offset: 0 };
+      const sum = filtered.reduce((a, t) => a + t.duration_s, 0);
+      let pos = (Date.now() / 1000) % sum;
+      for (let i = 0; i < filtered.length; i++) {
+        if (pos < filtered[i].duration_s) return { idx: i, offset: pos };
+        pos -= filtered[i].duration_s;
+      }
+      return { idx: 0, offset: 0 };
+    }
+
+    function loadTrack(idx, offsetSec = 0, autoplay = false) {
+      if (!filtered.length) return;
+      currentIdx = ((idx % filtered.length) + filtered.length) % filtered.length;
+      const t = filtered[currentIdx];
+      document.getElementById('trackTitle').textContent = t.title;
+      document.getElementById('trackMeta').textContent =
+        `${t.author} · ${t.genre.toUpperCase()} · ${t.language.toUpperCase()}${t.bpm ? ' · ' + t.bpm + ' BPM' : ''}`;
+      document.getElementById('coverImg').src = t.cover_url || '';
+      document.getElementById('lyricsBox').textContent =
+        t.lyrics || t.original_text || 'Testo non disponibile.';
+      document.getElementById('totTime').textContent = fmt(t.duration_s);
+
+      audio.src = t.audio_url;
+      audio.onloadedmetadata = () => {
+        if (offsetSec > 0 && offsetSec < audio.duration) audio.currentTime = offsetSec;
+        if (autoplay) audio.play().catch(() => {});
+      };
+      renderQueue();
+    }
+
+    function renderQueue() {
+      const box = document.getElementById('queueList');
+      box.innerHTML = '';
+      filtered.slice(0, 30).forEach((t, i) => {
+        const div = document.createElement('div');
+        div.className = 'queue-item' + (i === currentIdx ? ' active' : '');
+        div.innerHTML = `<span>${t.title}</span><span>${t.genre} · ${t.language.toUpperCase()}</span>`;
+        div.onclick = () => {
+          liveMode = false;
+          updateModeUI();
+          loadTrack(i, 0, true);
+        };
+        box.appendChild(div);
+      });
+    }
+
+    function updateModeUI() {
+      modeBtn.textContent = liveMode ? 'Modalità: Live Sync' : 'Modalità: Shuffle';
+      nextBtn.style.display = liveMode ? 'none' : 'inline-block';
+      modeLabel.textContent = liveMode
+        ? `LIVE SYNC · ${filtered.length} tracce`
+        : `SHUFFLE · ${filtered.length} tracce`;
+    }
+
+    function applyFilters() {
+      const lang = document.getElementById('langFilter').value;
+      const genre = document.getElementById('genreFilter').value;
+      filtered = allTracks.filter(t =>
+        (lang === 'all' || t.language === lang) &&
+        (genre === 'all' || t.genre === genre)
+      );
+      if (!filtered.length) filtered = [...allTracks];
+      updateModeUI();
+      const pos = liveMode ? computeLivePosition() : { idx: 0, offset: 0 };
+      loadTrack(pos.idx, pos.offset, !audio.paused);
+    }
+
+    playBtn.onclick = () => {
+      if (audio.paused) {
+        if (liveMode) {
+          const pos = computeLivePosition();
+          loadTrack(pos.idx, pos.offset, true);
+        } else {
+          audio.play().catch(() => {});
+        }
+      } else {
+        audio.pause();
+      }
+    };
+
+    modeBtn.onclick = () => {
+      liveMode = !liveMode;
+      updateModeUI();
+      if (liveMode) {
+        const pos = computeLivePosition();
+        loadTrack(pos.idx, pos.offset, !audio.paused);
+      }
+    };
+
+    nextBtn.onclick = () => {
+      const nxt = Math.floor(Math.random() * filtered.length);
+      loadTrack(nxt, 0, true);
+    };
+
+    audio.onplay = () => { vinyl.classList.add('playing'); playBtn.textContent = '⏸ Pausa'; };
+    audio.onpause = () => { vinyl.classList.remove('playing'); playBtn.textContent = '▶ Ascolta Live'; };
+    audio.onended = () => {
+      if (liveMode) {
+        const pos = computeLivePosition();
+        loadTrack(pos.idx, pos.offset, true);
+      } else {
+        loadTrack(currentIdx + 1, 0, true);
+      }
+    };
+    audio.ontimeupdate = () => {
+      const dur = audio.duration || 1;
+      document.getElementById('progressBar').style.width = ((audio.currentTime / dur) * 100) + '%';
+      document.getElementById('curTime').textContent = fmt(audio.currentTime);
+    };
+
+    document.getElementById('langFilter').onchange = applyFilters;
+    document.getElementById('genreFilter').onchange = applyFilters;
+
+    fetch('manifest.json')
+      .then(r => r.json())
+      .then(data => {
+        allTracks = data.tracks || [];
+        totalDur = data.total_duration_s || 0;
+        const genres = [...new Set(allTracks.map(t => t.genre))].sort();
+        const gf = document.getElementById('genreFilter');
+        genres.forEach(g => {
+          const opt = document.createElement('option');
+          opt.value = g; opt.textContent = g.toUpperCase();
+          gf.appendChild(opt);
+        });
+        applyFilters();
+      });
+  </script>
+</body>
+</html>

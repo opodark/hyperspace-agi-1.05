@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: Apache-2.0
+# Template di configurazione Hermes Agent per HyperSpace Control Plane.
+#
+# Destinazione tipica:
+#   - Windows: %LOCALAPPDATA%\hermes\config.yaml
+#   - macOS/Linux: ~/.hermes/config.yaml
+#
+# Nessun segreto va scritto in chiaro qui: il token MCP vive in
+# %LOCALAPPDATA%\hermes\.env (o ~/.hermes/.env) come HYPERSPACE_MCP_TOKEN.
+# Usa scripts/configure_hermes_agent.ps1 -Apply per generare e allineare tutto.
+
+model:
+  # Default consigliato: passa dal Control Plane HyperSpace (:8085) che instrada
+  # sulla mesh (OMEN Gemma 4 26B-A4B per italiano/ragionamento, ASUS Qwen 4 per coding).
+  provider: "custom"
+  base_url: "http://127.0.0.1:8085/v1"
+  default: "gemma-4-26B-A4B-it-UD-Q4_K_XL"
+  api_key: "hyperspace-local"
+  context_length: 32768
+
+  # Alternativa diretta al nodo OMEN via Tailscale (senza Control Plane):
+  # base_url: "http://100.104.238.125:8889/v1"
+  # default: "gemma-4-26B-A4B-it-UD-Q4_K_XL"
+
+# Server MCP del Control Plane HyperSpace (profilo iniziale sicuro: memoria + stato mesh + web).
+# L'allowlist effettiva viene applicata lato server da MCP_CLIENT_TOOLS in .env.
+mcp_servers:
+  hyperspace:
+    url: "http://127.0.0.1:8085/mcp"
+    headers:
+      Authorization: "Bearer ${HYPERSPACE_MCP_TOKEN}"

@@ -286,3 +286,25 @@ conteggio, campionamento query e ripristino Hermes.
    Il sistema di replica decentralizzata e multi-cloud con crittografia Zero-Knowledge
    è documentato in [hermes-resilience.md](hermes-resilience.md) con tool
    in `scripts/hermes_resilience.py` e diagnostica in `scripts/diagnostics/hermes_resilience_probe.py`.
+
+## Configurazione rapida modello + MCP (Windows / Hermes Agent)
+
+Per collegare Hermes Agent (`%LOCALAPPDATA%\hermes`) al Control Plane HyperSpace (`/v1` + `/mcp`) senza scrivere segreti nel repository:
+
+- **Template YAML:** `config/hermes-agent.config.yaml.example` (punta a `http://127.0.0.1:8085/v1` + `/mcp` con `${HYPERSPACE_MCP_TOKEN}`; include anche l'alternativa diretta al nodo OMEN Gemma 4 26B `:8889`).
+- **Setup idempotente (Windows):**
+  ```powershell
+  # Anteprima senza modifiche (dry-run)
+  .\scripts\configure_hermes_agent.ps1
+
+  # Applica (genera token 64-hex, aggiorna .env e scrive %LOCALAPPDATA%\hermes\config.yaml + .env)
+  .\scripts\configure_hermes_agent.ps1 -Apply
+
+  # Opzionale: punta direttamente a Gemma 4 26B-A4B sull'OMEN (:8889)
+  .\scripts\configure_hermes_agent.ps1 -Apply -DirectOmen
+  ```
+- **Diagnostica read-only:**
+  ```bash
+  .venv/bin/python scripts/diagnostics/hermes_mcp_probe.py --base-url http://127.0.0.1:8085
+  ```
+  Non stampa mai token o segreti; verifica `/v1/models`, OMEN `:8889/v1/models`, `/mcp/status` e (se `HYPERSPACE_MCP_TOKEN` è in ambiente) `tools/list` autenticato.

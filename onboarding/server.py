@@ -4,12 +4,34 @@ from __future__ import annotations
 import json
 import os
 import re
+from pathlib import Path
 from threading import Lock
 
 import httpx
 from fastapi import FastAPI
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
+
+try:
+    from onboarding.node_copilot import (
+        ask_copilot,
+        collect_diagnostics,
+        create_support_ticket,
+        discover_mesh,
+        probe_hardware,
+        probe_runtimes,
+        recommend_profile,
+    )
+except ImportError:
+    from node_copilot import (  # type: ignore[no-redef]
+        ask_copilot,
+        collect_diagnostics,
+        create_support_ticket,
+        discover_mesh,
+        probe_hardware,
+        probe_runtimes,
+        recommend_profile,
+    )
 
 _HERE = os.path.dirname(__file__)
 
@@ -49,6 +71,18 @@ class EnvUpdate(BaseModel):
 class PullRequest(BaseModel):
     model: str
     url: str
+
+
+class CopilotChatRequest(BaseModel):
+    question: str
+    llm_url: str | None = None
+    model: str | None = None
+
+
+class CopilotTicketRequest(BaseModel):
+    summary: str
+    details: str = ""
+    category: str = "setup"
 
 
 def _read_env_text() -> str:
@@ -153,3 +187,59 @@ async def mesh_status():
             return r.json()
     except Exception as e:
         return {"nodes": [], "ttl_seconds": 0, "error": str(e)}
+
+
+@app.get("/api/copilot/probe")
+def copilot_probe():
+    hw = probe_hardware()
+    return {
+        "hardware": hw,
+        "runtimes": probe_runtimes(),
+        "advisor": recommend_profile(hw),
+        "mesh_endpoints": discover_mesh(),
+    }
+
+
+@app.get("/api/copilot/diagnostics")
+def copilot_diagnostics(download: int = 0):
+    repo_root = Path(_HERE).resolve().parent
+    bundle = collect_diagnostics(repo_root)
+    headers = {}
+    if download:
+        headers["Content-Disposition"] = 'attachment; filename="hyperspace-diagnostics-redacted.json"'
+    return JSONResponse(content=bundle, headers=headers)
+
+
+@app.post("/api/copilot/chat")
+def copilot_chat(body: CopilotChatRequest):
+    repo_root = Path(_HERE).resolve().parent
+    diag = collect_diagnostics(repo_root)
+    return ask_copilot(body.question, diag, llm_url=body.llm_url, model=body.model)
+
+
+@app.post("/api/copilot/ticket")
+def copilot_ticket(body: CopilotTicketRequest):
+    repo_root = Path(_HERE).resolve().parent
+    diag = collect_diagnostics(repo_root)
+    return create_support_ticket(body.summary, body.details, diag, repo_root, category=body.category)
+
+
+@app.get("/api/copilot/tickets")
+def copilot_tickets():
+    tickets_dir = Path(_HERE).resolve().parent / "data" / "tickets"
+    if not tickets_dir.is_dir():
+        return {"tickets": []}
+    out = []
+    for p in sorted(tickets_dir.glob("HS-*.json"), reverse=True)[:25]:
+        try:
+            data = json.loads(p.read_text(encoding="utf-8"))
+            out.append({
+                "ticket_id": data.get("ticket_id"),
+                "created_at": data.get("created_at"),
+                "status": data.get("status"),
+                "category": data.get("category"),
+                "summary": data.get("summary"),
+            })
+        except Exception:
+            continue
+    return {"tickets": out}

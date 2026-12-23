@@ -108,7 +108,10 @@
     </svg>
     HyperSpace AGI
   </div>
-  <div class="mesh-stat"><b id="mesh-count">…</b> nodi attivi nella mesh</div>
+  <div style="display:flex;align-items:center;gap:.8rem;">
+    <button class="btn btn-ghost" style="padding:.4rem .85rem;font-size:.8rem;" onclick="toggleCopilot()">🔍 Copilot &amp; Diagnostica</button>
+    <div class="mesh-stat"><b id="mesh-count">…</b> nodi attivi nella mesh</div>
+  </div>
 </header>
 
 <div class="dots" id="dots"></div>
@@ -220,6 +223,32 @@
       </div>
     </section>
 
+  </div>
+
+  <!-- COPILOT & DIAGNOSTICA DRAWER -->
+  <div class="card" id="copilot-panel" style="display:none;margin-top:1.2rem;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.8rem;">
+      <div>
+        <div class="badge">Setup Copilot &amp; Node Probe</div>
+        <h2 style="font-size:1.1rem;">Diagnostica Hardware, Mesh &amp; Micro-LLM</h2>
+      </div>
+      <div style="display:flex;gap:.5rem;">
+        <button class="btn btn-ghost" style="padding:.4rem .8rem;font-size:.78rem;" onclick="runProbe()">↻ Scansiona</button>
+        <a class="btn btn-ghost" style="padding:.4rem .8rem;font-size:.78rem;text-decoration:none;" href="/api/copilot/diagnostics?download=1">⬇ Log redatti</a>
+      </div>
+    </div>
+    <pre id="copilot-hw" style="max-height:170px;overflow-y:auto;">Clicca "Scansiona" per rilevare GPU, RAM, runtime e nodi locali...</pre>
+    <div id="copilot-chat-log" style="margin-top:1rem;max-height:220px;overflow-y:auto;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:.75rem;display:flex;flex-direction:column;gap:.5rem;font-size:.86rem;">
+      <div style="color:var(--muted);">Ciao! Sono il Setup Copilot locale. Dimmi se qualcosa non parte o se vuoi aprire un ticket di supporto.</div>
+    </div>
+    <div style="display:flex;gap:.5rem;margin-top:.6rem;">
+      <input type="text" id="copilot-q" placeholder="Scrivi qui (es: Che modello gira su questo PC?)..." onkeydown="if(event.key==='Enter') askCopilotUI()">
+      <button class="btn btn-primary" onclick="askCopilotUI()">Invia</button>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:.8rem;padding-top:.8rem;border-top:1px solid var(--border);gap:.5rem;flex-wrap:wrap;">
+      <span id="ticket-status" style="font-size:.8rem;color:var(--muted);">Allega automaticamente hardware, porte e log redatti.</span>
+      <button class="btn btn-ghost" style="padding:.4rem .9rem;font-size:.8rem;" onclick="openTicketUI()">🎫 Apri ticket</button>
+    </div>
   </div>
 </main>
 
@@ -479,6 +508,85 @@ renderModelShortlist();
 refreshMeshCount();
 prefillFromEnv();
 setInterval(refreshMeshCount, 15000);
+
+function toggleCopilot() {
+  const p = document.getElementById('copilot-panel');
+  const opening = p.style.display === 'none';
+  p.style.display = opening ? 'block' : 'none';
+  if (opening) runProbe();
+}
+
+async function runProbe() {
+  const box = document.getElementById('copilot-hw');
+  box.textContent = 'Scansione hardware e rete in corso...';
+  try {
+    const r = await fetch('/api/copilot/probe');
+    const data = await r.json();
+    const hw = data.hardware || {};
+    const adv = data.advisor || {};
+    const eps = (data.mesh_endpoints || []).map(e => `${e.service}:${e.port} (${e.latency_ms}ms)`).join(', ') || 'nessuno locale';
+    box.textContent =
+      `OS/Arch : ${hw.os} (${hw.arch}) · ${hw.cpu_cores} core · ${hw.ram_total_gb} GB RAM\n` +
+      `GPU     : ${hw.gpu_name} (${hw.gpu_backend}, ~${hw.vram_gb} GB)\n` +
+      `Tailscale: ${hw.tailscale_ip || 'non rilevato'}\n` +
+      `Tier    : ${adv.tier} -> ${(adv.recommended_models || []).join(' | ')}\n` +
+      `Endpoint: ${eps}`;
+  } catch (e) {
+    box.textContent = 'Errore probe: ' + e;
+  }
+}
+
+const chatHistory = [];
+
+function appendChat(role, text, meta = '') {
+  const log = document.getElementById('copilot-chat-log');
+  const bubble = document.createElement('div');
+  bubble.style.cssText = role === 'user'
+    ? 'align-self:flex-end;background:rgba(0,200,150,.15);border:1px solid rgba(0,200,150,.35);padding:.45rem .75rem;border-radius:10px;max-width:85%;white-space:pre-wrap;'
+    : 'align-self:flex-start;background:var(--surface2);border:1px solid var(--border);padding:.45rem .75rem;border-radius:10px;max-width:92%;white-space:pre-wrap;';
+  bubble.textContent = meta ? `[${meta}]\n${text}` : text;
+  log.appendChild(bubble);
+  log.scrollTop = log.scrollHeight;
+  chatHistory.push(`${role}: ${text}`);
+}
+
+async function askCopilotUI() {
+  const input = document.getElementById('copilot-q');
+  const q = input.value.trim();
+  if (!q) return;
+  input.value = '';
+  appendChat('user', q);
+  try {
+    const r = await fetch('/api/copilot/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: q }),
+    });
+    const data = await r.json();
+    appendChat('copilot', data.answer, `${data.source} · ${data.model}`);
+  } catch (e) {
+    appendChat('copilot', 'Errore copilot: ' + e, 'offline');
+  }
+}
+
+async function openTicketUI() {
+  const summary = prompt('Breve titolo del problema (es: Unsloth non risponde su 8889):');
+  if (!summary) return;
+  const st = document.getElementById('ticket-status');
+  st.textContent = 'Salvataggio ticket con diagnostica redatta...';
+  try {
+    const r = await fetch('/api/copilot/ticket', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ summary, details: chatHistory.slice(-10).join('\n'), category: 'setup' }),
+    });
+    const data = await r.json();
+    st.textContent = `✓ Ticket creato: ${data.ticket_id} (diagnostica redatta allegata)`;
+    appendChat('copilot', `Ticket ${data.ticket_id} salvato in locale con log redatti.`, 'ticket');
+  } catch (e) {
+    st.textContent = 'Errore creazione ticket: ' + e;
+  }
+}
 </script>
 
 </body>
