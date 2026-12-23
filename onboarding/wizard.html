@@ -3,559 +3,344 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>HyperSpace AGI — Avvio guidato</title>
-<link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap" rel="stylesheet">
+<title>HyperSpace Node v1.06 — Setup &amp; Copilot</title>
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
   :root {
-    --bg: #0d0d10; --surface: #15151a; --surface2: #1c1c23;
-    --border: rgba(255,255,255,0.07); --text: #e2e2e8; --muted: #6b6b7a;
-    --accent: #00c896; --accent2: #38bdf8; --danger: #ff4757;
+    --bg: #090a0e;
+    --surface: #12141c;
+    --surface2: #191c26;
+    --border: rgba(255,255,255,0.08);
+    --text: #eef0f6;
+    --muted: #8f96ad;
+    --accent: #00d49a;
+    --accent2: #38bdf8;
+    --warn: #f59e0b;
+    --danger: #ff4757;
   }
-  body { font-family: 'Satoshi', sans-serif; background: var(--bg); color: var(--text);
-         min-height: 100dvh; line-height: 1.6; display: flex; flex-direction: column; align-items: center; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(circle at 18% 0%, #141a2b 0%, var(--bg) 58%);
+    color: var(--text);
+    min-height: 100dvh;
+    line-height: 1.5;
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 28px;
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(8px);
+    background: rgba(9,10,14,0.75);
+    position: sticky; top: 0; z-index: 10;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.05rem; letter-spacing: 0.02em; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 0.76rem; font-weight: 600;
+    padding: 4px 10px; border-radius: 999px;
+    border: 1px solid rgba(0,212,154,0.35);
+    background: rgba(0,212,154,0.12); color: var(--accent);
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 28px 22px 60px; }
+  .hero { margin-bottom: 22px; }
+  .hero h1 { font-size: 1.75rem; font-weight: 700; margin-bottom: 6px; }
+  .hero p { color: var(--muted); font-size: 0.95rem; }
 
-  header { width: 100%; padding: 1.25rem 2rem; border-bottom: 1px solid var(--border);
-           display: flex; align-items: center; justify-content: space-between; }
-  .logo { display: flex; align-items: center; gap: .6rem; font-weight: 700; }
-  .logo svg { color: var(--accent); }
-  .mesh-stat { font-size: .85rem; color: var(--muted); }
-  .mesh-stat b { color: var(--accent); }
+  .grid {
+    display: grid;
+    grid-template-columns: 1.05fr 1fr;
+    gap: 20px;
+    align-items: start;
+  }
+  @media (max-width: 880px) { .grid { grid-template-columns: 1fr; } }
 
-  .dots { display: flex; gap: .5rem; padding: 1.5rem 0 0; }
-  .dot-step { width: 8px; height: 8px; border-radius: 50%; background: var(--surface2);
-              border: 1px solid var(--border); transition: all .2s; }
-  .dot-step.active { background: var(--accent); border-color: var(--accent); width: 22px; border-radius: 5px; }
-  .dot-step.done { background: var(--accent2); border-color: var(--accent2); }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+    box-shadow: 0 14px 36px rgba(0,0,0,0.35);
+  }
+  .card + .card { margin-top: 16px; }
+  .card-head {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 14px; gap: 10px;
+  }
+  .card-title { font-size: 0.98rem; font-weight: 700; color: var(--text); }
+  .sub { font-size: 0.78rem; color: var(--muted); }
 
-  main { width: 100%; max-width: 640px; padding: 2rem; flex: 1; }
-  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
-          padding: 2rem; }
-  .step { display: none; }
-  .step.active { display: block; animation: fadein .25s ease; }
-  @keyframes fadein { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .stats {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;
+  }
+  .stat {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 12px; padding: 12px;
+  }
+  .stat .k { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+  .stat .v { font-size: 0.98rem; font-weight: 700; margin-top: 3px; word-break: break-word; }
 
-  h1 { font-size: 1.4rem; margin-bottom: .4rem; }
-  .subtitle { color: var(--muted); font-size: .9rem; margin-bottom: 1.6rem; }
+  .advisor-box {
+    margin-top: 12px; padding: 12px 14px; border-radius: 12px;
+    background: rgba(56,189,248,0.08); border: 1px solid rgba(56,189,248,0.28);
+    font-size: 0.85rem;
+  }
+  .advisor-box b { color: var(--accent2); }
 
-  label { display: block; font-size: .85rem; color: var(--muted); margin: 1rem 0 .35rem; }
-  label:first-of-type { margin-top: 0; }
-  input[type=text] { width: 100%; background: var(--surface2); border: 1px solid var(--border);
-         color: var(--text); border-radius: 8px; padding: .65rem .8rem; font-size: .92rem;
-         font-family: inherit; }
+  .svc-grid {
+    display: flex; flex-wrap: wrap; gap: 8px;
+  }
+  .svc-chip {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 7px 11px; border-radius: 10px; font-size: 0.8rem;
+    background: var(--surface2); border: 1px solid var(--border);
+  }
+  .svc-chip.on { border-color: rgba(0,212,154,0.45); background: rgba(0,212,154,0.1); color: #eafff9; }
+  .svc-chip.off { color: var(--muted); opacity: 0.65; }
+  .svc-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+  .svc-chip.on .svc-dot { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+
+  .chat-card { display: flex; flex-direction: column; height: 520px; }
+  .chat-log {
+    flex: 1; overflow-y: auto;
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 12px; padding: 14px;
+    display: flex; flex-direction: column; gap: 10px;
+    font-size: 0.88rem;
+  }
+  .bubble {
+    padding: 9px 13px; border-radius: 12px; max-width: 90%;
+    white-space: pre-wrap; word-break: break-word;
+  }
+  .bubble.user {
+    align-self: flex-end;
+    background: rgba(0,212,154,0.16); border: 1px solid rgba(0,212,154,0.38);
+  }
+  .bubble.bot {
+    align-self: flex-start;
+    background: var(--surface2); border: 1px solid var(--border);
+  }
+  .bubble .meta { font-size: 0.7rem; color: var(--muted); margin-bottom: 3px; }
+  .chat-input-row { display: flex; gap: 8px; margin-top: 10px; }
+  input[type=text] {
+    flex: 1; background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text); border-radius: 10px; padding: 10px 12px;
+    font-size: 0.9rem; font-family: inherit;
+  }
   input[type=text]:focus { outline: none; border-color: var(--accent); }
-  .hint { font-size: .78rem; color: var(--muted); margin-top: .35rem; }
 
-  .btn { padding: .65rem 1.4rem; border-radius: 8px; font-size: .9rem; font-weight: 600;
-         cursor: pointer; border: none; transition: all .2s; font-family: inherit; }
-  .btn-primary { background: var(--accent); color: #0d0d10; }
-  .btn-primary:hover { background: #00e0a8; }
-  .btn-primary:disabled { opacity: .5; cursor: not-allowed; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 8px 14px; border-radius: 9px; font-size: 0.84rem;
+    font-weight: 600; cursor: pointer; border: none; text-decoration: none;
+    transition: all 0.15s; font-family: inherit;
+  }
+  .btn-primary { background: var(--accent); color: #09120e; }
+  .btn-primary:hover { filter: brightness(1.08); }
   .btn-ghost { background: transparent; color: var(--text); border: 1px solid var(--border); }
   .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
 
-  .nav-row { display: flex; justify-content: space-between; margin-top: 1.8rem; }
-
-  .grid-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px,1fr)); gap: .7rem; }
-  .pick-card { background: var(--surface2); border: 1px solid var(--border); border-radius: 12px;
-               padding: 1rem; cursor: pointer; transition: all .15s; text-align: center; }
-  .pick-card:hover { border-color: rgba(0,200,150,.4); }
-  .pick-card.selected { border-color: var(--accent); background: rgba(0,200,150,.08); }
-  .pick-card .icon { font-size: 1.6rem; display: block; margin-bottom: .4rem; }
-  .pick-card .label { font-size: .85rem; font-weight: 600; }
-  .pick-card .desc { font-size: .72rem; color: var(--muted); margin-top: .25rem; }
-
-  .avatar-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: .6rem; }
-  .avatar-cell { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px;
-                 font-size: 1.5rem; padding: .6rem 0; text-align: center; cursor: pointer; }
-  .avatar-cell:hover { border-color: rgba(0,200,150,.4); }
-  .avatar-cell.selected { border-color: var(--accent); background: rgba(0,200,150,.08); }
-
-  .model-row { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
-  .model-chip { background: var(--surface2); border: 1px solid var(--border); border-radius: 999px;
-                padding: .4rem .9rem; font-size: .82rem; cursor: pointer; }
-  .model-chip:hover { border-color: rgba(56,189,248,.5); }
-  .model-chip.selected { border-color: var(--accent2); color: var(--accent2); background: rgba(56,189,248,.08); }
-
-  .progress-bar { height: 8px; background: var(--surface2); border-radius: 999px; overflow: hidden;
-                  margin-top: .5rem; }
-  .progress-bar > div { height: 100%; background: var(--accent); width: 0%; transition: width .2s; }
-  .progress-status { font-size: .78rem; color: var(--muted); margin-top: .4rem; }
-
-  .summary-row { display: flex; justify-content: space-between; padding: .5rem 0;
-                 border-bottom: 1px solid var(--border); font-size: .88rem; }
-  .summary-row:last-child { border-bottom: none; }
-  .summary-row .k { color: var(--muted); }
-
-  pre { background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
-        padding: 1rem; font-size: .82rem; overflow-x: auto; color: #a3e7d4; margin-top: .8rem; }
-
-  .status-card { border-radius: 12px; padding: 1rem 1.2rem; margin-top: 1.2rem; font-size: .88rem; }
-  .status-waiting { background: rgba(56,189,248,.08); border: 1px solid rgba(56,189,248,.3); color: var(--accent2); }
-  .status-online { background: rgba(0,200,150,.1); border: 1px solid rgba(0,200,150,.35); color: var(--accent); }
-
-  .badge { display: inline-flex; align-items: center; gap: .4rem; background: rgba(0,200,150,.1);
-           color: var(--accent); border: 1px solid rgba(0,200,150,.25); border-radius: 999px;
-           font-size: .78rem; padding: .25rem .8rem; margin-bottom: .4rem; }
+  .quick-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .ports-list {
+    margin-top: 10px; max-height: 150px; overflow-y: auto;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.76rem; color: var(--muted);
+    background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px;
+  }
+  .ticket-row {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border);
+    gap: 8px; flex-wrap: wrap;
+  }
+  .warn-banner {
+    display: none; margin-top: 10px; padding: 9px 12px; border-radius: 10px;
+    background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.4);
+    color: #fde68a; font-size: 0.82rem;
+  }
 </style>
 </head>
 <body>
 
 <header>
-  <div class="logo">
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-      <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
-    </svg>
-    HyperSpace AGI
+  <div class="brand">
+    <span>⬡ HyperSpace Node</span>
+    <span class="pill"><span class="dot"></span> v1.06 · Native (Zero Docker)</span>
   </div>
-  <div style="display:flex;align-items:center;gap:.8rem;">
-    <button class="btn btn-ghost" style="padding:.4rem .85rem;font-size:.8rem;" onclick="toggleCopilot()">🔍 Copilot &amp; Diagnostica</button>
-    <div class="mesh-stat"><b id="mesh-count">…</b> nodi attivi nella mesh</div>
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+    <button class="btn btn-ghost" onclick="runProbe()">↻ Scansiona</button>
+    <a class="btn btn-ghost" href="/api/copilot/diagnostics?download=1">⬇ Log redatti</a>
+    <a class="btn btn-ghost" href="http://127.0.0.1:8099" target="_blank">Infra-UI ↗</a>
   </div>
 </header>
 
-<div class="dots" id="dots"></div>
+<main class="wrap">
+  <div class="hero">
+    <h1>Onboarding &amp; Setup Copilot locale</h1>
+    <p>Rileva automaticamente hardware, GPU, porte AI attive (Unsloth, Strata, Ollama, LM Studio, llama-server, vLLM, ACE, ComfyUI) e ti assiste anche per aprire ticket con diagnostica redatta.</p>
+  </div>
 
-<main>
-  <div class="card">
+  <div class="grid">
+    <!-- COLONNA SINISTRA: HARDWARE + RUNTIME + PORTE -->
+    <div>
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">Hardware &amp; Profilo Consigliato</div>
+            <div class="sub" id="hw-host">Scansione in corso...</div>
+          </div>
+          <span class="pill" id="hw-tier">…</span>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="k">Sistema</div><div class="v" id="hw-os">—</div></div>
+          <div class="stat"><div class="k">RAM / CPU</div><div class="v" id="hw-ram">—</div></div>
+          <div class="stat"><div class="k">GPU / Backend</div><div class="v" id="hw-gpu">—</div></div>
+          <div class="stat"><div class="k">Tailscale IP</div><div class="v" id="hw-ts">—</div></div>
+        </div>
+        <div class="advisor-box" id="advisor-box">Caricamento suggerimento modelli...</div>
+        <div class="warn-banner" id="docker-stub-warn"></div>
+      </section>
 
-    <!-- STEP 0 — BENVENUTO -->
-    <section class="step" data-step="0">
-      <div class="badge">⬡ Avvio guidato</div>
-      <h1>Benvenuto su HyperSpace AGI</h1>
-      <p class="subtitle">In pochi passaggi configuriamo il tuo nodo: endpoint, modello, specializzazione e avatar. Alla fine ti diamo il comando per avviare tutto.</p>
-      <div class="nav-row" style="justify-content:flex-end">
-        <button class="btn btn-primary" onclick="goStep(1)">Inizia →</button>
-      </div>
-    </section>
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">Motori AI &amp; Servizi Rilevati</div>
+            <div class="sub">Scansione automatica porte locali + CLI installate</div>
+          </div>
+          <span class="sub" id="svc-count">—</span>
+        </div>
+        <div class="svc-grid" id="svc-grid"></div>
+        <div class="ports-list" id="ports-list">In attesa della scansione porte...</div>
+        <div class="quick-links">
+          <a class="btn btn-ghost" href="http://127.0.0.1:8085" target="_blank">Control Plane :8085</a>
+          <a class="btn btn-ghost" href="http://127.0.0.1:8086/nodes/active" target="_blank">Registry :8086</a>
+          <a class="btn btn-ghost" href="http://127.0.0.1:8099" target="_blank">Infra-UI :8099</a>
+        </div>
+      </section>
+    </div>
 
-    <!-- STEP 1 — ENDPOINT -->
-    <section class="step" data-step="1">
-      <h1>Il tuo endpoint pubblico</h1>
-      <p class="subtitle">L'indirizzo con cui gli altri nodi della mesh ti raggiungono (ngrok, tailscale funnel, VPS...).</p>
-      <label for="in-endpoint">PUBLIC_ENDPOINT *</label>
-      <input type="text" id="in-endpoint" placeholder="https://il-tuo-tunnel.ngrok-free.app">
-      <div class="hint">Obbligatorio: senza un endpoint raggiungibile il tuo nodo non riceve task dagli altri peer.</div>
-
-      <label for="in-registry">REGISTRY_PUBLIC_URL <span style="color:var(--muted)">(avanzato)</span></label>
-      <input type="text" id="in-registry" placeholder="https://sanctuary-mower-plated.ngrok-free.dev">
-      <div class="hint">Lascia il valore di default se usi la mesh pubblica.</div>
-
-      <div class="nav-row">
-        <button class="btn btn-ghost" onclick="goStep(0)">← Indietro</button>
-        <button class="btn btn-primary" onclick="stepEndpointNext()">Avanti →</button>
-      </div>
-    </section>
-
-    <!-- STEP 2 — MODELLO -->
-    <section class="step" data-step="2">
-      <h1>Motore di inferenza</h1>
-      <p class="subtitle">Il backend Ollama locale e il modello da usare.</p>
-      <label for="in-ollama-url">OLLAMA_URL</label>
-      <input type="text" id="in-ollama-url" placeholder="http://host.docker.internal:11434">
-      <button class="btn btn-ghost" style="margin-top:.6rem" onclick="testOllama()">Testa connessione</button>
-      <div class="hint" id="ollama-test-result"></div>
-
-      <label>Modelli consigliati (supportano il tool-calling)</label>
-      <div class="model-row" id="model-shortlist"></div>
-
-      <label for="in-model">OLLAMA_MODEL</label>
-      <input type="text" id="in-model" placeholder="phi3">
-
-      <button class="btn btn-ghost" style="margin-top:.6rem" onclick="pullModel()">Scarica modello</button>
-      <div class="progress-bar"><div id="pull-bar"></div></div>
-      <div class="progress-status" id="pull-status"></div>
-
-      <div class="nav-row">
-        <button class="btn btn-ghost" onclick="goStep(1)">← Indietro</button>
-        <button class="btn btn-primary" onclick="stepModelNext()">Avanti →</button>
-      </div>
-    </section>
-
-    <!-- STEP 3 — SPECIALIZZAZIONE -->
-    <section class="step" data-step="3">
-      <h1>Specializzazione del nodo</h1>
-      <p class="subtitle">Scegli un profilo — è solo un'etichetta che aiuta a capire a colpo d'occhio a cosa serve il nodo.</p>
-      <div class="grid-cards" id="spec-grid"></div>
-      <label for="in-spec-custom">Personalizzata <span style="color:var(--muted)">(opzionale)</span></label>
-      <input type="text" id="in-spec-custom" placeholder="es. legal-research">
-      <div class="nav-row">
-        <button class="btn btn-ghost" onclick="goStep(2)">← Indietro</button>
-        <button class="btn btn-primary" onclick="goStep(4)">Avanti →</button>
-      </div>
-    </section>
-
-    <!-- STEP 4 — AVATAR -->
-    <section class="step" data-step="4">
-      <h1>Avatar del nodo</h1>
-      <p class="subtitle">Un'emoji che rappresenta il tuo nodo nelle dashboard.</p>
-      <div class="avatar-grid" id="avatar-grid"></div>
-      <label for="in-avatar-custom">Personalizzato <span style="color:var(--muted)">(opzionale)</span></label>
-      <input type="text" id="in-avatar-custom" placeholder="🦄" maxlength="4">
-      <div class="nav-row">
-        <button class="btn btn-ghost" onclick="goStep(3)">← Indietro</button>
-        <button class="btn btn-primary" onclick="goStep(5)">Avanti →</button>
-      </div>
-    </section>
-
-    <!-- STEP 5 — RIEPILOGO & AVVIO -->
-    <section class="step" data-step="5">
-      <h1>Riepilogo &amp; avvio</h1>
-      <p class="subtitle">Controlla la configurazione, salvala, poi avvia lo stack.</p>
-      <div id="summary"></div>
-      <div class="nav-row" style="justify-content:flex-start; gap:.8rem">
-        <button class="btn btn-primary" onclick="saveConfig()">Salva configurazione</button>
-      </div>
-
-      <div id="launch-block" style="display:none">
-        <label>Comando di avvio</label>
-        <pre id="launch-cmd">docker compose up -d --build</pre>
-        <button class="btn btn-ghost" onclick="copyCmd()">📋 Copia comando</button>
-
-        <div class="status-card status-waiting" id="live-status">
-          In attesa che il tuo nodo compaia nella mesh — lancia il comando sopra in un terminale, poi resta su questa pagina.
+    <!-- COLONNA DESTRA: MINI-CHAT COPILOT & TICKET -->
+    <section class="card chat-card">
+      <div class="card-head" style="margin-bottom:10px;">
+        <div>
+          <div class="card-title">Setup Copilot (Micro-LLM locale)</div>
+          <div class="sub" id="copilot-model-hint">Gemma 4 E2B / Qwen3-1.7B / Gemma-3-1B + fallback offline</div>
         </div>
       </div>
 
-      <div class="nav-row">
-        <button class="btn btn-ghost" onclick="goStep(4)">← Indietro</button>
-        <span></span>
+      <div class="chat-log" id="chat-log">
+        <div class="bubble bot">
+          <div class="meta">Setup Copilot</div>
+          Ciao! Sto già controllando hardware e porte di questa macchina. Chiedimi qualsiasi cosa (es. "Che modello gira bene qui?", "Perché non vedo la GPU?") oppure apri un ticket allegando i log redatti in un click.
+        </div>
+      </div>
+
+      <div class="chat-input-row">
+        <input type="text" id="chat-input" placeholder="Scrivi qui al Copilot..." onkeydown="if(event.key==='Enter') sendChat()">
+        <button class="btn btn-primary" onclick="sendChat()">Invia</button>
+      </div>
+
+      <div class="ticket-row">
+        <span class="sub" id="ticket-status">Nessun segreto o token viene mai incluso nei ticket.</span>
+        <button class="btn btn-ghost" onclick="openTicket()">🎫 Apri ticket</button>
       </div>
     </section>
-
-  </div>
-
-  <!-- COPILOT & DIAGNOSTICA DRAWER -->
-  <div class="card" id="copilot-panel" style="display:none;margin-top:1.2rem;">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.8rem;">
-      <div>
-        <div class="badge">Setup Copilot &amp; Node Probe</div>
-        <h2 style="font-size:1.1rem;">Diagnostica Hardware, Mesh &amp; Micro-LLM</h2>
-      </div>
-      <div style="display:flex;gap:.5rem;">
-        <button class="btn btn-ghost" style="padding:.4rem .8rem;font-size:.78rem;" onclick="runProbe()">↻ Scansiona</button>
-        <a class="btn btn-ghost" style="padding:.4rem .8rem;font-size:.78rem;text-decoration:none;" href="/api/copilot/diagnostics?download=1">⬇ Log redatti</a>
-      </div>
-    </div>
-    <pre id="copilot-hw" style="max-height:170px;overflow-y:auto;">Clicca "Scansiona" per rilevare GPU, RAM, runtime e nodi locali...</pre>
-    <div id="copilot-chat-log" style="margin-top:1rem;max-height:220px;overflow-y:auto;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:.75rem;display:flex;flex-direction:column;gap:.5rem;font-size:.86rem;">
-      <div style="color:var(--muted);">Ciao! Sono il Setup Copilot locale. Dimmi se qualcosa non parte o se vuoi aprire un ticket di supporto.</div>
-    </div>
-    <div style="display:flex;gap:.5rem;margin-top:.6rem;">
-      <input type="text" id="copilot-q" placeholder="Scrivi qui (es: Che modello gira su questo PC?)..." onkeydown="if(event.key==='Enter') askCopilotUI()">
-      <button class="btn btn-primary" onclick="askCopilotUI()">Invia</button>
-    </div>
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:.8rem;padding-top:.8rem;border-top:1px solid var(--border);gap:.5rem;flex-wrap:wrap;">
-      <span id="ticket-status" style="font-size:.8rem;color:var(--muted);">Allega automaticamente hardware, porte e log redatti.</span>
-      <button class="btn btn-ghost" style="padding:.4rem .9rem;font-size:.8rem;" onclick="openTicketUI()">🎫 Apri ticket</button>
-    </div>
   </div>
 </main>
 
 <script>
-const TOTAL_STEPS = 6;
-let currentStep = 0;
-let pollTimer = null;
-
-const state = {
-  PUBLIC_ENDPOINT: '', REGISTRY_PUBLIC_URL: '', OLLAMA_URL: '', OLLAMA_MODEL: '',
-  NODE_SPECIALIZATION: '', NODE_AVATAR: ''
-};
-
-const RECOMMENDED_MODELS = ['phi3', 'phi4', 'qwen2.5:7b', 'llama3.2', 'mistral-nemo'];
-
-const SPECIALIZATIONS = [
-  {id:'generalist', label:'Generalista', icon:'🧩', desc:'Un po\' di tutto'},
-  {id:'research',   label:'Ricerca & Web', icon:'🔎', desc:'Ricerca e sintesi'},
-  {id:'coding',     label:'Coding', icon:'💻', desc:'Codice e debug'},
-  {id:'writing',    label:'Scrittura', icon:'✍️', desc:'Contenuti e copy'},
-  {id:'data',       label:'Analisi dati', icon:'📊', desc:'Numeri e dataset'},
-  {id:'creative',   label:'Creativo', icon:'🎨', desc:'Idee e storytelling'},
+const chatHistory = [];
+const SVC_LABELS = [
+  ['control_plane', 'Control Plane'],
+  ['registry', 'Registry'],
+  ['llama_server', 'llama-server'],
+  ['ollama', 'Ollama'],
+  ['lm_studio', 'LM Studio'],
+  ['unsloth_studio', 'Unsloth Studio'],
+  ['strata', 'Strata'],
+  ['vllm', 'vLLM'],
+  ['ace_music', 'ACE Music'],
+  ['comfyui', 'ComfyUI'],
+  ['open_webui', 'Open WebUI'],
 ];
 
-const AVATARS = ['🤖','🦾','🧠','⚡','🌐','🔮','🛰️','🦉','🐙','🦊','🐺','🌊'];
-
-function normEp(s) { return (s || '').trim().replace(/\/+$/, '').toLowerCase(); }
-
-function renderDots() {
-  const el = document.getElementById('dots');
-  el.innerHTML = '';
-  for (let i = 0; i < TOTAL_STEPS; i++) {
-    const d = document.createElement('div');
-    d.className = 'dot-step' + (i === currentStep ? ' active' : i < currentStep ? ' done' : '');
-    el.appendChild(d);
+function addBubble(role, text, meta = '') {
+  const log = document.getElementById('chat-log');
+  const el = document.createElement('div');
+  el.className = 'bubble ' + (role === 'user' ? 'user' : 'bot');
+  if (meta) {
+    const m = document.createElement('div');
+    m.className = 'meta';
+    m.textContent = meta;
+    el.appendChild(m);
   }
-}
-
-function goStep(n) {
-  currentStep = n;
-  document.querySelectorAll('.step').forEach(s => s.classList.toggle('active', Number(s.dataset.step) === n));
-  renderDots();
-  if (n === 3) renderSpecGrid();
-  if (n === 4) renderAvatarGrid();
-  if (n === 5) renderSummary();
-}
-
-function stepEndpointNext() {
-  state.PUBLIC_ENDPOINT = document.getElementById('in-endpoint').value.trim();
-  state.REGISTRY_PUBLIC_URL = document.getElementById('in-registry').value.trim();
-  goStep(2);
-}
-
-function stepModelNext() {
-  state.OLLAMA_URL = document.getElementById('in-ollama-url').value.trim();
-  state.OLLAMA_MODEL = document.getElementById('in-model').value.trim();
-  goStep(3);
-}
-
-function renderModelShortlist() {
-  const row = document.getElementById('model-shortlist');
-  row.innerHTML = '';
-  RECOMMENDED_MODELS.forEach(m => {
-    const chip = document.createElement('div');
-    chip.className = 'model-chip';
-    chip.textContent = m;
-    chip.onclick = () => {
-      document.getElementById('in-model').value = m;
-      row.querySelectorAll('.model-chip').forEach(c => c.classList.remove('selected'));
-      chip.classList.add('selected');
-    };
-    row.appendChild(chip);
-  });
-}
-
-function renderSpecGrid() {
-  const grid = document.getElementById('spec-grid');
-  grid.innerHTML = '';
-  SPECIALIZATIONS.forEach(s => {
-    const card = document.createElement('div');
-    card.className = 'pick-card' + (state.NODE_SPECIALIZATION === s.id ? ' selected' : '');
-    card.innerHTML = `<span class="icon">${s.icon}</span><div class="label">${s.label}</div><div class="desc">${s.desc}</div>`;
-    card.onclick = () => {
-      state.NODE_SPECIALIZATION = s.id;
-      document.getElementById('in-spec-custom').value = '';
-      renderSpecGrid();
-    };
-    grid.appendChild(card);
-  });
-}
-
-function renderAvatarGrid() {
-  const grid = document.getElementById('avatar-grid');
-  grid.innerHTML = '';
-  AVATARS.forEach(a => {
-    const cell = document.createElement('div');
-    cell.className = 'avatar-cell' + (state.NODE_AVATAR === a ? ' selected' : '');
-    cell.textContent = a;
-    cell.onclick = () => {
-      state.NODE_AVATAR = a;
-      document.getElementById('in-avatar-custom').value = '';
-      renderAvatarGrid();
-    };
-    grid.appendChild(cell);
-  });
-}
-
-document.getElementById('in-spec-custom').addEventListener('input', e => {
-  if (e.target.value.trim()) { state.NODE_SPECIALIZATION = e.target.value.trim(); renderSpecGrid(); }
-});
-document.getElementById('in-avatar-custom').addEventListener('input', e => {
-  if (e.target.value.trim()) { state.NODE_AVATAR = e.target.value.trim(); renderAvatarGrid(); }
-});
-
-async function testOllama() {
-  const url = document.getElementById('in-ollama-url').value.trim();
-  const resultEl = document.getElementById('ollama-test-result');
-  resultEl.textContent = 'Verifica in corso…';
-  try {
-    const r = await fetch('/api/ollama/tags?url=' + encodeURIComponent(url));
-    const data = await r.json();
-    if (data.ok) {
-      resultEl.textContent = data.models.length
-        ? `✅ Connesso — modelli installati: ${data.models.join(', ')}`
-        : '✅ Connesso — nessun modello ancora installato.';
-    } else {
-      resultEl.textContent = `⚠️ Non raggiungibile: ${data.error}`;
-    }
-  } catch (e) {
-    resultEl.textContent = `⚠️ Errore: ${e}`;
-  }
-}
-
-async function pullModel() {
-  const url = document.getElementById('in-ollama-url').value.trim();
-  const model = document.getElementById('in-model').value.trim();
-  const bar = document.getElementById('pull-bar');
-  const status = document.getElementById('pull-status');
-  if (!url || !model) { status.textContent = 'Compila OLLAMA_URL e OLLAMA_MODEL prima di scaricare.'; return; }
-  bar.style.width = '0%';
-  status.textContent = 'Avvio download…';
-  try {
-    const res = await fetch('/api/ollama/pull', {
-      method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({model, url})
-    });
-    const reader = res.body.getReader();
-    const decoder = new TextDecoder();
-    let buf = '';
-    while (true) {
-      const {done, value} = await reader.read();
-      if (done) break;
-      buf += decoder.decode(value, {stream: true});
-      const lines = buf.split('\n');
-      buf = lines.pop();
-      for (const line of lines) {
-        if (!line.trim()) continue;
-        try {
-          const obj = JSON.parse(line);
-          if (obj.error) { status.textContent = `⚠️ ${obj.error}`; continue; }
-          if (obj.total && obj.completed) {
-            const pct = Math.round((obj.completed / obj.total) * 100);
-            bar.style.width = pct + '%';
-            status.textContent = `${obj.status || ''} — ${pct}%`;
-          } else {
-            status.textContent = obj.status || '';
-          }
-          if (obj.status === 'success') { bar.style.width = '100%'; status.textContent = '✅ Modello scaricato.'; }
-        } catch (e) {}
-      }
-    }
-  } catch (e) {
-    status.textContent = `⚠️ Errore: ${e}`;
-  }
-}
-
-function renderSummary() {
-  const rows = [
-    ['Endpoint pubblico', state.PUBLIC_ENDPOINT || '—'],
-    ['Registry', state.REGISTRY_PUBLIC_URL || '(default)'],
-    ['Ollama URL', state.OLLAMA_URL || '—'],
-    ['Modello', state.OLLAMA_MODEL || '—'],
-    ['Specializzazione', state.NODE_SPECIALIZATION || 'generalist'],
-    ['Avatar', state.NODE_AVATAR || '🤖'],
-  ];
-  document.getElementById('summary').innerHTML = rows.map(([k, v]) =>
-    `<div class="summary-row"><span class="k">${k}</span><span>${v}</span></div>`
-  ).join('');
-}
-
-async function saveConfig() {
-  const payload = {};
-  Object.keys(state).forEach(k => { if (state[k]) payload[k] = state[k]; });
-  try {
-    const r = await fetch('/api/env', {
-      method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify(payload)
-    });
-    const data = await r.json();
-    if (data.ok) {
-      document.getElementById('launch-block').style.display = 'block';
-      startLivePoll();
-    }
-  } catch (e) {
-    alert('Errore nel salvataggio: ' + e);
-  }
-}
-
-function copyCmd() {
-  navigator.clipboard.writeText(document.getElementById('launch-cmd').textContent);
-}
-
-function startLivePoll() {
-  if (pollTimer) clearInterval(pollTimer);
-  const target = normEp(state.PUBLIC_ENDPOINT);
-  pollTimer = setInterval(async () => {
-    try {
-      const r = await fetch('/api/mesh-status');
-      const data = await r.json();
-      const nodes = data.nodes || [];
-      const match = nodes.find(n => normEp(n.public_address) === target);
-      if (match) {
-        clearInterval(pollTimer);
-        const el = document.getElementById('live-status');
-        el.className = 'status-card status-online';
-        el.innerHTML = `✅ <b>Sei online!</b> Nodo <code>${match.node_id.slice(0,16)}…</code> — tier ${match.tier} · ${match.avatar || '🤖'} ${match.specialization || 'generalist'}`;
-      }
-    } catch (e) {}
-  }, 4000);
-}
-
-async function refreshMeshCount() {
-  try {
-    const r = await fetch('/api/mesh-status');
-    const data = await r.json();
-    document.getElementById('mesh-count').textContent = (data.nodes || []).length;
-  } catch (e) {
-    document.getElementById('mesh-count').textContent = '?';
-  }
-}
-
-async function prefillFromEnv() {
-  try {
-    const r = await fetch('/api/env');
-    const data = await r.json();
-    if (data.PUBLIC_ENDPOINT) document.getElementById('in-endpoint').value = data.PUBLIC_ENDPOINT;
-    if (data.REGISTRY_PUBLIC_URL) document.getElementById('in-registry').value = data.REGISTRY_PUBLIC_URL;
-    if (data.OLLAMA_URL) document.getElementById('in-ollama-url').value = data.OLLAMA_URL;
-    if (data.OLLAMA_MODEL) document.getElementById('in-model').value = data.OLLAMA_MODEL;
-    if (data.NODE_SPECIALIZATION) state.NODE_SPECIALIZATION = data.NODE_SPECIALIZATION;
-    if (data.NODE_AVATAR) state.NODE_AVATAR = data.NODE_AVATAR;
-  } catch (e) {}
-}
-
-goStep(0);
-renderModelShortlist();
-refreshMeshCount();
-prefillFromEnv();
-setInterval(refreshMeshCount, 15000);
-
-function toggleCopilot() {
-  const p = document.getElementById('copilot-panel');
-  const opening = p.style.display === 'none';
-  p.style.display = opening ? 'block' : 'none';
-  if (opening) runProbe();
-}
-
-async function runProbe() {
-  const box = document.getElementById('copilot-hw');
-  box.textContent = 'Scansione hardware e rete in corso...';
-  try {
-    const r = await fetch('/api/copilot/probe');
-    const data = await r.json();
-    const hw = data.hardware || {};
-    const adv = data.advisor || {};
-    const eps = (data.mesh_endpoints || []).map(e => `${e.service}:${e.port} (${e.latency_ms}ms)`).join(', ') || 'nessuno locale';
-    box.textContent =
-      `OS/Arch : ${hw.os} (${hw.arch}) · ${hw.cpu_cores} core · ${hw.ram_total_gb} GB RAM\n` +
-      `GPU     : ${hw.gpu_name} (${hw.gpu_backend}, ~${hw.vram_gb} GB)\n` +
-      `Tailscale: ${hw.tailscale_ip || 'non rilevato'}\n` +
-      `Tier    : ${adv.tier} -> ${(adv.recommended_models || []).join(' | ')}\n` +
-      `Endpoint: ${eps}`;
-  } catch (e) {
-    box.textContent = 'Errore probe: ' + e;
-  }
-}
-
-const chatHistory = [];
-
-function appendChat(role, text, meta = '') {
-  const log = document.getElementById('copilot-chat-log');
-  const bubble = document.createElement('div');
-  bubble.style.cssText = role === 'user'
-    ? 'align-self:flex-end;background:rgba(0,200,150,.15);border:1px solid rgba(0,200,150,.35);padding:.45rem .75rem;border-radius:10px;max-width:85%;white-space:pre-wrap;'
-    : 'align-self:flex-start;background:var(--surface2);border:1px solid var(--border);padding:.45rem .75rem;border-radius:10px;max-width:92%;white-space:pre-wrap;';
-  bubble.textContent = meta ? `[${meta}]\n${text}` : text;
-  log.appendChild(bubble);
+  const body = document.createElement('div');
+  body.textContent = text;
+  el.appendChild(body);
+  log.appendChild(el);
   log.scrollTop = log.scrollHeight;
   chatHistory.push(`${role}: ${text}`);
 }
 
-async function askCopilotUI() {
-  const input = document.getElementById('copilot-q');
+async function runProbe() {
+  try {
+    const r = await fetch('/api/copilot/probe');
+    const data = await r.json();
+    const hw = data.hardware || {};
+    const rt = data.runtimes || {};
+    const adv = data.advisor || {};
+
+    document.getElementById('hw-host').textContent = hw.hostname || 'localhost';
+    document.getElementById('hw-tier').textContent = adv.tier || 'ready';
+    document.getElementById('hw-os').textContent = `${hw.os || '?'} · ${hw.arch || '?'}`;
+    document.getElementById('hw-ram').textContent = `${hw.ram_total_gb || 0} GB · ${hw.cpu_cores || 0} core`;
+    document.getElementById('hw-gpu').textContent = `${hw.gpu_name || 'CPU'} (${hw.gpu_backend || 'cpu'}${hw.vram_gb ? ', ~' + hw.vram_gb + ' GB' : ''})`;
+    document.getElementById('hw-ts').textContent = hw.tailscale_ip || 'non rilevato';
+
+    document.getElementById('advisor-box').innerHTML =
+      `<b>Copilot consigliato:</b> ${adv.copilot_micro_model || '—'}<br>` +
+      `<b>Modelli nodo:</b> ${(adv.recommended_models || []).join(' · ')}<br>` +
+      `<span style="color:var(--muted)">${adv.note || ''}</span>`;
+    document.getElementById('copilot-model-hint').textContent = adv.copilot_micro_model || '';
+
+    const warn = document.getElementById('docker-stub-warn');
+    if (rt.llama_server && rt.llama_server.is_docker_vulkan_stub) {
+      warn.style.display = 'block';
+      warn.textContent = '⚠ llama-server nel PATH punta allo stub .docker (Vulkan). Usa la build nativa CUDA/Metal per le massime prestazioni.';
+    } else {
+      warn.style.display = 'none';
+    }
+
+    const activeMap = rt.known_active_ports || {};
+    const grid = document.getElementById('svc-grid');
+    grid.innerHTML = '';
+    let activeCount = 0;
+    for (const [key, label] of SVC_LABELS) {
+      const info = rt[key] || {};
+      const ports = activeMap[key] || info.active_ports || [];
+      const isOn = ports.length > 0;
+      if (isOn) activeCount++;
+      const chip = document.createElement('div');
+      chip.className = 'svc-chip ' + (isOn ? 'on' : 'off');
+      chip.innerHTML = `<span class="svc-dot"></span><span>${label}${isOn ? ' :' + ports.join(',:') : (info.installed ? ' (inst.)' : '')}</span>`;
+      grid.appendChild(chip);
+    }
+    document.getElementById('svc-count').textContent = `${activeCount} attivi`;
+
+    const listening = rt.listening_ports || [];
+    document.getElementById('ports-list').textContent = listening.length
+      ? listening.map(p => `:${String(p.port).padEnd(6)} ${p.process || '?'} (${p.addr})`).join('\n')
+      : 'Nessuna porta TCP in ascolto rilevata.';
+  } catch (e) {
+    document.getElementById('hw-host').textContent = 'Errore scansione: ' + e;
+  }
+}
+
+async function sendChat() {
+  const input = document.getElementById('chat-input');
   const q = input.value.trim();
   if (!q) return;
   input.value = '';
-  appendChat('user', q);
+  addBubble('user', q, 'Tu');
   try {
     const r = await fetch('/api/copilot/chat', {
       method: 'POST',
@@ -563,17 +348,17 @@ async function askCopilotUI() {
       body: JSON.stringify({ question: q }),
     });
     const data = await r.json();
-    appendChat('copilot', data.answer, `${data.source} · ${data.model}`);
+    addBubble('bot', data.answer, `${data.source} · ${data.model}`);
   } catch (e) {
-    appendChat('copilot', 'Errore copilot: ' + e, 'offline');
+    addBubble('bot', 'Errore di comunicazione col Copilot: ' + e, 'offline');
   }
 }
 
-async function openTicketUI() {
-  const summary = prompt('Breve titolo del problema (es: Unsloth non risponde su 8889):');
+async function openTicket() {
+  const summary = prompt('Titolo breve del problema (es. Unsloth non risponde su 8889):');
   if (!summary) return;
   const st = document.getElementById('ticket-status');
-  st.textContent = 'Salvataggio ticket con diagnostica redatta...';
+  st.textContent = 'Salvataggio ticket in corso...';
   try {
     const r = await fetch('/api/copilot/ticket', {
       method: 'POST',
@@ -581,13 +366,14 @@ async function openTicketUI() {
       body: JSON.stringify({ summary, details: chatHistory.slice(-10).join('\n'), category: 'setup' }),
     });
     const data = await r.json();
-    st.textContent = `✓ Ticket creato: ${data.ticket_id} (diagnostica redatta allegata)`;
-    appendChat('copilot', `Ticket ${data.ticket_id} salvato in locale con log redatti.`, 'ticket');
+    st.textContent = `✓ Ticket ${data.ticket_id} salvato (diagnostica redatta allegata)`;
+    addBubble('bot', `Ho creato il ticket ${data.ticket_id} con hardware, porte attive e ultimi log redatti.`, 'ticket');
   } catch (e) {
-    st.textContent = 'Errore creazione ticket: ' + e;
+    st.textContent = 'Errore ticket: ' + e;
   }
 }
-</script>
 
+runProbe();
+</script>
 </body>
 </html>
