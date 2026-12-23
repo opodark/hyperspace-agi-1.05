@@ -1,11 +1,11 @@
-# SPDX-License-Identifier: Apache-2.0
+﻿# SPDX-License-Identifier: Apache-2.0
 # build-exe.ps1 — Build locale HyperSpaceAGI-Installer.exe
 # Uso: cd installer && .\build-exe.ps1
 # Output: installer\dist\HyperSpaceAGI-Installer.exe  +  HyperSpaceAGI-Installer.zip
 
 $ErrorActionPreference = "Stop"
-$VERSION = "1.02"
-$EXE_NAME = "HyperSpaceAGI-Installer"
+$VERSION = "1.06"
+$EXE_NAME = "HyperSpace-Node-Installer"
 
 # ─────────────────────────────────────────────────────────────────
 Write-Host ""
@@ -56,13 +56,19 @@ if (Test-Path "icon.ico") {
     Write-Host "      🎨  Icona trovata: icon.ico"
 }
 
-# Controlla se i file aggiuntivi esistono
+# Controlla se i file aggiuntivi esistono (v1.06: include onboarding nativo + launcher dockerless)
 $addDataFlags = ""
 if (Test-Path "..\docker-compose.yml") {
     $addDataFlags += " --add-data `"..\docker-compose.yml;.`""
 }
 if (Test-Path "..\.env.example") {
     $addDataFlags += " --add-data `"..\.env.example;.`""
+}
+if (Test-Path "..\onboarding") {
+    $addDataFlags += " --add-data `"..\onboarding;onboarding`""
+}
+if (Test-Path "..\scripts\start-hub-native.ps1") {
+    $addDataFlags += " --add-data `"..\scripts\start-hub-native.ps1;scripts`""
 }
 
 $cmd = "pyinstaller --onefile --windowed --name `"$EXE_NAME`" $iconFlag $addDataFlags hyperspace-installer.pyw"
