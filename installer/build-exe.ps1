@@ -70,8 +70,11 @@ if (Test-Path "..\onboarding") {
 if (Test-Path "..\scripts\start-hub-native.ps1") {
     $addDataFlags += " --add-data `"..\scripts\start-hub-native.ps1;scripts`""
 }
+if (Test-Path "..\scripts\node_v1_router.py") {
+    $addDataFlags += " --add-data `"..\scripts\node_v1_router.py;scripts`""
+}
 
-$cmd = "pyinstaller --onefile --windowed --name `"$EXE_NAME`" $iconFlag $addDataFlags hyperspace-installer.pyw"
+$cmd = "python -m PyInstaller --onefile --windowed --name `"$EXE_NAME`" $iconFlag $addDataFlags hyperspace-installer.pyw"
 Write-Host "      > $cmd" -ForegroundColor DarkGray
 Invoke-Expression $cmd
 

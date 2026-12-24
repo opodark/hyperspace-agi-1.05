@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 /* ============================================================
    app.js — Vanilla JS, zero dipendenze
    1) Navbar active-link highlighting
