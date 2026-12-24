@@ -83,8 +83,9 @@ def _scan_engine_ports() -> List[Dict[str, Any]]:
         )
         try:
             proc = subprocess.run(
-                ["powershell", "-NoProfile", "-Command", ps_cmd],
+                ["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command", ps_cmd],
                 capture_output=True, text=True, timeout=6.0, check=False,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000),
             )
             raw = (proc.stdout or "").strip()
             if raw:

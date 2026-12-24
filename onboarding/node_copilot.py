@@ -33,8 +33,16 @@ def redact_secrets(text: str) -> str:
 
 
 def _run_cmd(argv: List[str], timeout: float = 4.0) -> Tuple[int, str]:
+    kwargs: Dict[str, Any] = {
+        "capture_output": True,
+        "text": True,
+        "timeout": timeout,
+        "check": False,
+    }
+    if platform.system() == "Windows":
+        kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
     try:
-        proc = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, check=False)
+        proc = subprocess.run(argv, **kwargs)
         return proc.returncode, (proc.stdout or "").strip()
     except Exception as exc:
         return 1, str(exc)

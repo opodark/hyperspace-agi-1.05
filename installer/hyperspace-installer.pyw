@@ -288,7 +288,7 @@ class HyperSpaceNodeApp(ctk.CTk):
         webbrowser.open(f"http://127.0.0.1:{ONBOARDING_PORT}")
 
         while True:
-            time.sleep(6.0)
+            time.sleep(15.0)
             try:
                 self._refresh_engines()
             except Exception:
