@@ -306,6 +306,7 @@ class HyperSpaceNodeApp(ctk.CTk):
         self.configure(fg_color=BG)
 
         self._start_in_tray = start_in_tray
+        self._active_onboarding_port = ONBOARDING_PORT
         self._onboarding_srv: _ThreadedServer | None = None
         self._router_srv: _ThreadedServer | None = None
         self._tray_icon: Any = None
@@ -341,17 +342,17 @@ class HyperSpaceNodeApp(ctk.CTk):
         self.lbl_hw = ctk.CTkLabel(card, text="Scansione hardware...", font=("Consolas", 12), text_color=INK, justify="left")
         self.lbl_hw.pack(anchor="w", padx=16, pady=(12, 4))
 
-        self.lbl_res = ctk.CTkLabel(card, text="Risorse : rilevamento CPU / RAM / GPU / Disco...", font=("Consolas", 12), text_color=ACC, justify="left")
-        self.lbl_res.pack(anchor="w", padx=16, pady=(4, 6))
+        self.lbl_res = ctk.CTkLabel(card, text="Risorse : rilevamento CPU / RAM / GPU / Disco...", font=("Consolas", 11), text_color=ACC, justify="left", anchor="w", wraplength=640)
+        self.lbl_res.pack(anchor="w", fill="x", padx=16, pady=(4, 6))
 
-        self.lbl_tray = ctk.CTkLabel(card, text="• System Tray    : inizializzazione icona...", font=("Consolas", 11), text_color=MUTE)
-        self.lbl_tray.pack(anchor="w", padx=16, pady=2)
+        self.lbl_tray = ctk.CTkLabel(card, text="• System Tray    : inizializzazione icona...", font=("Consolas", 11), text_color=MUTE, justify="left", anchor="w", wraplength=640)
+        self.lbl_tray.pack(anchor="w", fill="x", padx=16, pady=2)
 
-        self.lbl_onb = ctk.CTkLabel(card, text=f"• Onboarding Web : http://127.0.0.1:{ONBOARDING_PORT}", font=("Consolas", 11), text_color=MUTE)
-        self.lbl_onb.pack(anchor="w", padx=16, pady=2)
+        self.lbl_onb = ctk.CTkLabel(card, text=f"• Onboarding Web : http://127.0.0.1:{ONBOARDING_PORT}", font=("Consolas", 11), text_color=MUTE, justify="left", anchor="w", wraplength=640)
+        self.lbl_onb.pack(anchor="w", fill="x", padx=16, pady=2)
 
-        self.lbl_rtr = ctk.CTkLabel(card, text=f"• Router /v1     : http://0.0.0.0:{ROUTER_PORT}", font=("Consolas", 11), text_color=MUTE)
-        self.lbl_rtr.pack(anchor="w", padx=16, pady=2)
+        self.lbl_rtr = ctk.CTkLabel(card, text=f"• Router /v1     : http://0.0.0.0:{ROUTER_PORT}", font=("Consolas", 11), text_color=MUTE, justify="left", anchor="w", wraplength=640)
+        self.lbl_rtr.pack(anchor="w", fill="x", padx=16, pady=2)
 
         self.lbl_eng = ctk.CTkLabel(card, text="• Porte & Motori : scansione...", font=("Consolas", 11), text_color=MUTE, justify="left", wraplength=640)
         self.lbl_eng.pack(anchor="w", padx=16, pady=(6, 4))
@@ -364,7 +365,7 @@ class HyperSpaceNodeApp(ctk.CTk):
         ctk.CTkButton(
             btns, text="Apri Onboarding Web ↗", fg_color=ACC, text_color="#07080A",
             hover_color="#d4ff47", font=("Segoe UI", 12, "bold"), height=36,
-            command=lambda: webbrowser.open(f"http://127.0.0.1:{ONBOARDING_PORT}"),
+            command=lambda: webbrowser.open(f"http://127.0.0.1:{self._active_onboarding_port}"),
         ).pack(side="left", expand=True, fill="x", padx=(0, 6))
         ctk.CTkButton(
             btns, text="↻ Aggiorna", fg_color=PANEL, border_width=1, border_color=LINE,
@@ -389,7 +390,7 @@ class HyperSpaceNodeApp(ctk.CTk):
             img = create_tray_image(ACC)
 
             def _open_web(_icon=None, _item=None):
-                webbrowser.open(f"http://127.0.0.1:{ONBOARDING_PORT}")
+                webbrowser.open(f"http://127.0.0.1:{self._active_onboarding_port}")
 
             def _show_win(_icon=None, _item=None):
                 self.after(0, self._restore_from_tray)
@@ -423,7 +424,7 @@ class HyperSpaceNodeApp(ctk.CTk):
 
             menu = pystray.Menu(
                 pystray.MenuItem("Mostra Monitor", _show_win, default=True),
-                pystray.MenuItem(f"Apri Onboarding (:{ONBOARDING_PORT})", _open_web),
+                pystray.MenuItem(lambda _item=None: f"Apri Onboarding (:{self._active_onboarding_port})", _open_web),
                 pystray.Menu.SEPARATOR,
                 pystray.MenuItem(_res_label, None, enabled=False),
                 pystray.MenuItem("Porte AI attive", pystray.Menu(_ports_items)),
@@ -468,15 +469,26 @@ class HyperSpaceNodeApp(ctk.CTk):
         )
         self.after(0, lambda: self.lbl_hw.configure(text=hw_txt))
 
-        # 1. Start Onboarding + Copilot HTTP server (127.0.0.1:8088)
-        try:
-            self._onboarding_srv = _ThreadedServer(("127.0.0.1", ONBOARDING_PORT), _make_onboarding_handler())
-            threading.Thread(target=self._onboarding_srv.serve_forever, daemon=True).start()
-            self.after(0, lambda: self.lbl_onb.configure(
-                text=f"✓ Onboarding Web : http://127.0.0.1:{ONBOARDING_PORT}", text_color=ACC
-            ))
-        except Exception as exc:
-            self.after(0, lambda e=exc: self.lbl_onb.configure(text=f"✗ Onboarding : {e}", text_color="#ff5c5c"))
+        # 1. Start Onboarding + Copilot HTTP server (with auto-fallback if Windows Hyper-V reserves :8088)
+        started_onb = False
+        last_err: Exception | None = None
+        for cand_port in (ONBOARDING_PORT, 18088, 18089, 28088, 0):
+            try:
+                srv = _ThreadedServer(("127.0.0.1", cand_port), _make_onboarding_handler())
+                bound_port = int(srv.server_address[1])
+                self._onboarding_srv = srv
+                self._active_onboarding_port = bound_port
+                threading.Thread(target=srv.serve_forever, daemon=True).start()
+                suffix = f" (fallback da :{ONBOARDING_PORT} riservata)" if bound_port != ONBOARDING_PORT else ""
+                self.after(0, lambda p=bound_port, s=suffix: self.lbl_onb.configure(
+                    text=f"✓ Onboarding Web : http://127.0.0.1:{p}{s}", text_color=ACC
+                ))
+                started_onb = True
+                break
+            except Exception as exc:
+                last_err = exc
+        if not started_onb:
+            self.after(0, lambda e=last_err: self.lbl_onb.configure(text=f"✗ Onboarding : {e}", text_color="#ff5c5c"))
 
         # 2. Start Dynamic /v1 Router v2 (0.0.0.0:8889)
         try:
@@ -490,9 +502,9 @@ class HyperSpaceNodeApp(ctk.CTk):
 
         # 3. Initial telemetry + background loop (8s refresh for taskbar monitor)
         self._refresh_telemetry()
-        if not self._start_in_tray:
+        if not self._start_in_tray and started_onb:
             time.sleep(0.5)
-            webbrowser.open(f"http://127.0.0.1:{ONBOARDING_PORT}")
+            webbrowser.open(f"http://127.0.0.1:{self._active_onboarding_port}")
 
         while not self._stop_event.wait(8.0):
             try:

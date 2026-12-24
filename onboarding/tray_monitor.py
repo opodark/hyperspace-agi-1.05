@@ -281,19 +281,24 @@ def collect_mesh_nodes(repo_root: Path, *, registry_url: Optional[str] = None) -
                         })
                 peers = ts.get("Peer") or {}
                 for peer in peers.values() if isinstance(peers, dict) else []:
+                    raw_name = str(peer.get("HostName") or peer.get("DNSName") or "").rstrip(".")
+                    lower_name = raw_name.lower()
+                    if any(skip in lower_name for skip in ("funnel-ingress", "mullvad", "exit-node")):
+                        continue
                     p_ips = peer.get("TailscaleIPs") or []
-                    ip = str(p_ips[0]) if p_ips else ""
+                    ip = next((str(x) for x in p_ips if "." in str(x)), "")
                     if not ip or ip in seen_ips:
                         continue
                     seen_ips.add(ip)
                     nodes.append({
-                        "name": str(peer.get("HostName") or peer.get("DNSName") or ip).rstrip("."),
+                        "name": raw_name or ip,
                         "address": ip,
                         "status": "online" if peer.get("Online") else "offline",
                         "source": "tailscale-peer",
                         "latency_ms": None,
                         "models": [],
                     })
+                nodes.sort(key=lambda n: (0 if n.get("source") == "tailscale-self" else (1 if n.get("status") == "online" else 2), str(n.get("name", ""))))
             except Exception:
                 pass
 
