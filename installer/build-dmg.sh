@@ -22,9 +22,9 @@ DMG_PATH="$DIST_DIR/${APP_NAME}-v${VERSION}-macos.dmg"
 echo "=== HyperSpace Node v${VERSION} — Build macOS .app / .dmg ==="
 
 rm -rf "$STAGE_DIR" "$DIST_DIR/${APP_NAME}.app" "$DMG_PATH"
-mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources/app/onboarding" "$APP_DIR/Contents/Resources/app/scripts" "$APP_DIR/Contents/Resources/app/config" "$APP_DIR/Contents/Resources/app/.agents"
+mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources/app/onboarding" "$APP_DIR/Contents/Resources/app/scripts" "$APP_DIR/Contents/Resources/app/installer" "$APP_DIR/Contents/Resources/app/config" "$APP_DIR/Contents/Resources/app/.agents"
 
-# Bundle lightweight native onboarding + copilot + catalog + hub launcher
+# Bundle lightweight native onboarding + copilot + catalog + tray + router + hub launcher
 cp "$REPO_ROOT/onboarding/catalog.py" "$APP_DIR/Contents/Resources/app/onboarding/"
 cp "$REPO_ROOT/onboarding/tray_monitor.py" "$APP_DIR/Contents/Resources/app/onboarding/"
 cp "$REPO_ROOT/onboarding/node_copilot.py" "$APP_DIR/Contents/Resources/app/onboarding/"
@@ -32,13 +32,15 @@ cp "$REPO_ROOT/onboarding/server.py" "$APP_DIR/Contents/Resources/app/onboarding
 cp "$REPO_ROOT/onboarding/wizard.html" "$APP_DIR/Contents/Resources/app/onboarding/"
 cp "$REPO_ROOT/onboarding/requirements.txt" "$APP_DIR/Contents/Resources/app/onboarding/"
 cp "$REPO_ROOT/scripts/start-hub-native.sh" "$APP_DIR/Contents/Resources/app/scripts/"
+cp "$REPO_ROOT/scripts/node_v1_router.py" "$APP_DIR/Contents/Resources/app/scripts/"
+cp "$REPO_ROOT/installer/hyperspace-tray.py" "$APP_DIR/Contents/Resources/app/installer/"
 if [[ -d "$REPO_ROOT/config" ]]; then
   cp -R "$REPO_ROOT/config/"* "$APP_DIR/Contents/Resources/app/config/" 2>/dev/null || true
 fi
 if [[ -d "$REPO_ROOT/.agents/skills" ]]; then
   cp -RL "$REPO_ROOT/.agents/skills" "$APP_DIR/Contents/Resources/app/.agents/skills" 2>/dev/null || true
 fi
-chmod +x "$APP_DIR/Contents/Resources/app/scripts/start-hub-native.sh"
+chmod +x "$APP_DIR/Contents/Resources/app/scripts/start-hub-native.sh" "$APP_DIR/Contents/Resources/app/installer/hyperspace-tray.py"
 
 # Info.plist
 cat > "$APP_DIR/Contents/Info.plist" <<EOF
@@ -80,16 +82,34 @@ URL="http://127.0.0.1:${PORT}"
 
 # If launched inside a HyperSpace workspace, start the full native Hub too
 DEFAULT_REPO="${HYPERSPACE_REPO_DIR:-$HOME/hyperspace-agi-1.04}"
+PY=""
+if [[ -x "$DEFAULT_REPO/.venv/bin/python" ]]; then
+  PY="$DEFAULT_REPO/.venv/bin/python"
+else
+  PY="$(command -v python3 || command -v python || true)"
+fi
+
 if [[ -x "$DEFAULT_REPO/scripts/start-hub-native.sh" ]]; then
   "$DEFAULT_REPO/scripts/start-hub-native.sh" start >/tmp/hyperspace-node.log 2>&1 || true
 else
-  # Standalone lightweight mode: run bundled Onboarding + Node Copilot on loopback
-  PY="$(command -v python3 || command -v python)"
-  if [[ -n "$PY" ]] && ! lsof -nP -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1; then
-    (
-      cd "$RES_APP/onboarding"
-      nohup "$PY" -m uvicorn server:app --host 127.0.0.1 --port "$PORT" --workers 1 >/tmp/hyperspace-onboarding.log 2>&1 &
-    )
+  # Standalone lightweight mode: run bundled Onboarding + Dynamic /v1 Router on loopback
+  if [[ -n "$PY" ]]; then
+    if ! lsof -nP -iTCP:8889 -sTCP:LISTEN >/dev/null 2>&1; then
+      nohup "$PY" "$RES_APP/scripts/node_v1_router.py" --host 0.0.0.0 --port 8889 >/tmp/hyperspace-router.log 2>&1 &
+    fi
+    if ! lsof -nP -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1; then
+      (
+        cd "$RES_APP/onboarding"
+        nohup "$PY" -m uvicorn server:app --host 127.0.0.1 --port "$PORT" --workers 1 >/tmp/hyperspace-onboarding.log 2>&1 &
+      )
+    fi
+  fi
+fi
+
+# Start Menu Bar Tray Monitor if pystray + pillow are installed
+if [[ -n "$PY" ]] && "$PY" -c "import pystray, PIL" >/dev/null 2>&1; then
+  if ! pgrep -f "hyperspace-tray.py" >/dev/null 2>&1; then
+    nohup "$PY" "$RES_APP/installer/hyperspace-tray.py" >/tmp/hyperspace-tray.log 2>&1 &
   fi
 fi
 
