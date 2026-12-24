@@ -80,7 +80,7 @@ if (Test-Path "..\scripts\node_v1_router.py") {
     $addDataFlags += " --add-data `"..\scripts\node_v1_router.py;scripts`""
 }
 
-$trayFlags = "--collect-submodules pystray --hidden-import pystray._win32 --hidden-import PIL.Image --hidden-import PIL.ImageDraw"
+$trayFlags = "--paths .. --collect-submodules pystray --hidden-import pystray._win32 --hidden-import PIL.Image --hidden-import PIL.ImageDraw --hidden-import smtplib --hidden-import email.message --hidden-import ssl --hidden-import http.client"
 $cmd = "python -m PyInstaller --onefile --windowed --name `"$EXE_NAME`" $iconFlag $trayFlags $addDataFlags hyperspace-installer.pyw"
 Write-Host "      > $cmd" -ForegroundColor DarkGray
 Invoke-Expression $cmd

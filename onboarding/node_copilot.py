@@ -7,14 +7,12 @@ import os
 import platform
 import re
 import shutil
-import smtplib
 import socket
 import subprocess
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from email.message import EmailMessage
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -594,6 +592,11 @@ def _send_ticket_smtp(
     host = (os.getenv("SUPPORT_SMTP_HOST") or os.getenv("SMTP_HOST") or "").strip()
     if not host:
         return False, "smtp_not_configured"
+    try:
+        import smtplib
+        from email.message import EmailMessage
+    except Exception as exc:
+        return False, f"smtp_module_unavailable: {exc}"
     port = int(os.getenv("SUPPORT_SMTP_PORT") or os.getenv("SMTP_PORT") or "587")
     user = (os.getenv("SUPPORT_SMTP_USER") or os.getenv("SMTP_USER") or "").strip()
     password = (os.getenv("SUPPORT_SMTP_PASS") or os.getenv("SMTP_PASS") or "").strip()
