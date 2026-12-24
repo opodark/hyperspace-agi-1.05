@@ -236,6 +236,8 @@ def _make_onboarding_handler():
                     diag,
                     DATA_ROOT,
                     category=str(body.get("category") or "setup"),
+                    reply_email=str(body.get("reply_email") or ""),
+                    include_diagnostics=bool(body.get("include_diagnostics", True)),
                 )
                 self._send_json(200, res)
                 return
@@ -295,14 +297,15 @@ def _make_onboarding_handler():
 
 
 class HyperSpaceNodeApp(ctk.CTk):
-    def __init__(self) -> None:
+    def __init__(self, *, start_in_tray: bool = False) -> None:
         super().__init__()
         ctk.set_appearance_mode("dark")
-        self.title("HyperSpace Node v1.06 — Monitor Taskbar & Router")
-        self.geometry("700x520")
-        self.minsize(640, 480)
+        self.title("HyperSpace Node v1.06 — Portable System Tray")
+        self.geometry("700x535")
+        self.minsize(640, 490)
         self.configure(fg_color=BG)
 
+        self._start_in_tray = start_in_tray
         self._onboarding_srv: _ThreadedServer | None = None
         self._router_srv: _ThreadedServer | None = None
         self._tray_icon: Any = None
@@ -316,8 +319,10 @@ class HyperSpaceNodeApp(ctk.CTk):
 
         self._build_ui()
         self.protocol("WM_DELETE_WINDOW", self._on_window_close_btn)
+        self._start_tray_icon()
+        if self._start_in_tray and self._tray_icon is not None:
+            self.withdraw()
         threading.Thread(target=self._boot_services, daemon=True).start()
-        threading.Thread(target=self._start_tray_icon, daemon=True).start()
 
     def _build_ui(self) -> None:
         hdr = ctk.CTkFrame(self, fg_color=PANEL, corner_radius=12, border_width=1, border_color=LINE)
@@ -326,7 +331,7 @@ class HyperSpaceNodeApp(ctk.CTk):
             hdr, text="⬡  HyperSpace Node v1.06", font=("Segoe UI", 19, "bold"), text_color=ACC
         ).pack(anchor="w", padx=16, pady=(12, 2))
         ctk.CTkLabel(
-            hdr, text="Taskbar Monitor · Risorse, Porte & Nodi Mesh · Dynamic /v1 Router",
+            hdr, text="Portatile (Zero Installazione) · System Tray · Risorse, Porte & Nodi Mesh",
             font=("Segoe UI", 12), text_color=MUTE,
         ).pack(anchor="w", padx=16, pady=(0, 12))
 
@@ -338,6 +343,9 @@ class HyperSpaceNodeApp(ctk.CTk):
 
         self.lbl_res = ctk.CTkLabel(card, text="Risorse : rilevamento CPU / RAM / GPU / Disco...", font=("Consolas", 12), text_color=ACC, justify="left")
         self.lbl_res.pack(anchor="w", padx=16, pady=(4, 6))
+
+        self.lbl_tray = ctk.CTkLabel(card, text="• System Tray    : inizializzazione icona...", font=("Consolas", 11), text_color=MUTE)
+        self.lbl_tray.pack(anchor="w", padx=16, pady=2)
 
         self.lbl_onb = ctk.CTkLabel(card, text=f"• Onboarding Web : http://127.0.0.1:{ONBOARDING_PORT}", font=("Consolas", 11), text_color=MUTE)
         self.lbl_onb.pack(anchor="w", padx=16, pady=2)
@@ -363,7 +371,7 @@ class HyperSpaceNodeApp(ctk.CTk):
             text_color=INK, height=36, width=96, command=self._refresh_telemetry,
         ).pack(side="left", padx=(0, 6))
         ctk.CTkButton(
-            btns, text="⬡ Riduci in Taskbar", fg_color=PANEL, border_width=1, border_color=LINE,
+            btns, text="⬡ Riduci in System Tray", fg_color=PANEL, border_width=1, border_color=LINE,
             text_color=INK, height=36, command=self._hide_to_tray,
         ).pack(side="left", padx=(0, 6))
         ctk.CTkButton(
@@ -373,6 +381,7 @@ class HyperSpaceNodeApp(ctk.CTk):
 
     def _start_tray_icon(self) -> None:
         if _pystray is None:
+            self.lbl_tray.configure(text="⚠ System Tray    : modulo pystray non presente", text_color="#f59e0b")
             return
         pystray = _pystray
 
@@ -424,9 +433,14 @@ class HyperSpaceNodeApp(ctk.CTk):
                 pystray.MenuItem("Esci completamente", _exit),
             )
             self._tray_icon = pystray.Icon("HyperSpaceNode", img, "HyperSpace v1.06", menu)
-            self._tray_icon.run()
-        except Exception:
+            if hasattr(self._tray_icon, "run_detached"):
+                self._tray_icon.run_detached()
+            else:
+                threading.Thread(target=self._tray_icon.run, daemon=True).start()
+            self.lbl_tray.configure(text="✓ System Tray    : icona attiva nell'area di notifica (chiudi finestra per ridurre)", text_color=ACC)
+        except Exception as exc:
             self._tray_icon = None
+            self.lbl_tray.configure(text=f"⚠ System Tray    : non avviata ({exc})", text_color="#f59e0b")
 
     def _hide_to_tray(self) -> None:
         if self._tray_icon is not None:
@@ -476,8 +490,9 @@ class HyperSpaceNodeApp(ctk.CTk):
 
         # 3. Initial telemetry + background loop (8s refresh for taskbar monitor)
         self._refresh_telemetry()
-        time.sleep(0.5)
-        webbrowser.open(f"http://127.0.0.1:{ONBOARDING_PORT}")
+        if not self._start_in_tray:
+            time.sleep(0.5)
+            webbrowser.open(f"http://127.0.0.1:{ONBOARDING_PORT}")
 
         while not self._stop_event.wait(8.0):
             try:
@@ -554,7 +569,8 @@ class HyperSpaceNodeApp(ctk.CTk):
 
 
 def main() -> int:
-    app = HyperSpaceNodeApp()
+    start_in_tray = ("--tray" in sys.argv) or ("--minimized" in sys.argv)
+    app = HyperSpaceNodeApp(start_in_tray=start_in_tray)
     app.mainloop()
     return 0
 

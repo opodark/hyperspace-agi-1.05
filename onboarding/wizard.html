@@ -252,6 +252,32 @@
   .status-line { font-size: 0.74rem; color: var(--muted); min-height: 1.1em; }
   .status-line.ok { color: #86efac; }
   .status-line.warn { color: #fde68a; }
+
+  /* ── MESSAGEBOX MODAL TICKET ── */
+  .modal-backdrop {
+    display: none; position: fixed; inset: 0; z-index: 50;
+    background: rgba(4,6,9,0.78); backdrop-filter: blur(5px);
+    align-items: center; justify-content: center; padding: 18px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-box {
+    width: 100%; max-width: 540px; background: var(--surface);
+    border: 1px solid #30353E; border-radius: 15px; padding: 18px;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.65);
+    display: flex; flex-direction: column; gap: 11px;
+  }
+  .modal-box textarea {
+    width: 100%; min-height: 105px; resize: vertical;
+    background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text); border-radius: 8px; padding: 9px 10px;
+    font-size: 0.84rem; font-family: inherit;
+  }
+  .modal-box textarea:focus { outline: none; border-color: var(--accent); }
+  .modal-result {
+    display: none; padding: 10px 12px; border-radius: 9px;
+    background: var(--surface2); border: 1px solid var(--border);
+    font-size: 0.8rem; line-height: 1.45;
+  }
 </style>
 </head>
 <body>
@@ -472,6 +498,55 @@
     </aside>
   </div>
 </main>
+
+<!-- MESSAGEBOX TICKET ASSISTENZA -->
+<div class="modal-backdrop" id="ticket-modal" onclick="if(event.target===this) closeTicketModal()">
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="ticket-modal-title">
+    <div class="card-head" style="margin-bottom:0;">
+      <div>
+        <div class="card-title" id="ticket-modal-title">🎫 Apri Ticket Assistenza</div>
+        <div class="sub">Destinatario: <b style="color:var(--accent)">info@zerozerocomputer.it</b></div>
+      </div>
+      <button class="btn btn-ghost btn-xs" onclick="closeTicketModal()">✕</button>
+    </div>
+
+    <div class="field">
+      <label>Oggetto / Problema</label>
+      <input type="text" id="tk-summary" placeholder="es. Ollama non risponde su :11434 oppure errore GPU">
+    </div>
+    <div class="form-grid">
+      <div class="field">
+        <label>La tua email (per risposta)</label>
+        <input type="text" id="tk-email" placeholder="nome@esempio.it">
+      </div>
+      <div class="field">
+        <label>Categoria</label>
+        <select id="tk-category">
+          <option value="setup">Setup &amp; Installazione</option>
+          <option value="mesh">Rete / Tailscale / Mesh</option>
+          <option value="gpu">GPU &amp; Modelli AI</option>
+          <option value="office">Office &amp; Connettori</option>
+          <option value="altro">Altro</option>
+        </select>
+      </div>
+    </div>
+    <div class="field">
+      <label>Dettagli</label>
+      <textarea id="tk-details" placeholder="Descrivi cosa stavi facendo e l'eventuale messaggio di errore..."></textarea>
+    </div>
+    <label class="check-inline">
+      <input type="checkbox" id="tk-diag" checked>
+      <span>Allega diagnostica hardware e porte attive (redatta, zero segreti/token)</span>
+    </label>
+
+    <div class="modal-result" id="tk-result"></div>
+
+    <div class="action-row" style="justify-content:flex-end;margin-top:2px;">
+      <button class="btn btn-ghost btn-xs" onclick="closeTicketModal()">Chiudi</button>
+      <button class="btn btn-primary" id="btn-send-ticket" onclick="submitTicketModal()">✉ Invia a info@zerozerocomputer.it</button>
+    </div>
+  </div>
+</div>
 
 <script>
 const chatHistory = [];
@@ -1071,22 +1146,88 @@ async function sendChat() {
   }
 }
 
-async function openTicket() {
-  const summary = prompt('Titolo breve del problema (es. Unsloth non risponde su 8889):');
-  if (!summary) return;
+let lastTicketEmailBody = '';
+
+function openTicket() {
+  document.getElementById('tk-result').style.display = 'none';
+  document.getElementById('ticket-modal').classList.add('open');
+  setTimeout(() => document.getElementById('tk-summary').focus(), 40);
+}
+
+function closeTicketModal() {
+  document.getElementById('ticket-modal').classList.remove('open');
+}
+
+function copyTicketBody() {
+  if (!lastTicketEmailBody) return;
+  navigator.clipboard.writeText(lastTicketEmailBody).then(() => {
+    document.getElementById('ticket-status').textContent = '✓ Testo ticket copiato negli appunti.';
+  }).catch(() => {});
+}
+
+async function submitTicketModal() {
+  const summary = document.getElementById('tk-summary').value.trim();
+  const replyEmail = document.getElementById('tk-email').value.trim();
+  const category = document.getElementById('tk-category').value;
+  const detailsRaw = document.getElementById('tk-details').value.trim();
+  const includeDiag = document.getElementById('tk-diag').checked;
+  const box = document.getElementById('tk-result');
+  const btn = document.getElementById('btn-send-ticket');
   const st = document.getElementById('ticket-status');
-  st.textContent = 'Salvataggio ticket in corso...';
+
+  if (!summary) {
+    box.style.display = 'block';
+    box.style.borderColor = 'rgba(245,158,11,0.5)';
+    box.textContent = 'Inserisci almeno un breve oggetto del problema.';
+    return;
+  }
+
+  btn.disabled = true;
+  box.style.display = 'block';
+  box.style.borderColor = 'var(--border)';
+  box.textContent = 'Preparazione e invio ticket a info@zerozerocomputer.it...';
+
+  const details = detailsRaw + (chatHistory.length ? ('\n\n--- Ultimi messaggi Copilot ---\n' + chatHistory.slice(-6).join('\n')) : '');
+
   try {
     const r = await fetch('/api/copilot/ticket', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ summary, details: chatHistory.slice(-10).join('\n'), category: 'setup' }),
+      body: JSON.stringify({
+        summary,
+        details,
+        category,
+        reply_email: replyEmail,
+        include_diagnostics: includeDiag,
+      }),
     });
     const data = await r.json();
-    st.textContent = `✓ Ticket ${data.ticket_id} salvato (diagnostica redatta allegata)`;
-    addBubble('bot', `Ho creato il ticket ${data.ticket_id} con hardware, porte attive e ultimi log redatti.`, 'ticket');
+    lastTicketEmailBody = data.email_body || '';
+
+    if (data.email_sent) {
+      box.style.borderColor = 'rgba(34,197,94,0.5)';
+      box.innerHTML = `<b>✓ Ticket ${data.ticket_id} inviato via email a ${data.email_to}!</b><br>Copia locale salvata con diagnostica redatta.`;
+      st.textContent = `✓ Ticket ${data.ticket_id} inviato a ${data.email_to}`;
+    } else {
+      box.style.borderColor = 'rgba(198,244,50,0.45)';
+      box.innerHTML =
+        `<b>✓ Ticket ${data.ticket_id} creato!</b><br>` +
+        `${data.email_note || ''}<br>` +
+        `<div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:8px;">` +
+        `<a class="btn btn-primary btn-xs" href="${data.mailto_url}">✉ Apri Email verso ${data.email_to}</a>` +
+        `<button class="btn btn-ghost btn-xs" onclick="copyTicketBody()">📋 Copia testo email</button>` +
+        `</div>`;
+      st.textContent = `✓ Ticket ${data.ticket_id} pronto per invio a ${data.email_to}`;
+      if (data.mailto_url) {
+        window.location.href = data.mailto_url;
+      }
+    }
+    addBubble('bot', `Ticket ${data.ticket_id} pronto per ${data.email_to} (${data.email_sent ? 'inviato via SMTP' : 'aperto nel client email'}).`, 'ticket');
   } catch (e) {
-    st.textContent = 'Errore ticket: ' + e;
+    box.style.borderColor = 'rgba(255,92,92,0.5)';
+    box.textContent = 'Errore creazione ticket: ' + e;
+  } finally {
+    btn.disabled = false;
   }
 }
 

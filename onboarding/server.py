@@ -111,6 +111,8 @@ class CopilotTicketRequest(BaseModel):
     summary: str
     details: str = ""
     category: str = "setup"
+    reply_email: str = ""
+    include_diagnostics: bool = True
 
 
 class CoreConfigureRequest(BaseModel):
@@ -357,7 +359,15 @@ def copilot_chat(body: CopilotChatRequest):
 def copilot_ticket(body: CopilotTicketRequest):
     repo_root = Path(_HERE).resolve().parent
     diag = collect_diagnostics(repo_root)
-    return create_support_ticket(body.summary, body.details, diag, repo_root, category=body.category)
+    return create_support_ticket(
+        body.summary,
+        body.details,
+        diag,
+        repo_root,
+        category=body.category,
+        reply_email=body.reply_email,
+        include_diagnostics=body.include_diagnostics,
+    )
 
 
 @app.get("/api/copilot/tickets")

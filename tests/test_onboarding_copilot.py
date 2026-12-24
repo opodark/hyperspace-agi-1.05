@@ -65,9 +65,13 @@ def test_create_support_ticket_redacts_secrets(tmp_path: Path):
         {"hardware": {"os": "Darwin"}, "log_tails": {}},
         tmp_path,
         category="network",
+        reply_email="utente@example.com",
     )
     assert res["ok"] is True
     assert res["ticket_id"].startswith("HS-")
+    assert res["email_to"] == "info@zerozerocomputer.it"
+    assert "mailto:info%40zerozerocomputer.it" in res["mailto_url"]
+    assert "secret_token_value_12345" not in res["email_body"]
     ticket_path = Path(res["path"])
     assert ticket_path.exists()
     raw = ticket_path.read_text(encoding="utf-8")

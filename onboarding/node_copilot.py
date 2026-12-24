@@ -7,13 +7,18 @@ import os
 import platform
 import re
 import shutil
+import smtplib
 import socket
 import subprocess
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
+from email.message import EmailMessage
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+
+SUPPORT_EMAIL_DEFAULT = "info@zerozerocomputer.it"
 
 _SECRET_LINE_RE = re.compile(
     r"(?im)^(\s*[A-Z0-9_]*(?:TOKEN|SECRET|KEY|PASSWORD|PASS|AUTH|CREDENTIAL|COOKIE)[A-Z0-9_]*\s*=\s*).+$"
@@ -578,6 +583,52 @@ def ask_copilot(
     return {"ok": True, "source": "deterministic-fallback", "model": "rule-based", "answer": "\n".join(lines)}
 
 
+def _send_ticket_smtp(
+    to_addr: str,
+    subject: str,
+    body_text: str,
+    *,
+    reply_to: str = "",
+) -> Tuple[bool, str]:
+    """Send support ticket email via SMTP if configured in environment (never logs secrets)."""
+    host = (os.getenv("SUPPORT_SMTP_HOST") or os.getenv("SMTP_HOST") or "").strip()
+    if not host:
+        return False, "smtp_not_configured"
+    port = int(os.getenv("SUPPORT_SMTP_PORT") or os.getenv("SMTP_PORT") or "587")
+    user = (os.getenv("SUPPORT_SMTP_USER") or os.getenv("SMTP_USER") or "").strip()
+    password = (os.getenv("SUPPORT_SMTP_PASS") or os.getenv("SMTP_PASS") or "").strip()
+    from_addr = (os.getenv("SUPPORT_SMTP_FROM") or os.getenv("SMTP_FROM") or user or to_addr).strip()
+
+    msg = EmailMessage()
+    msg["Subject"] = subject
+    msg["From"] = from_addr
+    msg["To"] = to_addr
+    if reply_to:
+        msg["Reply-To"] = reply_to
+    msg.set_content(body_text)
+
+    try:
+        if port == 465:
+            with smtplib.SMTP_SSL(host, port, timeout=12.0) as smtp:
+                if user and password:
+                    smtp.login(user, password)
+                smtp.send_message(msg)
+        else:
+            with smtplib.SMTP(host, port, timeout=12.0) as smtp:
+                smtp.ehlo()
+                try:
+                    smtp.starttls()
+                    smtp.ehlo()
+                except smtplib.SMTPException:
+                    pass
+                if user and password:
+                    smtp.login(user, password)
+                smtp.send_message(msg)
+        return True, "sent"
+    except Exception as exc:
+        return False, redact_secrets(str(exc))
+
+
 def create_support_ticket(
     summary: str,
     details: str,
@@ -585,23 +636,78 @@ def create_support_ticket(
     repo_root: Path,
     *,
     category: str = "setup",
+    reply_email: str = "",
+    include_diagnostics: bool = True,
 ) -> Dict[str, Any]:
-    """Persist a structured support ticket with redacted diagnostics attached."""
+    """Persist a structured support ticket with redacted diagnostics and email to info@zerozerocomputer.it."""
     tickets_dir = repo_root / "data" / "tickets"
     tickets_dir.mkdir(parents=True, exist_ok=True)
     ts = time.strftime("%Y%m%d-%H%M%S", time.gmtime())
     ticket_id = f"HS-{ts}"
     safe_summary = redact_secrets(summary.strip())[:180] or "Richiesta assistenza setup"
     safe_details = redact_secrets(details.strip())[:4000]
+    safe_reply = redact_secrets(reply_email.strip())[:120]
+    to_email = (os.getenv("HYPERSPACE_SUPPORT_EMAIL") or SUPPORT_EMAIL_DEFAULT).strip()
+
+    attached_diag = diagnostics if include_diagnostics else {}
     ticket = {
         "ticket_id": ticket_id,
         "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "status": "open",
         "category": (category or "setup").strip().lower()[:40],
+        "email_to": to_email,
+        "reply_email": safe_reply,
         "summary": safe_summary,
         "details": safe_details,
-        "diagnostics": diagnostics,
+        "diagnostics": attached_diag,
     }
     out_path = tickets_dir / f"{ticket_id}.json"
     out_path.write_text(json.dumps(ticket, indent=2, ensure_ascii=False), encoding="utf-8")
-    return {"ok": True, "ticket_id": ticket_id, "path": str(out_path), "ticket": ticket}
+
+    hw = (diagnostics.get("hardware") or {}) if include_diagnostics else {}
+    rt = (diagnostics.get("runtimes") or {}) if include_diagnostics else {}
+    active_ports = rt.get("known_active_ports") or {}
+    subject = f"[HyperSpace Ticket {ticket_id}] {safe_summary}"
+    body_lines = [
+        f"Ticket ID: {ticket_id}",
+        f"Categoria: {ticket['category']}",
+        f"Email utente: {safe_reply or '(non indicata)'}",
+        "",
+        "Descrizione:",
+        safe_details or "(nessun dettaglio aggiuntivo)",
+    ]
+    if include_diagnostics:
+        body_lines.extend([
+            "",
+            "--- Diagnostica Nodo (redatta, zero segreti) ---",
+            f"OS/Arch: {hw.get('os', '?')} ({hw.get('arch', '?')})",
+            f"RAM/CPU: {hw.get('ram_total_gb', 0)} GB · {hw.get('cpu_cores', 0)} core",
+            f"GPU: {hw.get('gpu_name', '?')} ({hw.get('gpu_backend', '?')})",
+            f"Disco libero: {hw.get('disk_free_gb', 0)} GB",
+            f"Porte AI attive: {json.dumps(active_ports, ensure_ascii=False)}",
+        ])
+    email_body = "\n".join(body_lines)
+
+    sent_ok, smtp_msg = _send_ticket_smtp(to_email, subject, email_body, reply_to=safe_reply)
+    mailto_url = (
+        f"mailto:{urllib.parse.quote(to_email)}"
+        f"?subject={urllib.parse.quote(subject)}"
+        f"&body={urllib.parse.quote(email_body[:1600])}"
+    )
+
+    return {
+        "ok": True,
+        "ticket_id": ticket_id,
+        "path": str(out_path),
+        "email_to": to_email,
+        "email_sent": sent_ok,
+        "email_method": "smtp" if sent_ok else "mailto_fallback",
+        "email_note": "Email inviata via SMTP." if sent_ok else (
+            "Client email pronto per inviare a info@zerozerocomputer.it (SMTP locale non configurato)."
+            if smtp_msg == "smtp_not_configured"
+            else f"Invio SMTP fallito ({smtp_msg}): usa il client email precompilato."
+        ),
+        "mailto_url": mailto_url,
+        "email_body": email_body,
+        "ticket": ticket,
+    }
