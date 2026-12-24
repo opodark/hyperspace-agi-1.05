@@ -112,6 +112,15 @@ def probe_hardware() -> Dict[str, Any]:
         if rc_ts == 0 and ts_out:
             tailscale_ip = ts_out.splitlines()[0].strip()
 
+    disk_free_gb = 0.0
+    disk_total_gb = 0.0
+    try:
+        du = shutil.disk_usage(Path.home())
+        disk_total_gb = round(du.total / (1024 ** 3), 1)
+        disk_free_gb = round(du.free / (1024 ** 3), 1)
+    except OSError:
+        pass
+
     return {
         "os": sys_name,
         "arch": arch,
@@ -123,6 +132,43 @@ def probe_hardware() -> Dict[str, Any]:
         "vram_gb": vram_gb,
         "unified_memory": unified_memory,
         "tailscale_ip": tailscale_ip,
+        "disk_free_gb": disk_free_gb,
+        "disk_total_gb": disk_total_gb,
+    }
+
+
+def probe_preflight(hw: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Check practical installation prerequisites (disk space, GPU drivers, CLI toolchains)."""
+    hw_data = hw if hw is not None else probe_hardware()
+    sys_name = str(hw_data.get("os") or platform.system())
+    disk_free = float(hw_data.get("disk_free_gb") or 0.0)
+
+    cuda_driver = ""
+    if shutil.which("nvidia-smi"):
+        rc_drv, drv_out = _run_cmd(
+            ["nvidia-smi", "--query-gpu=driver_version", "--format=csv,noheader"], timeout=3.0
+        )
+        if rc_drv == 0 and drv_out:
+            cuda_driver = drv_out.splitlines()[0].strip()
+
+    xcode_clt = True
+    if sys_name == "Darwin":
+        rc_xc, _ = _run_cmd(["xcode-select", "-p"], timeout=3.0)
+        xcode_clt = rc_xc == 0
+
+    return {
+        "disk_free_gb": disk_free,
+        "disk_ok": disk_free >= 8.0,
+        "disk_warn": disk_free < 8.0,
+        "python": bool(shutil.which("python3") or shutil.which("python")),
+        "git": bool(shutil.which("git")),
+        "node": bool(shutil.which("node")),
+        "npm": bool(shutil.which("npm")),
+        "uv": bool(shutil.which("uv")),
+        "ffmpeg": bool(shutil.which("ffmpeg")),
+        "cuda_driver": cuda_driver,
+        "xcode_clt": xcode_clt,
+        "tailscale": bool(shutil.which("tailscale")),
     }
 
 
@@ -320,14 +366,18 @@ def recommend_profile(hw: Dict[str, Any]) -> Dict[str, Any]:
 
     if ram >= 8.0:
         copilot_micro_model = "Gemma 4 E2B Q4_K_M (~3.2 GB, italiano top + legge screenshot errori)"
+        ollama_pull_tag = "gemma4:e2b"
     elif ram >= 6.0:
         copilot_micro_model = "Qwen3-1.7B Q4_K_M (~1.1 GB, veloce + JSON ticket solido)"
+        ollama_pull_tag = "qwen3:1.7b"
     else:
         copilot_micro_model = "Gemma-3-1B-it Q4_K_M (~750 MB, ultra-leggero CPU-only)"
+        ollama_pull_tag = "gemma3:1b"
 
     return {
         "tier": tier,
         "copilot_micro_model": copilot_micro_model,
+        "ollama_pull_tag": ollama_pull_tag,
         "recommended_models": recommended_models,
         "note": note,
     }

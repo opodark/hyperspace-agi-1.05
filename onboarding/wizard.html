@@ -3,160 +3,255 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>HyperSpace Node v1.06 — Setup &amp; Copilot</title>
+<title>HyperSpace Node v1.06 — Core, Setup Copilot &amp; Catalogo</title>
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
   :root {
-    --bg: #090a0e;
-    --surface: #12141c;
-    --surface2: #191c26;
-    --border: rgba(255,255,255,0.08);
-    --text: #eef0f6;
-    --muted: #8f96ad;
-    --accent: #00d49a;
-    --accent2: #38bdf8;
-    --warn: #f59e0b;
-    --danger: #ff4757;
+    --bg: #07080A;
+    --surface: #0E1013;
+    --surface2: #15181E;
+    --border: #23262B;
+    --text: #E8EAE3;
+    --muted: #9EA39A;
+    --accent: #C6F432;
+    --accent2: #38BDF8;
+    --ok: #22C55E;
+    --warn: #F59E0B;
+    --danger: #FF5C5C;
   }
   body {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    background: radial-gradient(circle at 18% 0%, #141a2b 0%, var(--bg) 58%);
+    background: radial-gradient(circle at 14% 0%, #12171D 0%, var(--bg) 56%);
     color: var(--text);
     min-height: 100dvh;
-    line-height: 1.5;
+    line-height: 1.46;
   }
   header {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 16px 28px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    padding: 13px 22px;
     border-bottom: 1px solid var(--border);
     backdrop-filter: blur(8px);
-    background: rgba(9,10,14,0.75);
-    position: sticky; top: 0; z-index: 10;
+    background: rgba(7,8,10,0.88);
+    position: sticky; top: 0; z-index: 20;
   }
-  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.05rem; letter-spacing: 0.02em; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1rem; letter-spacing: 0.01em; }
   .pill {
     display: inline-flex; align-items: center; gap: 6px;
-    font-size: 0.76rem; font-weight: 600;
-    padding: 4px 10px; border-radius: 999px;
-    border: 1px solid rgba(0,212,154,0.35);
-    background: rgba(0,212,154,0.12); color: var(--accent);
+    font-size: 0.72rem; font-weight: 600;
+    padding: 3px 9px; border-radius: 999px;
+    border: 1px solid rgba(198,244,50,0.35);
+    background: rgba(198,244,50,0.1); color: var(--accent);
   }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
-  .wrap { max-width: 1120px; margin: 0 auto; padding: 28px 22px 60px; }
-  .hero { margin-bottom: 22px; }
-  .hero h1 { font-size: 1.75rem; font-weight: 700; margin-bottom: 6px; }
-  .hero p { color: var(--muted); font-size: 0.95rem; }
+  .pill.ok { border-color: rgba(34,197,94,0.4); background: rgba(34,197,94,0.12); color: #86efac; }
+  .pill.warn { border-color: rgba(245,158,11,0.45); background: rgba(245,158,11,0.12); color: #fde68a; }
+  .pill.danger { border-color: rgba(255,92,92,0.45); background: rgba(255,92,92,0.12); color: #fca5a5; }
+  .pill.mute { border-color: var(--border); background: var(--surface2); color: var(--muted); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+
+  .wrap { max-width: 1520px; margin: 0 auto; padding: 20px 18px 46px; }
+  .hero { margin-bottom: 14px; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+  .hero h1 { font-size: 1.52rem; font-weight: 700; margin-bottom: 3px; }
+  .hero p { color: var(--muted); font-size: 0.88rem; max-width: 860px; }
+
+  .live-bar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 10px 14px; margin-bottom: 16px; border-radius: 12px;
+    background: var(--surface); border: 1px solid var(--border); font-size: 0.78rem;
+  }
+  .live-metrics { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .live-pill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
+    border-radius: 9px; background: var(--surface2); border: 1px solid var(--border);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.74rem;
+  }
+  .live-pill b { color: var(--accent); font-weight: 700; }
 
   .grid {
     display: grid;
-    grid-template-columns: 1.05fr 1fr;
-    gap: 20px;
+    grid-template-columns: 1.06fr 0.94fr 405px;
+    gap: 16px;
     align-items: start;
   }
-  @media (max-width: 880px) { .grid { grid-template-columns: 1fr; } }
+  @media (max-width: 1240px) {
+    .grid { grid-template-columns: 1fr 1fr; }
+    .side-rail { grid-column: 1 / -1; position: static !important; max-height: none !important; }
+  }
+  @media (max-width: 820px) {
+    .grid { grid-template-columns: 1fr; }
+  }
 
   .card {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 16px;
-    padding: 20px;
-    box-shadow: 0 14px 36px rgba(0,0,0,0.35);
+    border-radius: 14px;
+    padding: 16px;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.35);
   }
-  .card + .card { margin-top: 16px; }
-  .card-head {
-    display: flex; justify-content: space-between; align-items: center;
-    margin-bottom: 14px; gap: 10px;
-  }
-  .card-title { font-size: 0.98rem; font-weight: 700; color: var(--text); }
-  .sub { font-size: 0.78rem; color: var(--muted); }
+  .card + .card { margin-top: 13px; }
+  .card-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; gap: 8px; }
+  .card-title { font-size: 0.94rem; font-weight: 700; color: var(--text); }
+  .sub { font-size: 0.76rem; color: var(--muted); }
 
-  .stats {
-    display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;
-  }
-  .stat {
-    background: var(--surface2); border: 1px solid var(--border);
-    border-radius: 12px; padding: 12px;
-  }
-  .stat .k { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
-  .stat .v { font-size: 0.98rem; font-weight: 700; margin-top: 3px; word-break: break-word; }
+  .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .stat { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; }
+  .stat .k { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+  .stat .v { font-size: 0.88rem; font-weight: 600; margin-top: 2px; word-break: break-word; }
 
+  .preflight-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
   .advisor-box {
-    margin-top: 12px; padding: 12px 14px; border-radius: 12px;
+    margin-top: 10px; padding: 11px 12px; border-radius: 10px;
     background: rgba(56,189,248,0.08); border: 1px solid rgba(56,189,248,0.28);
-    font-size: 0.85rem;
+    font-size: 0.81rem;
   }
   .advisor-box b { color: var(--accent2); }
-
-  .svc-grid {
-    display: flex; flex-wrap: wrap; gap: 8px;
+  .pull-row { display: flex; align-items: center; gap: 8px; margin-top: 9px; flex-wrap: wrap; }
+  .progress-wrap {
+    display: none; width: 100%; height: 7px; background: var(--bg);
+    border: 1px solid var(--border); border-radius: 999px; overflow: hidden; margin-top: 7px;
   }
-  .svc-chip {
-    display: inline-flex; align-items: center; gap: 7px;
-    padding: 7px 11px; border-radius: 10px; font-size: 0.8rem;
+  .progress-bar { height: 100%; width: 0%; background: var(--accent); transition: width 0.2s; }
+
+  .core-list, .e2e-list { display: flex; flex-direction: column; gap: 7px; }
+  .core-item {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    padding: 9px 11px; border-radius: 10px;
     background: var(--surface2); border: 1px solid var(--border);
   }
-  .svc-chip.on { border-color: rgba(0,212,154,0.45); background: rgba(0,212,154,0.1); color: #eafff9; }
-  .svc-chip.off { color: var(--muted); opacity: 0.65; }
-  .svc-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+  .core-name { font-size: 0.84rem; font-weight: 700; }
+  .core-meta { font-size: 0.72rem; color: var(--muted); margin-top: 1px; word-break: break-all; }
+  .action-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-top: 10px; }
+  .check-inline { display: inline-flex; align-items: center; gap: 6px; font-size: 0.77rem; color: var(--muted); cursor: pointer; }
+  .check-inline input { accent-color: var(--accent); cursor: pointer; }
+
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  @media (max-width: 600px) { .form-grid { grid-template-columns: 1fr; } }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  input[type=text], input[type=search], select {
+    width: 100%; background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text); border-radius: 8px; padding: 8px 10px;
+    font-size: 0.84rem; font-family: inherit;
+  }
+  input[type=text]:focus, input[type=search]:focus, select:focus { outline: none; border-color: var(--accent); }
+
+  .svc-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+  .svc-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 9px; border-radius: 8px; font-size: 0.76rem;
+    background: var(--surface2); border: 1px solid var(--border);
+  }
+  .svc-chip.on { border-color: rgba(198,244,50,0.45); background: rgba(198,244,50,0.09); color: var(--text); }
+  .svc-chip.off { color: var(--muted); opacity: 0.7; }
+  .svc-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
   .svc-chip.on .svc-dot { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
 
-  .chat-card { display: flex; flex-direction: column; height: 520px; }
+  .ports-list {
+    margin-top: 9px; max-height: 115px; overflow-y: auto;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.72rem; color: var(--muted);
+    background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 8px;
+  }
+  .quick-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+
+  .chat-card { display: flex; flex-direction: column; height: 680px; }
   .chat-log {
     flex: 1; overflow-y: auto;
     background: var(--bg); border: 1px solid var(--border);
-    border-radius: 12px; padding: 14px;
-    display: flex; flex-direction: column; gap: 10px;
-    font-size: 0.88rem;
+    border-radius: 10px; padding: 12px;
+    display: flex; flex-direction: column; gap: 9px;
+    font-size: 0.85rem;
   }
-  .bubble {
-    padding: 9px 13px; border-radius: 12px; max-width: 90%;
-    white-space: pre-wrap; word-break: break-word;
-  }
-  .bubble.user {
-    align-self: flex-end;
-    background: rgba(0,212,154,0.16); border: 1px solid rgba(0,212,154,0.38);
-  }
-  .bubble.bot {
-    align-self: flex-start;
-    background: var(--surface2); border: 1px solid var(--border);
-  }
-  .bubble .meta { font-size: 0.7rem; color: var(--muted); margin-bottom: 3px; }
+  .bubble { padding: 9px 12px; border-radius: 11px; max-width: 92%; white-space: pre-wrap; word-break: break-word; }
+  .bubble.user { align-self: flex-end; background: rgba(198,244,50,0.12); border: 1px solid rgba(198,244,50,0.35); }
+  .bubble.bot { align-self: flex-start; background: var(--surface2); border: 1px solid var(--border); }
+  .bubble .meta { font-size: 0.68rem; color: var(--muted); margin-bottom: 3px; }
   .chat-input-row { display: flex; gap: 8px; margin-top: 10px; }
-  input[type=text] {
-    flex: 1; background: var(--surface2); border: 1px solid var(--border);
-    color: var(--text); border-radius: 10px; padding: 10px 12px;
-    font-size: 0.9rem; font-family: inherit;
-  }
-  input[type=text]:focus { outline: none; border-color: var(--accent); }
 
   .btn {
-    display: inline-flex; align-items: center; gap: 6px;
-    padding: 8px 14px; border-radius: 9px; font-size: 0.84rem;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    padding: 7px 12px; border-radius: 8px; font-size: 0.79rem;
     font-weight: 600; cursor: pointer; border: none; text-decoration: none;
-    transition: all 0.15s; font-family: inherit;
+    transition: all 0.14s; font-family: inherit;
   }
-  .btn-primary { background: var(--accent); color: #09120e; }
-  .btn-primary:hover { filter: brightness(1.08); }
+  .btn-xs { padding: 5px 9px; font-size: 0.73rem; border-radius: 7px; }
+  .btn-primary { background: var(--accent); color: #07080A; }
+  .btn-primary:hover { filter: brightness(1.07); }
+  .btn-primary:disabled { opacity: 0.55; cursor: wait; }
   .btn-ghost { background: transparent; color: var(--text); border: 1px solid var(--border); }
   .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
 
-  .quick-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-  .ports-list {
-    margin-top: 10px; max-height: 150px; overflow-y: auto;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 0.76rem; color: var(--muted);
-    background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px;
-  }
   .ticket-row {
     display: flex; justify-content: space-between; align-items: center;
     margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border);
     gap: 8px; flex-wrap: wrap;
   }
   .warn-banner {
-    display: none; margin-top: 10px; padding: 9px 12px; border-radius: 10px;
+    display: none; margin-top: 9px; padding: 8px 10px; border-radius: 9px;
     background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.4);
-    color: #fde68a; font-size: 0.82rem;
+    color: #fde68a; font-size: 0.79rem;
   }
+
+  /* ── BANNER LATERALE SCORREVOLE ── */
+  .side-rail {
+    position: sticky; top: 72px;
+    max-height: calc(100dvh - 88px);
+    display: flex; flex-direction: column; overflow: hidden; padding: 15px;
+  }
+  .preset-bar { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-bottom: 9px; }
+  .preset-btn {
+    text-align: left; padding: 6px 8px; border-radius: 8px; font-size: 0.73rem; font-weight: 600;
+    background: var(--surface2); border: 1px solid var(--border); color: var(--text);
+    cursor: pointer; font-family: inherit;
+  }
+  .preset-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  .rail-controls { display: flex; flex-direction: column; gap: 7px; margin-bottom: 9px; }
+  .tab-bar { display: flex; gap: 5px; flex-wrap: wrap; }
+  .tab-btn {
+    padding: 4px 9px; border-radius: 999px; font-size: 0.72rem; font-weight: 600;
+    background: var(--surface2); border: 1px solid var(--border); color: var(--muted);
+    cursor: pointer; font-family: inherit;
+  }
+  .tab-btn.active { background: var(--accent); color: #07080A; border-color: var(--accent); }
+
+  .rail-scroll {
+    flex: 1; overflow-y: auto; padding-right: 4px;
+    display: flex; flex-direction: column; gap: 13px;
+  }
+  .rail-scroll::-webkit-scrollbar { width: 6px; }
+  .rail-scroll::-webkit-scrollbar-thumb { background: #2D323A; border-radius: 999px; }
+
+  .section-label {
+    font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--accent); margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center;
+  }
+  .catalog-list { display: flex; flex-direction: column; gap: 7px; }
+  .cat-item {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 9px 10px;
+    display: flex; flex-direction: column; gap: 5px;
+  }
+  .cat-item:hover { border-color: #343942; }
+  .cat-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 7px; }
+  .cat-title-row { display: flex; align-items: center; gap: 7px; font-size: 0.81rem; font-weight: 600; }
+  .cat-title-row input[type=checkbox] { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; flex-shrink: 0; }
+  .cat-desc { font-size: 0.73rem; color: var(--muted); line-height: 1.38; }
+  .cat-foot { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .cat-cmd {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.68rem; color: #b8bec0; background: var(--bg);
+    border: 1px solid var(--border); border-radius: 6px; padding: 3px 6px;
+    max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+
+  .rail-footer {
+    margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .rail-footer-row { display: flex; gap: 5px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  .status-line { font-size: 0.74rem; color: var(--muted); min-height: 1.1em; }
+  .status-line.ok { color: #86efac; }
+  .status-line.warn { color: #fde68a; }
 </style>
 </head>
 <body>
@@ -166,26 +261,41 @@
     <span>⬡ HyperSpace Node</span>
     <span class="pill"><span class="dot"></span> v1.06 · Native (Zero Docker)</span>
   </div>
-  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-    <button class="btn btn-ghost" onclick="runProbe()">↻ Scansiona</button>
-    <a class="btn btn-ghost" href="/api/copilot/diagnostics?download=1">⬇ Log redatti</a>
-    <a class="btn btn-ghost" href="http://127.0.0.1:8099" target="_blank">Infra-UI ↗</a>
+  <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+    <button class="btn btn-ghost btn-xs" onclick="checkUpdates()">↻ Aggiornamenti</button>
+    <button class="btn btn-ghost btn-xs" onclick="runProbe()">↻ Scansiona</button>
+    <a class="btn btn-ghost btn-xs" href="/api/copilot/diagnostics?download=1">⬇ Log redatti</a>
+    <a class="btn btn-ghost btn-xs" href="http://127.0.0.1:8099" target="_blank">Infra-UI ↗</a>
   </div>
 </header>
 
 <main class="wrap">
   <div class="hero">
-    <h1>Onboarding &amp; Setup Copilot locale</h1>
-    <p>Rileva automaticamente hardware, GPU, porte AI attive (Unsloth, Strata, Ollama, LM Studio, llama-server, vLLM, ACE, ComfyUI) e ti assiste anche per aprire ticket con diagnostica redatta.</p>
+    <div>
+      <h1>Onboarding v1.06 · Core (OpenCode + Hermes) &amp; Catalogo</h1>
+      <p>Verifica hardware e spazio disco, collega OpenCode + Hermes in 1 click, scarica il Micro-Copilot e seleziona dal banner laterale App, Connettori, Office Tools e Skill.</p>
+    </div>
+    <span class="sub" id="update-status"></span>
+  </div>
+
+  <div class="live-bar" id="live-bar">
+    <div class="live-metrics">
+      <span class="live-pill"><b>CPU</b> <span id="live-cpu">—</span></span>
+      <span class="live-pill"><b>RAM</b> <span id="live-ram">—</span></span>
+      <span class="live-pill"><b>GPU</b> <span id="live-gpu">—</span></span>
+      <span class="live-pill"><b>Porte AI</b> <span id="live-ports">—</span></span>
+      <span class="live-pill"><b>Mesh</b> <span id="live-mesh">—</span></span>
+    </div>
+    <span class="sub" id="live-ts">Monitor live ogni 8s</span>
   </div>
 
   <div class="grid">
-    <!-- COLONNA SINISTRA: HARDWARE + RUNTIME + PORTE -->
+    <!-- COLONNA 1: HARDWARE/PREFLIGHT + CORE/AUTOSTART/E2E + IDENTITA'/WORKSPACE + PORTE -->
     <div>
       <section class="card">
         <div class="card-head">
           <div>
-            <div class="card-title">Hardware &amp; Profilo Consigliato</div>
+            <div class="card-title">1. Hardware, Pre-flight &amp; Micro-Copilot</div>
             <div class="sub" id="hw-host">Scansione in corso...</div>
           </div>
           <span class="pill" id="hw-tier">…</span>
@@ -194,33 +304,99 @@
           <div class="stat"><div class="k">Sistema</div><div class="v" id="hw-os">—</div></div>
           <div class="stat"><div class="k">RAM / CPU</div><div class="v" id="hw-ram">—</div></div>
           <div class="stat"><div class="k">GPU / Backend</div><div class="v" id="hw-gpu">—</div></div>
-          <div class="stat"><div class="k">Tailscale IP</div><div class="v" id="hw-ts">—</div></div>
+          <div class="stat"><div class="k">Disco Libero &amp; Tailscale</div><div class="v" id="hw-disk">—</div></div>
         </div>
+        <div class="preflight-row" id="preflight-row"></div>
         <div class="advisor-box" id="advisor-box">Caricamento suggerimento modelli...</div>
+        <div class="pull-row">
+          <button class="btn btn-primary btn-xs" id="btn-pull-micro" onclick="pullMicroModel()">⬇ Scarica Micro-Copilot</button>
+          <span class="sub" id="pull-status">Pronto su Ollama :11434</span>
+        </div>
+        <div class="progress-wrap" id="pull-prog-wrap"><div class="progress-bar" id="pull-prog-bar"></div></div>
         <div class="warn-banner" id="docker-stub-warn"></div>
       </section>
 
       <section class="card">
         <div class="card-head">
           <div>
-            <div class="card-title">Motori AI &amp; Servizi Rilevati</div>
-            <div class="sub">Scansione automatica porte locali + CLI installate</div>
+            <div class="card-title">2. Core Integrato, Autostart &amp; Test E2E</div>
+            <div class="sub">OpenCode + Hermes + Router :8889 + Firewall Mesh</div>
+          </div>
+          <span class="pill mute" id="core-badge">Verifica...</span>
+        </div>
+        <div class="core-list" id="core-list"></div>
+        <div class="action-row">
+          <label class="check-inline">
+            <input type="checkbox" id="core-direct-router">
+            <span>Router :8889 diretto</span>
+          </label>
+          <button class="btn btn-primary btn-xs" id="btn-core-cfg" onclick="configureCore()">⚡ Configura Core</button>
+          <button class="btn btn-ghost btn-xs" id="btn-autostart" onclick="toggleAutostart()">▶ Autostart + Firewall</button>
+          <button class="btn btn-ghost btn-xs" id="btn-e2e" onclick="runSelfTest()">🧪 Test E2E (10s)</button>
+          <button class="btn btn-ghost btn-xs" onclick="resetBackups()">↺ Ripristina backup</button>
+        </div>
+        <div class="e2e-list" id="e2e-list" style="margin-top:9px;display:none;"></div>
+        <div class="status-line" id="core-status" style="margin-top:7px;"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">3. Identità Nodo, Workspace Dati &amp; Privacy</div>
+            <div class="sub">Cartella condivisa (`inbox/`, `office/`, `audio/`, `images/`) e profilo nodo</div>
+          </div>
+          <span class="pill ok" id="privacy-badge">Locale</span>
+        </div>
+        <div class="form-grid">
+          <div class="field"><label>Nome Nodo</label><input type="text" id="cfg-node-name" placeholder="es. pc-ufficio"></div>
+          <div class="field">
+            <label>Ruolo</label>
+            <select id="cfg-node-role">
+              <option value="ufficio">Ufficio &amp; Documenti</option>
+              <option value="worker-gpu">Worker GPU (LLM)</option>
+              <option value="studio-media">Studio Audio/Immagini</option>
+              <option value="hub">Hub Mesh Primario</option>
+            </select>
+          </div>
+          <div class="field"><label>Workspace Dati</label><input type="text" id="cfg-workspace" placeholder="~/HyperSpace-Data"></div>
+          <div class="field"><label>Hub / Peer URL</label><input type="text" id="cfg-hub-url" placeholder="http://127.0.0.1:8085"></div>
+        </div>
+        <div class="action-row">
+          <label class="check-inline">
+            <input type="checkbox" id="cfg-offline-only">
+            <span>🔒 Modalità 100% Locale (nessun check online)</span>
+          </label>
+          <button class="btn btn-primary btn-xs" onclick="saveNodeSettings()">💾 Salva impostazioni</button>
+          <a class="btn btn-ghost btn-xs" href="/api/copilot/profile/export?download=1">⬇ Esporta profilo</a>
+          <label class="btn btn-ghost btn-xs" style="margin:0;">
+            ⬆ Importa profilo
+            <input type="file" accept=".json" style="display:none;" onchange="importProfileFile(event)">
+          </label>
+        </div>
+        <div class="status-line" id="settings-status" style="margin-top:7px;"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">4. Motori AI &amp; Porte Attive</div>
+            <div class="sub">Unsloth, Strata, Ollama, LM Studio, llama-server, vLLM, ACE, ComfyUI</div>
           </div>
           <span class="sub" id="svc-count">—</span>
         </div>
         <div class="svc-grid" id="svc-grid"></div>
         <div class="ports-list" id="ports-list">In attesa della scansione porte...</div>
         <div class="quick-links">
-          <a class="btn btn-ghost" href="http://127.0.0.1:8085" target="_blank">Control Plane :8085</a>
-          <a class="btn btn-ghost" href="http://127.0.0.1:8086/nodes/active" target="_blank">Registry :8086</a>
-          <a class="btn btn-ghost" href="http://127.0.0.1:8099" target="_blank">Infra-UI :8099</a>
+          <a class="btn btn-ghost btn-xs" href="http://127.0.0.1:8085" target="_blank">Control Plane :8085</a>
+          <a class="btn btn-ghost btn-xs" href="http://127.0.0.1:8086/nodes/active" target="_blank">Registry :8086</a>
+          <a class="btn btn-ghost btn-xs" href="http://127.0.0.1:8099" target="_blank">Infra-UI :8099</a>
         </div>
       </section>
     </div>
 
-    <!-- COLONNA DESTRA: MINI-CHAT COPILOT & TICKET -->
+    <!-- COLONNA 2: MINI-CHAT COPILOT & TICKET -->
     <section class="card chat-card">
-      <div class="card-head" style="margin-bottom:10px;">
+      <div class="card-head" style="margin-bottom:9px;">
         <div>
           <div class="card-title">Setup Copilot (Micro-LLM locale)</div>
           <div class="sub" id="copilot-model-hint">Gemma 4 E2B / Qwen3-1.7B / Gemma-3-1B + fallback offline</div>
@@ -230,7 +406,7 @@
       <div class="chat-log" id="chat-log">
         <div class="bubble bot">
           <div class="meta">Setup Copilot</div>
-          Ciao! Sto già controllando hardware e porte di questa macchina. Chiedimi qualsiasi cosa (es. "Che modello gira bene qui?", "Perché non vedo la GPU?") oppure apri un ticket allegando i log redatti in un click.
+          Ciao! Controllo hardware, spazio disco, Core (OpenCode + Hermes) e porte attive. Chiedimi qualsiasi cosa oppure scegli un Preset 1-Click nel banner a destra.
         </div>
       </div>
 
@@ -241,14 +417,69 @@
 
       <div class="ticket-row">
         <span class="sub" id="ticket-status">Nessun segreto o token viene mai incluso nei ticket.</span>
-        <button class="btn btn-ghost" onclick="openTicket()">🎫 Apri ticket</button>
+        <button class="btn btn-ghost btn-xs" onclick="openTicket()">🎫 Apri ticket</button>
       </div>
     </section>
+
+    <!-- COLONNA 3: BANNER LATERALE SCORREVOLE -->
+    <aside class="card side-rail" aria-label="Catalogo App, Tool e Skill">
+      <div class="card-head" style="margin-bottom:7px;">
+        <div>
+          <div class="card-title">Catalogo Live v1.06</div>
+          <div class="sub">Preset, App da installare &amp; Tool/Skill opzionali</div>
+        </div>
+      </div>
+
+      <div class="preset-bar" id="preset-bar"></div>
+
+      <div class="rail-controls">
+        <input type="search" id="catalog-filter" placeholder="Cerca app, ocr, office, mcp, studio..." oninput="renderCatalog()">
+        <div class="tab-bar">
+          <button class="tab-btn active" data-tab="all" onclick="setRailTab('all')">Tutti</button>
+          <button class="tab-btn" data-tab="apps" onclick="setRailTab('apps')">App</button>
+          <button class="tab-btn" data-tab="office" onclick="setRailTab('office')">Office</button>
+          <button class="tab-btn" data-tab="connectors" onclick="setRailTab('connectors')">Connettori</button>
+          <button class="tab-btn" data-tab="media" onclick="setRailTab('media')">Media</button>
+        </div>
+      </div>
+
+      <div class="rail-scroll" id="rail-scroll">
+        <div id="apps-section">
+          <div class="section-label">
+            <span>App da installare / collegare</span>
+            <span id="apps-count" class="sub">0</span>
+          </div>
+          <div class="catalog-list" id="apps-list"></div>
+        </div>
+
+        <div id="tools-section">
+          <div class="section-label">
+            <span>Tool &amp; Skill opzionali (check &amp; installa)</span>
+            <span id="tools-count" class="sub">0</span>
+          </div>
+          <div class="catalog-list" id="tools-list"></div>
+        </div>
+      </div>
+
+      <div class="rail-footer">
+        <div class="rail-footer-row">
+          <button class="btn btn-ghost btn-xs" onclick="selectRecommended()">★ Consigliati</button>
+          <button class="btn btn-ghost btn-xs" onclick="clearToolSelection()">Pulisci</button>
+          <button class="btn btn-primary btn-xs" id="btn-apply-tools" onclick="applySelectedTools()">✓ Installa selezionati (<span id="sel-count">0</span>)</button>
+        </div>
+        <div class="status-line" id="catalog-status"></div>
+      </div>
+    </aside>
   </div>
 </main>
 
 <script>
 const chatHistory = [];
+let currentCatalog = { presets: [], core: {}, apps: [], tools_and_skills: [], autostart: {} };
+let currentAdvisor = {};
+let checkedToolIds = new Set();
+let railTab = 'all';
+
 const SVC_LABELS = [
   ['control_plane', 'Control Plane'],
   ['registry', 'Registry'],
@@ -281,31 +512,240 @@ function addBubble(role, text, meta = '') {
   chatHistory.push(`${role}: ${text}`);
 }
 
+function setRailTab(tab) {
+  railTab = tab;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  renderCatalog();
+}
+
+function renderPreflight(pf) {
+  const row = document.getElementById('preflight-row');
+  row.innerHTML = '';
+  const checks = [
+    { label: `Disco ${pf.disk_free_gb || 0} GB`, ok: Boolean(pf.disk_ok), warnText: 'Spazio basso' },
+    { label: pf.cuda_driver ? `CUDA ${pf.cuda_driver}` : 'CPU/Metal', ok: true },
+    { label: 'FFmpeg', ok: Boolean(pf.ffmpeg) },
+    { label: 'Node/npm', ok: Boolean(pf.node && pf.npm) },
+    { label: 'Git', ok: Boolean(pf.git) },
+    { label: 'Tailscale', ok: Boolean(pf.tailscale) },
+  ];
+  if (pf.xcode_clt === false) checks.push({ label: 'Xcode CLI', ok: false });
+  for (const c of checks) {
+    const p = document.createElement('span');
+    p.className = 'pill ' + (c.ok ? 'ok' : 'warn');
+    p.textContent = (c.ok ? '✓ ' : '! ') + c.label;
+    row.appendChild(p);
+  }
+}
+
+function renderPresets(presets) {
+  const bar = document.getElementById('preset-bar');
+  bar.innerHTML = '';
+  for (const pr of (presets || [])) {
+    const btn = document.createElement('button');
+    btn.className = 'preset-btn';
+    btn.title = pr.summary;
+    btn.textContent = pr.label;
+    btn.onclick = () => applyPreset(pr);
+    bar.appendChild(btn);
+  }
+}
+
+function applyPreset(pr) {
+  checkedToolIds = new Set(pr.tools || []);
+  document.getElementById('cfg-node-role').value = pr.role || 'ufficio';
+  document.getElementById('catalog-status').className = 'status-line ok';
+  document.getElementById('catalog-status').textContent = `Preset "${pr.label}" selezionato (${checkedToolIds.size} voci): premi "Installa selezionati".`;
+  renderCatalog();
+}
+
+function renderCore(core, autostart) {
+  const list = document.getElementById('core-list');
+  list.innerHTML = '';
+  const oc = core.opencode || {};
+  const hm = core.hermes || {};
+  const rtr = core.router || {};
+
+  const items = [
+    {
+      name: 'OpenCode CLI (Core)',
+      meta: `${oc.installed ? 'CLI trovata' : 'CLI da installare'} · ${oc.config_path || '~/.config/opencode/opencode.jsonc'}`,
+      ok: Boolean(oc.configured),
+      label: oc.configured ? 'Configurato' : 'Da collegare',
+    },
+    {
+      name: 'Hermes Agent (Core · Memoria + MCP)',
+      meta: `${hm.installed ? 'CLI trovata' : 'CLI da installare'} · ${hm.config_path || '~/.hermes/config.yaml'}${hm.mcp_token_configured ? ' · MCP token ok' : ''}`,
+      ok: Boolean(hm.configured && hm.mcp_token_configured),
+      label: hm.configured ? 'Configurato' : 'Da collegare',
+    },
+    {
+      name: 'Dynamic /v1 Router (:8889)',
+      meta: `Autostart (${autostart.mechanism || 'nativo'}): ${autostart.enabled ? 'attivo' : 'disattivato'}`,
+      ok: Boolean(rtr.active),
+      label: rtr.active ? 'Attivo :8889' : 'Pronto al boot',
+    },
+  ];
+
+  let readyCount = 0;
+  for (const it of items) {
+    if (it.ok) readyCount++;
+    const row = document.createElement('div');
+    row.className = 'core-item';
+    row.innerHTML = `
+      <div style="min-width:0;">
+        <div class="core-name">${it.name}</div>
+        <div class="core-meta">${it.meta}</div>
+      </div>
+      <span class="pill ${it.ok ? 'ok' : 'warn'}" style="flex-shrink:0;">${it.label}</span>
+    `;
+    list.appendChild(row);
+  }
+
+  const badge = document.getElementById('core-badge');
+  badge.textContent = `${readyCount}/3 pronti`;
+  badge.className = 'pill ' + (readyCount >= 2 ? 'ok' : 'warn');
+
+  const autoBtn = document.getElementById('btn-autostart');
+  autoBtn.textContent = autostart.enabled ? '✓ Autostart attivo (Disattiva)' : '▶ Autostart + Firewall';
+}
+
+function renderCatalog() {
+  const q = (document.getElementById('catalog-filter').value || '').trim().toLowerCase();
+  const apps = (currentCatalog.apps || []).filter(a =>
+    !q || a.name.toLowerCase().includes(q) || a.summary.toLowerCase().includes(q) || a.group.toLowerCase().includes(q)
+  );
+  const tools = (currentCatalog.tools_and_skills || []).filter(t => {
+    if (railTab === 'office' && t.category !== 'office') return false;
+    if (railTab === 'connectors' && t.category !== 'connectors') return false;
+    if (railTab === 'media' && t.category !== 'media' && t.category !== 'skills') return false;
+    if (q && !(t.name.toLowerCase().includes(q) || t.summary.toLowerCase().includes(q) || t.category.toLowerCase().includes(q))) return false;
+    return true;
+  });
+
+  const showApps = railTab === 'all' || railTab === 'apps';
+  const showTools = railTab !== 'apps';
+  document.getElementById('apps-section').style.display = showApps ? 'block' : 'none';
+  document.getElementById('tools-section').style.display = showTools ? 'block' : 'none';
+
+  const appsList = document.getElementById('apps-list');
+  appsList.innerHTML = '';
+  for (const app of apps) {
+    const activeTxt = (app.active_ports && app.active_ports.length)
+      ? `Attivo :${app.active_ports.join(',:')}`
+      : (app.installed ? 'Installato' : 'Da installare');
+    const pillClass = (app.active_ports && app.active_ports.length) || app.installed ? 'ok' : 'mute';
+
+    const el = document.createElement('div');
+    el.className = 'cat-item';
+    el.innerHTML = `
+      <div class="cat-top">
+        <div class="cat-title-row"><span>${app.name}</span></div>
+        <span class="pill ${pillClass}">${activeTxt}</span>
+      </div>
+      <div class="cat-desc">${app.summary}</div>
+      <div class="cat-foot">
+        <span class="cat-cmd" title="${app.install_hint}">${app.install_hint}</span>
+        <div style="display:flex;gap:5px;flex-shrink:0;">
+          <button class="btn btn-ghost btn-xs" onclick="askCopilotAbout('${app.name.replace(/'/g, '')}')">?</button>
+          <button class="btn ${app.installed ? 'btn-ghost' : 'btn-primary'} btn-xs" onclick="installCatalogApp('${app.id}', this)">
+            ${app.installed ? (app.group === 'core' ? 'Riconfigura' : 'Verifica') : (app.can_auto_install ? 'Installa' : 'Guida')}
+          </button>
+        </div>
+      </div>
+    `;
+    appsList.appendChild(el);
+  }
+  document.getElementById('apps-count').textContent = `${apps.length}`;
+
+  const toolsList = document.getElementById('tools-list');
+  toolsList.innerHTML = '';
+  for (const tool of tools) {
+    const isChecked = checkedToolIds.has(tool.id);
+    const pillText = tool.installed ? 'Attivo' : (tool.requires_auth ? 'Richiede Auth' : (tool.recommended ? 'Consigliato' : tool.kind));
+    const pillClass = tool.installed ? 'ok' : (tool.requires_auth ? 'warn' : 'mute');
+
+    const el = document.createElement('label');
+    el.className = 'cat-item';
+    el.style.cursor = 'pointer';
+    el.innerHTML = `
+      <div class="cat-top">
+        <div class="cat-title-row">
+          <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleTool('${tool.id}', this.checked)">
+          <span>${tool.name}</span>
+        </div>
+        <span class="pill ${pillClass}">${pillText}</span>
+      </div>
+      <div class="cat-desc">${tool.summary}</div>
+    `;
+    toolsList.appendChild(el);
+  }
+  document.getElementById('tools-count').textContent = `${tools.length}`;
+  document.getElementById('sel-count').textContent = `${checkedToolIds.size}`;
+}
+
+function toggleTool(id, checked) {
+  if (checked) checkedToolIds.add(id);
+  else checkedToolIds.delete(id);
+  document.getElementById('sel-count').textContent = `${checkedToolIds.size}`;
+}
+
+function selectRecommended() {
+  for (const t of (currentCatalog.tools_and_skills || [])) {
+    if (t.recommended) checkedToolIds.add(t.id);
+  }
+  renderCatalog();
+}
+
+function clearToolSelection() {
+  checkedToolIds.clear();
+  renderCatalog();
+}
+
 async function runProbe() {
   try {
     const r = await fetch('/api/copilot/probe');
     const data = await r.json();
     const hw = data.hardware || {};
+    const pf = data.preflight || {};
     const rt = data.runtimes || {};
-    const adv = data.advisor || {};
+    currentAdvisor = data.advisor || {};
+    currentCatalog = data.catalog || { presets: [], core: {}, apps: [], tools_and_skills: [], autostart: {} };
+
+    if (checkedToolIds.size === 0) {
+      for (const t of (currentCatalog.tools_and_skills || [])) {
+        if (t.checked) checkedToolIds.add(t.id);
+      }
+    }
 
     document.getElementById('hw-host').textContent = hw.hostname || 'localhost';
-    document.getElementById('hw-tier').textContent = adv.tier || 'ready';
+    document.getElementById('hw-tier').textContent = currentAdvisor.tier || 'ready';
     document.getElementById('hw-os').textContent = `${hw.os || '?'} · ${hw.arch || '?'}`;
     document.getElementById('hw-ram').textContent = `${hw.ram_total_gb || 0} GB · ${hw.cpu_cores || 0} core`;
     document.getElementById('hw-gpu').textContent = `${hw.gpu_name || 'CPU'} (${hw.gpu_backend || 'cpu'}${hw.vram_gb ? ', ~' + hw.vram_gb + ' GB' : ''})`;
-    document.getElementById('hw-ts').textContent = hw.tailscale_ip || 'non rilevato';
+    document.getElementById('hw-disk').textContent = `${hw.disk_free_gb || 0} GB liberi · ${hw.tailscale_ip || 'no Tailscale'}`;
+
+    renderPreflight(pf);
 
     document.getElementById('advisor-box').innerHTML =
-      `<b>Copilot consigliato:</b> ${adv.copilot_micro_model || '—'}<br>` +
-      `<b>Modelli nodo:</b> ${(adv.recommended_models || []).join(' · ')}<br>` +
-      `<span style="color:var(--muted)">${adv.note || ''}</span>`;
-    document.getElementById('copilot-model-hint').textContent = adv.copilot_micro_model || '';
+      `<b>Copilot consigliato:</b> ${currentAdvisor.copilot_micro_model || '—'}<br>` +
+      `<b>Modelli nodo:</b> ${(currentAdvisor.recommended_models || []).join(' · ')}<br>` +
+      `<span style="color:var(--muted)">${currentAdvisor.note || ''}</span>`;
+    document.getElementById('copilot-model-hint').textContent = currentAdvisor.copilot_micro_model || '';
+    document.getElementById('btn-pull-micro').textContent = `⬇ Scarica Micro-Copilot (${currentAdvisor.ollama_pull_tag || 'gemma4:e2b'})`;
+
+    const ns = currentCatalog.node_settings || {};
+    if (ns.node_name) document.getElementById('cfg-node-name').value = ns.node_name;
+    if (ns.node_role) document.getElementById('cfg-node-role').value = ns.node_role;
+    if (ns.workspace_dir) document.getElementById('cfg-workspace').value = ns.workspace_dir;
+    if (ns.hub_peer_url !== undefined) document.getElementById('cfg-hub-url').value = ns.hub_peer_url;
+    document.getElementById('cfg-offline-only').checked = Boolean(ns.offline_only);
+    document.getElementById('privacy-badge').textContent = ns.offline_only ? '🔒 100% Locale' : 'Mesh Ready';
 
     const warn = document.getElementById('docker-stub-warn');
     if (rt.llama_server && rt.llama_server.is_docker_vulkan_stub) {
       warn.style.display = 'block';
-      warn.textContent = '⚠ llama-server nel PATH punta allo stub .docker (Vulkan). Usa la build nativa CUDA/Metal per le massime prestazioni.';
+      warn.textContent = '⚠ llama-server nel PATH punta allo stub .docker (Vulkan). Usa la build nativa CUDA/Metal.';
     } else {
       warn.style.display = 'none';
     }
@@ -330,9 +770,286 @@ async function runProbe() {
     document.getElementById('ports-list').textContent = listening.length
       ? listening.map(p => `:${String(p.port).padEnd(6)} ${p.process || '?'} (${p.addr})`).join('\n')
       : 'Nessuna porta TCP in ascolto rilevata.';
+
+    renderPresets(currentCatalog.presets || []);
+    renderCore(currentCatalog.core || {}, currentCatalog.autostart || {});
+    renderCatalog();
   } catch (e) {
     document.getElementById('hw-host').textContent = 'Errore scansione: ' + e;
   }
+}
+
+async function pullMicroModel() {
+  const tag = currentAdvisor.ollama_pull_tag || 'gemma4:e2b';
+  const btn = document.getElementById('btn-pull-micro');
+  const st = document.getElementById('pull-status');
+  const wrap = document.getElementById('pull-prog-wrap');
+  const bar = document.getElementById('pull-prog-bar');
+  btn.disabled = true;
+  wrap.style.display = 'block';
+  bar.style.width = '4%';
+  st.textContent = `Download ${tag} in corso...`;
+  try {
+    const resp = await fetch('/api/ollama/pull', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: tag, url: 'http://127.0.0.1:11434' }),
+    });
+    const reader = resp.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const lines = buf.split('\n');
+      buf = lines.pop() || '';
+      for (const ln of lines) {
+        if (!ln.trim()) continue;
+        try {
+          const obj = JSON.parse(ln);
+          if (obj.error) {
+            st.textContent = 'Errore Ollama: ' + obj.error;
+          } else if (obj.total && obj.completed) {
+            const pct = Math.min(100, Math.round((obj.completed / obj.total) * 100));
+            bar.style.width = pct + '%';
+            st.textContent = `${obj.status || 'download'} · ${pct}%`;
+          } else if (obj.status) {
+            st.textContent = obj.status;
+          }
+        } catch {}
+      }
+    }
+    bar.style.width = '100%';
+    await runProbe();
+  } catch (e) {
+    st.textContent = 'Errore pull Ollama: ' + e;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function configureCore() {
+  const btn = document.getElementById('btn-core-cfg');
+  const st = document.getElementById('core-status');
+  const direct = document.getElementById('core-direct-router').checked;
+  btn.disabled = true;
+  st.className = 'status-line';
+  st.textContent = 'Configurazione Core (OpenCode + Hermes)...';
+  try {
+    const r = await fetch('/api/copilot/core/configure', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ targets: ['opencode', 'hermes'], direct_router: direct }),
+    });
+    const data = await r.json();
+    if (data.ok) {
+      st.className = 'status-line ok';
+      st.textContent = `✓ Core collegato a ${data.base_url} (OpenCode + Hermes + token MCP pronto).`;
+      await runProbe();
+    }
+  } catch (e) {
+    st.className = 'status-line warn';
+    st.textContent = 'Errore Core: ' + e;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function toggleAutostart() {
+  const enabled = Boolean((currentCatalog.autostart || {}).enabled);
+  const action = enabled ? 'disable' : 'enable';
+  const st = document.getElementById('core-status');
+  st.className = 'status-line';
+  st.textContent = enabled ? 'Disattivazione autostart...' : 'Attivazione autostart + regole Tailscale...';
+  try {
+    const r = await fetch('/api/copilot/autostart', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action }),
+    });
+    const data = await r.json();
+    st.className = data.ok ? 'status-line ok' : 'status-line warn';
+    st.textContent = data.ok ? `✓ Autostart ${data.enabled ? 'attivato' : 'disattivato'} (${data.mechanism}).` : (data.error || data.output || 'Operazione non riuscita');
+    await runProbe();
+  } catch (e) {
+    st.className = 'status-line warn';
+    st.textContent = 'Errore autostart: ' + e;
+  }
+}
+
+async function resetBackups() {
+  if (!confirm('Ripristinare i backup .bak di OpenCode/Hermes e disattivare autostart?')) return;
+  const r = await fetch('/api/copilot/autostart', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'reset_core_backups' }),
+  });
+  const data = await r.json();
+  document.getElementById('core-status').className = 'status-line ok';
+  document.getElementById('core-status').textContent = `✓ Reset eseguito (${(data.restored_files || []).length} backup ripristinati).`;
+  await runProbe();
+}
+
+async function runSelfTest() {
+  const btn = document.getElementById('btn-e2e');
+  const list = document.getElementById('e2e-list');
+  btn.disabled = true;
+  list.style.display = 'flex';
+  list.innerHTML = '<div class="sub">Esecuzione test E2E in corso...</div>';
+  try {
+    const r = await fetch('/api/copilot/selftest', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const data = await r.json();
+    list.innerHTML = '';
+    for (const step of (data.steps || [])) {
+      const row = document.createElement('div');
+      row.className = 'core-item';
+      const cls = step.status === 'pass' ? 'ok' : (step.status === 'fail' ? 'danger' : 'warn');
+      row.innerHTML = `
+        <div><div class="core-name">${step.label}</div><div class="core-meta">${step.detail}</div></div>
+        <span class="pill ${cls}">${step.status.toUpperCase()}</span>
+      `;
+      list.appendChild(row);
+    }
+    const st = document.getElementById('core-status');
+    st.className = data.overall === 'fail' ? 'status-line warn' : 'status-line ok';
+    st.textContent = `Test E2E completato in ${data.duration_ms} ms (${data.overall.toUpperCase()}).`;
+  } catch (e) {
+    list.innerHTML = `<div class="status-line warn">Errore Test E2E: ${e}</div>`;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function saveNodeSettings() {
+  const st = document.getElementById('settings-status');
+  const payload = {
+    node_name: document.getElementById('cfg-node-name').value.trim(),
+    node_role: document.getElementById('cfg-node-role').value,
+    workspace_dir: document.getElementById('cfg-workspace').value.trim(),
+    hub_peer_url: document.getElementById('cfg-hub-url').value.trim(),
+    offline_only: document.getElementById('cfg-offline-only').checked,
+  };
+  const r = await fetch('/api/copilot/node-settings', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await r.json();
+  st.className = 'status-line ok';
+  st.textContent = `✓ Salvato! Cartelle pronte in ${(data.node_settings || {}).workspace_dir || ''}`;
+  await runProbe();
+}
+
+async function importProfileFile(ev) {
+  const file = ev.target.files && ev.target.files[0];
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const json = JSON.parse(text);
+    const r = await fetch('/api/copilot/profile/import', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(json),
+    });
+    const data = await r.json();
+    if (data.ok) {
+      checkedToolIds = new Set((data.tools_result && data.tools_result.selected) || []);
+      document.getElementById('settings-status').className = 'status-line ok';
+      document.getElementById('settings-status').textContent = `✓ Profilo importato (${checkedToolIds.size} tool/skill attivi).`;
+      await runProbe();
+    }
+  } catch (e) {
+    document.getElementById('settings-status').className = 'status-line warn';
+    document.getElementById('settings-status').textContent = 'Profilo JSON non valido: ' + e;
+  }
+}
+
+async function checkUpdates() {
+  const st = document.getElementById('update-status');
+  st.textContent = 'Controllo aggiornamenti...';
+  try {
+    const r = await fetch('/api/copilot/updates');
+    const d = await r.json();
+    if (d.offline_only) {
+      st.textContent = '🔒 Modalità 100% Locale: check online saltato.';
+    } else if (d.ok && d.update_available) {
+      st.innerHTML = `✨ Disponibile v${d.latest_version} — <a href="${d.release_url}" target="_blank" style="color:var(--accent)">Scarica release ↗</a>`;
+    } else if (d.ok) {
+      st.textContent = `✓ Sei all'ultima versione (v${d.current_version}).`;
+    } else {
+      st.textContent = d.message || 'Check non disponibile.';
+    }
+  } catch (e) {
+    st.textContent = 'Errore check aggiornamenti: ' + e;
+  }
+}
+
+async function installCatalogApp(appId, btn) {
+  const st = document.getElementById('catalog-status');
+  const oldTxt = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '...';
+  st.className = 'status-line';
+  st.textContent = `Operazione in corso per ${appId}...`;
+  try {
+    const r = await fetch('/api/copilot/apps/install', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ app_id: appId }),
+    });
+    const data = await r.json();
+    if (data.ok) {
+      st.className = 'status-line ok';
+      st.textContent = `✓ ${appId}: ${data.status}`;
+      addBubble('bot', `App ${appId} pronta (${data.status}).`, 'installer');
+      await runProbe();
+    } else {
+      st.className = 'status-line warn';
+      st.textContent = data.message || `Comando consigliato: ${data.install_hint || ''}`;
+      addBubble('bot', `${data.message || data.output || 'Installazione manuale richiesta'}\nLink: ${data.url || ''}`, 'installer');
+    }
+  } catch (e) {
+    st.className = 'status-line warn';
+    st.textContent = 'Errore installazione: ' + e;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = oldTxt;
+  }
+}
+
+async function applySelectedTools() {
+  const btn = document.getElementById('btn-apply-tools');
+  const st = document.getElementById('catalog-status');
+  const selected = Array.from(checkedToolIds);
+  btn.disabled = true;
+  st.className = 'status-line';
+  st.textContent = `Attivazione di ${selected.length} tool/skill in corso...`;
+  try {
+    const r = await fetch('/api/copilot/tools/apply', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ selected }),
+    });
+    const data = await r.json();
+    if (data.ok) {
+      st.className = 'status-line ok';
+      const needsAuth = (data.results || []).filter(x => x.status === 'enabled_needs_auth').map(x => x.id);
+      st.textContent = `✓ ${data.selected.length} tool/skill salvati.` + (needsAuth.length ? ` Auth da completare: ${needsAuth.join(', ')}` : '');
+      addBubble('bot', `Attivati ${data.selected.length} elementi in ${data.profile_path}.` + (needsAuth.length ? `\nConnettori che richiedono OAuth/token: ${needsAuth.join(', ')}` : ''), 'catalog');
+      await runProbe();
+    }
+  } catch (e) {
+    st.className = 'status-line warn';
+    st.textContent = 'Errore applicazione tool: ' + e;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function askCopilotAbout(name) {
+  document.getElementById('chat-input').value = `Come configuro e uso ${name} su questa macchina?`;
+  sendChat();
 }
 
 async function sendChat() {
@@ -373,7 +1090,29 @@ async function openTicket() {
   }
 }
 
+async function refreshTelemetry() {
+  try {
+    const r = await fetch('/api/copilot/telemetry');
+    const t = await r.json();
+    const res = t.resources || {};
+    const ports = t.ports || {};
+    const mesh = t.mesh || {};
+    document.getElementById('live-cpu').textContent = `${res.cpu_percent || 0}%`;
+    document.getElementById('live-ram').textContent = `${res.ram_used_gb || 0}/${res.ram_total_gb || 0} GB`;
+    document.getElementById('live-gpu').textContent = res.gpu_util_percent != null
+      ? `${res.gpu_util_percent}% (${res.vram_used_mb || 0}/${res.vram_total_mb || 0} MB)`
+      : (res.gpu_backend || 'cpu');
+    const svcs = (ports.active_ai_services || []).map(s => `:${s.port}`).slice(0, 5);
+    document.getElementById('live-ports').textContent = svcs.length ? svcs.join(' ') : '0 attive';
+    const nodeNames = (mesh.nodes || []).map(n => `${n.status === 'online' ? '●' : '○'}${n.name}`).slice(0, 3);
+    document.getElementById('live-mesh').textContent = `${mesh.online || 0}/${mesh.total || 0}` + (nodeNames.length ? ` (${nodeNames.join(', ')})` : '');
+    document.getElementById('live-ts').textContent = `Aggiornato ${t.timestamp || ''}`;
+  } catch {}
+}
+
 runProbe();
+refreshTelemetry();
+setInterval(refreshTelemetry, 8000);
 </script>
 </body>
 </html>

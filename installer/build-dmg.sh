@@ -22,14 +22,22 @@ DMG_PATH="$DIST_DIR/${APP_NAME}-v${VERSION}-macos.dmg"
 echo "=== HyperSpace Node v${VERSION} — Build macOS .app / .dmg ==="
 
 rm -rf "$STAGE_DIR" "$DIST_DIR/${APP_NAME}.app" "$DMG_PATH"
-mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources/app/onboarding" "$APP_DIR/Contents/Resources/app/scripts"
+mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources/app/onboarding" "$APP_DIR/Contents/Resources/app/scripts" "$APP_DIR/Contents/Resources/app/config" "$APP_DIR/Contents/Resources/app/.agents"
 
-# Bundle lightweight native onboarding + copilot + hub launcher
+# Bundle lightweight native onboarding + copilot + catalog + hub launcher
+cp "$REPO_ROOT/onboarding/catalog.py" "$APP_DIR/Contents/Resources/app/onboarding/"
+cp "$REPO_ROOT/onboarding/tray_monitor.py" "$APP_DIR/Contents/Resources/app/onboarding/"
 cp "$REPO_ROOT/onboarding/node_copilot.py" "$APP_DIR/Contents/Resources/app/onboarding/"
 cp "$REPO_ROOT/onboarding/server.py" "$APP_DIR/Contents/Resources/app/onboarding/"
 cp "$REPO_ROOT/onboarding/wizard.html" "$APP_DIR/Contents/Resources/app/onboarding/"
 cp "$REPO_ROOT/onboarding/requirements.txt" "$APP_DIR/Contents/Resources/app/onboarding/"
 cp "$REPO_ROOT/scripts/start-hub-native.sh" "$APP_DIR/Contents/Resources/app/scripts/"
+if [[ -d "$REPO_ROOT/config" ]]; then
+  cp -R "$REPO_ROOT/config/"* "$APP_DIR/Contents/Resources/app/config/" 2>/dev/null || true
+fi
+if [[ -d "$REPO_ROOT/.agents/skills" ]]; then
+  cp -RL "$REPO_ROOT/.agents/skills" "$APP_DIR/Contents/Resources/app/.agents/skills" 2>/dev/null || true
+fi
 chmod +x "$APP_DIR/Contents/Resources/app/scripts/start-hub-native.sh"
 
 # Info.plist

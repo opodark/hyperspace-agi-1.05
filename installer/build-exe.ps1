@@ -26,12 +26,12 @@ try {
 # ── 1. Dipendenze ────────────────────────────────────────────────
 Write-Host ""
 Write-Host "[1/5] Installazione dipendenze pip..." -ForegroundColor Yellow
-pip install --quiet --upgrade customtkinter requests pyinstaller
+pip install --quiet --upgrade customtkinter requests pyinstaller pystray pillow
 if ($LASTEXITCODE -ne 0) {
     Write-Host "      ❌  pip install fallito." -ForegroundColor Red
     exit 1
 }
-Write-Host "      ✅  customtkinter, requests, pyinstaller pronti." -ForegroundColor Green
+Write-Host "      ✅  customtkinter, requests, pyinstaller, pystray, pillow pronti." -ForegroundColor Green
 
 # ── 2. Pulizia build precedente ──────────────────────────────────
 Write-Host ""
@@ -66,6 +66,12 @@ if (Test-Path "..\.env.example") {
 }
 if (Test-Path "..\onboarding") {
     $addDataFlags += " --add-data `"..\onboarding;onboarding`""
+}
+if (Test-Path "..\config") {
+    $addDataFlags += " --add-data `"..\config;config`""
+}
+if (Test-Path "..\.agents\skills") {
+    $addDataFlags += " --add-data `"..\.agents\skills;.agents\skills`""
 }
 if (Test-Path "..\scripts\start-hub-native.ps1") {
     $addDataFlags += " --add-data `"..\scripts\start-hub-native.ps1;scripts`""

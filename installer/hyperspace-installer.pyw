@@ -25,6 +25,13 @@ from typing import Any, Dict
 
 import customtkinter as ctk
 
+try:
+    import pystray as _pystray  # type: ignore[import-not-found]
+    from PIL import Image as _pil_image  # type: ignore[import-not-found]
+except Exception:
+    _pystray = None
+    _pil_image = None
+
 # ---------------------------------------------------------------------------
 # Resource resolution (works both from source and inside PyInstaller --onefile)
 # ---------------------------------------------------------------------------
@@ -38,14 +45,34 @@ BASE_DIR = _base_dir()
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
+from onboarding.catalog import (  # noqa: E402
+    apply_tools_and_skills,
+    check_for_updates,
+    configure_core_stack,
+    export_node_profile,
+    get_catalog_state,
+    import_node_profile,
+    install_app,
+    list_ollama_models,
+    manage_autostart_and_firewall,
+    run_e2e_self_test,
+    save_node_settings,
+    stream_ollama_pull,
+)
 from onboarding.node_copilot import (  # noqa: E402
     ask_copilot,
     collect_diagnostics,
     create_support_ticket,
     discover_mesh,
     probe_hardware,
+    probe_preflight,
     probe_runtimes,
     recommend_profile,
+)
+from onboarding.tray_monitor import (  # noqa: E402
+    collect_live_telemetry,
+    create_tray_image,
+    format_tray_tooltip,
 )
 from scripts.node_v1_router import RouterState, _make_handler as _make_router_handler  # noqa: E402
 
@@ -112,12 +139,40 @@ def _make_onboarding_handler():
 
             if path == "/api/copilot/probe":
                 hw = probe_hardware()
+                rt = probe_runtimes()
                 self._send_json(200, {
                     "hardware": hw,
-                    "runtimes": probe_runtimes(),
+                    "preflight": probe_preflight(hw),
+                    "runtimes": rt,
                     "advisor": recommend_profile(hw),
                     "mesh_endpoints": discover_mesh(),
+                    "catalog": get_catalog_state(BASE_DIR, rt),
                 })
+                return
+
+            if path == "/api/copilot/catalog":
+                self._send_json(200, get_catalog_state(BASE_DIR))
+                return
+
+            if path == "/api/copilot/profile/export":
+                bundle = export_node_profile(BASE_DIR)
+                hdr = {}
+                if qs.get("download", ["0"])[0] == "1":
+                    hdr["Content-Disposition"] = 'attachment; filename="hyperspace-node-profile.json"'
+                self._send_json(200, bundle, hdr)
+                return
+
+            if path == "/api/copilot/updates":
+                self._send_json(200, check_for_updates(BASE_DIR))
+                return
+
+            if path == "/api/copilot/telemetry":
+                self._send_json(200, collect_live_telemetry(BASE_DIR))
+                return
+
+            if path == "/api/ollama/tags":
+                url = qs.get("url", ["http://127.0.0.1:11434"])[0]
+                self._send_json(200, list_ollama_models(url))
                 return
 
             if path == "/api/copilot/diagnostics":
@@ -185,6 +240,55 @@ def _make_onboarding_handler():
                 self._send_json(200, res)
                 return
 
+            if path == "/api/copilot/core/configure":
+                res = configure_core_stack(
+                    BASE_DIR,
+                    targets=body.get("targets"),
+                    direct_router=bool(body.get("direct_router", False)),
+                )
+                self._send_json(200, res)
+                return
+
+            if path == "/api/copilot/apps/install":
+                res = install_app(str(body.get("app_id") or ""), BASE_DIR)
+                self._send_json(200, res)
+                return
+
+            if path == "/api/copilot/tools/apply":
+                selected = body.get("selected") or []
+                if not isinstance(selected, list):
+                    selected = []
+                res = apply_tools_and_skills([str(x) for x in selected], BASE_DIR)
+                self._send_json(200, res)
+                return
+
+            if path == "/api/copilot/node-settings":
+                self._send_json(200, save_node_settings(body, BASE_DIR))
+                return
+
+            if path == "/api/copilot/profile/import":
+                self._send_json(200, import_node_profile(body, BASE_DIR))
+                return
+
+            if path == "/api/copilot/selftest":
+                self._send_json(200, run_e2e_self_test(BASE_DIR))
+                return
+
+            if path == "/api/copilot/autostart":
+                self._send_json(200, manage_autostart_and_firewall(str(body.get("action") or "status"), BASE_DIR))
+                return
+
+            if path == "/api/ollama/pull":
+                model = str(body.get("model") or "")
+                url = str(body.get("url") or "http://127.0.0.1:11434")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/x-ndjson")
+                self.end_headers()
+                for chunk in stream_ollama_pull(model, url):
+                    self.wfile.write(chunk)
+                    self.wfile.flush()
+                return
+
             self._send_json(404, {"error": f"Unknown route: {path}"})
 
     return Handler
@@ -194,13 +298,16 @@ class HyperSpaceNodeApp(ctk.CTk):
     def __init__(self) -> None:
         super().__init__()
         ctk.set_appearance_mode("dark")
-        self.title("HyperSpace Node v1.06 — Native (Zero Docker)")
-        self.geometry("620x420")
-        self.resizable(False, False)
+        self.title("HyperSpace Node v1.06 — Monitor Taskbar & Router")
+        self.geometry("700x520")
+        self.minsize(640, 480)
         self.configure(fg_color=BG)
 
         self._onboarding_srv: _ThreadedServer | None = None
         self._router_srv: _ThreadedServer | None = None
+        self._tray_icon: Any = None
+        self._stop_event = threading.Event()
+        self._latest_telemetry: Dict[str, Any] = {}
         self._router_state = RouterState(
             listen_port=ROUTER_PORT,
             scan_interval_s=5.0,
@@ -208,57 +315,142 @@ class HyperSpaceNodeApp(ctk.CTk):
         )
 
         self._build_ui()
-        self.protocol("WM_DELETE_WINDOW", self._on_close)
+        self.protocol("WM_DELETE_WINDOW", self._on_window_close_btn)
         threading.Thread(target=self._boot_services, daemon=True).start()
+        threading.Thread(target=self._start_tray_icon, daemon=True).start()
 
     def _build_ui(self) -> None:
         hdr = ctk.CTkFrame(self, fg_color=PANEL, corner_radius=12, border_width=1, border_color=LINE)
-        hdr.pack(fill="x", padx=20, pady=(20, 12))
+        hdr.pack(fill="x", padx=18, pady=(16, 10))
         ctk.CTkLabel(
-            hdr, text="⬡  HyperSpace Node v1.06", font=("Segoe UI", 20, "bold"), text_color=ACC
-        ).pack(anchor="w", padx=16, pady=(14, 2))
+            hdr, text="⬡  HyperSpace Node v1.06", font=("Segoe UI", 19, "bold"), text_color=ACC
+        ).pack(anchor="w", padx=16, pady=(12, 2))
         ctk.CTkLabel(
-            hdr, text="Zero Docker · Zero Git · Setup Copilot + Dynamic /v1 Router",
+            hdr, text="Taskbar Monitor · Risorse, Porte & Nodi Mesh · Dynamic /v1 Router",
             font=("Segoe UI", 12), text_color=MUTE,
-        ).pack(anchor="w", padx=16, pady=(0, 14))
+        ).pack(anchor="w", padx=16, pady=(0, 12))
 
         card = ctk.CTkFrame(self, fg_color=PANEL, corner_radius=12, border_width=1, border_color=LINE)
-        card.pack(fill="both", expand=True, padx=20, pady=(0, 12))
+        card.pack(fill="both", expand=True, padx=18, pady=(0, 10))
 
-        self.lbl_hw = ctk.CTkLabel(card, text="Scansione hardware in corso...", font=("Consolas", 12), text_color=INK, justify="left")
-        self.lbl_hw.pack(anchor="w", padx=16, pady=(16, 8))
+        self.lbl_hw = ctk.CTkLabel(card, text="Scansione hardware...", font=("Consolas", 12), text_color=INK, justify="left")
+        self.lbl_hw.pack(anchor="w", padx=16, pady=(12, 4))
 
-        self.lbl_onb = ctk.CTkLabel(card, text=f"• Onboarding + Copilot : avvio su http://127.0.0.1:{ONBOARDING_PORT}", font=("Consolas", 12), text_color=MUTE)
-        self.lbl_onb.pack(anchor="w", padx=16, pady=3)
+        self.lbl_res = ctk.CTkLabel(card, text="Risorse : rilevamento CPU / RAM / GPU / Disco...", font=("Consolas", 12), text_color=ACC, justify="left")
+        self.lbl_res.pack(anchor="w", padx=16, pady=(4, 6))
 
-        self.lbl_rtr = ctk.CTkLabel(card, text=f"• Dynamic /v1 Router v2 : avvio su http://0.0.0.0:{ROUTER_PORT}", font=("Consolas", 12), text_color=MUTE)
-        self.lbl_rtr.pack(anchor="w", padx=16, pady=3)
+        self.lbl_onb = ctk.CTkLabel(card, text=f"• Onboarding Web : http://127.0.0.1:{ONBOARDING_PORT}", font=("Consolas", 11), text_color=MUTE)
+        self.lbl_onb.pack(anchor="w", padx=16, pady=2)
 
-        self.lbl_eng = ctk.CTkLabel(card, text="• Motori rilevati : scansione...", font=("Consolas", 12), text_color=MUTE, justify="left")
-        self.lbl_eng.pack(anchor="w", padx=16, pady=(8, 12))
+        self.lbl_rtr = ctk.CTkLabel(card, text=f"• Router /v1     : http://0.0.0.0:{ROUTER_PORT}", font=("Consolas", 11), text_color=MUTE)
+        self.lbl_rtr.pack(anchor="w", padx=16, pady=2)
+
+        self.lbl_eng = ctk.CTkLabel(card, text="• Porte & Motori : scansione...", font=("Consolas", 11), text_color=MUTE, justify="left", wraplength=640)
+        self.lbl_eng.pack(anchor="w", padx=16, pady=(6, 4))
+
+        self.lbl_mesh = ctk.CTkLabel(card, text="• Nodi Mesh      : scansione...", font=("Consolas", 11), text_color=MUTE, justify="left", wraplength=640)
+        self.lbl_mesh.pack(anchor="w", padx=16, pady=(2, 12))
 
         btns = ctk.CTkFrame(self, fg_color="transparent")
-        btns.pack(fill="x", padx=20, pady=(0, 20))
+        btns.pack(fill="x", padx=18, pady=(0, 16))
         ctk.CTkButton(
-            btns, text="Apri Onboarding & Copilot ↗", fg_color=ACC, text_color="#07080A",
-            hover_color="#d4ff47", font=("Segoe UI", 13, "bold"), height=38,
+            btns, text="Apri Onboarding Web ↗", fg_color=ACC, text_color="#07080A",
+            hover_color="#d4ff47", font=("Segoe UI", 12, "bold"), height=36,
             command=lambda: webbrowser.open(f"http://127.0.0.1:{ONBOARDING_PORT}"),
-        ).pack(side="left", expand=True, fill="x", padx=(0, 8))
+        ).pack(side="left", expand=True, fill="x", padx=(0, 6))
         ctk.CTkButton(
-            btns, text="↻ Riscansiona motori", fg_color=PANEL, border_width=1, border_color=LINE,
-            text_color=INK, height=38, command=self._refresh_engines,
-        ).pack(side="left", padx=(0, 8))
+            btns, text="↻ Aggiorna", fg_color=PANEL, border_width=1, border_color=LINE,
+            text_color=INK, height=36, width=96, command=self._refresh_telemetry,
+        ).pack(side="left", padx=(0, 6))
+        ctk.CTkButton(
+            btns, text="⬡ Riduci in Taskbar", fg_color=PANEL, border_width=1, border_color=LINE,
+            text_color=INK, height=36, command=self._hide_to_tray,
+        ).pack(side="left", padx=(0, 6))
         ctk.CTkButton(
             btns, text="Esci", fg_color=PANEL, border_width=1, border_color=LINE,
-            text_color=MUTE, width=76, height=38, command=self._on_close,
+            text_color=MUTE, width=72, height=36, command=self._quit_completely,
         ).pack(side="right")
+
+    def _start_tray_icon(self) -> None:
+        if _pystray is None:
+            return
+        pystray = _pystray
+
+        try:
+            img = create_tray_image(ACC)
+
+            def _open_web(_icon=None, _item=None):
+                webbrowser.open(f"http://127.0.0.1:{ONBOARDING_PORT}")
+
+            def _show_win(_icon=None, _item=None):
+                self.after(0, self._restore_from_tray)
+
+            def _refresh(_icon=None, _item=None):
+                self._refresh_telemetry()
+
+            def _exit(_icon=None, _item=None):
+                self.after(0, self._quit_completely)
+
+            def _res_label(_item=None) -> str:
+                r = (self._latest_telemetry.get("resources") or {})
+                return f"Risorse: CPU {r.get('cpu_percent', 0)}% · RAM {r.get('ram_used_gb', 0)}/{r.get('ram_total_gb', 0)} GB · Disco {r.get('disk_free_gb', 0)} GB"
+
+            def _ports_items():
+                svcs = (self._latest_telemetry.get("ports") or {}).get("active_ai_services") or []
+                if not svcs:
+                    return [pystray.MenuItem("Nessuna porta AI attiva", None, enabled=False)]
+                return [pystray.MenuItem(f":{s['port']} · {s['service']}", None, enabled=False) for s in svcs[:12]]
+
+            def _mesh_items():
+                nodes = (self._latest_telemetry.get("mesh") or {}).get("nodes") or []
+                if not nodes:
+                    return [pystray.MenuItem("Nessun nodo mesh rilevato", None, enabled=False)]
+                out = []
+                for n in nodes[:12]:
+                    lat = f" ({n['latency_ms']} ms)" if n.get("latency_ms") is not None else ""
+                    dot = "●" if n.get("status") == "online" else "○"
+                    out.append(pystray.MenuItem(f"{dot} {n['name']} · {n['address']}{lat}", None, enabled=False))
+                return out
+
+            menu = pystray.Menu(
+                pystray.MenuItem("Mostra Monitor", _show_win, default=True),
+                pystray.MenuItem(f"Apri Onboarding (:{ONBOARDING_PORT})", _open_web),
+                pystray.Menu.SEPARATOR,
+                pystray.MenuItem(_res_label, None, enabled=False),
+                pystray.MenuItem("Porte AI attive", pystray.Menu(_ports_items)),
+                pystray.MenuItem("Nodi Mesh", pystray.Menu(_mesh_items)),
+                pystray.Menu.SEPARATOR,
+                pystray.MenuItem("↻ Aggiorna ora", _refresh),
+                pystray.MenuItem("Esci completamente", _exit),
+            )
+            self._tray_icon = pystray.Icon("HyperSpaceNode", img, "HyperSpace v1.06", menu)
+            self._tray_icon.run()
+        except Exception:
+            self._tray_icon = None
+
+    def _hide_to_tray(self) -> None:
+        if self._tray_icon is not None:
+            self.withdraw()
+        else:
+            self.iconify()
+
+    def _restore_from_tray(self) -> None:
+        self.deiconify()
+        self.lift()
+        self.focus_force()
+
+    def _on_window_close_btn(self) -> None:
+        if self._tray_icon is not None:
+            self._hide_to_tray()
+        else:
+            self._quit_completely()
 
     def _boot_services(self) -> None:
         hw = probe_hardware()
         adv = recommend_profile(hw)
         hw_txt = (
             f"OS/GPU : {hw.get('os')} ({hw.get('arch')}) · {hw.get('gpu_name')} ({hw.get('gpu_backend')})\n"
-            f"RAM    : {hw.get('ram_total_gb')} GB · Tier: {adv.get('tier')}"
+            f"Tier   : {adv.get('tier')} · Tailscale: {hw.get('tailscale_ip') or 'non attivo'}"
         )
         self.after(0, lambda: self.lbl_hw.configure(text=hw_txt))
 
@@ -267,7 +459,7 @@ class HyperSpaceNodeApp(ctk.CTk):
             self._onboarding_srv = _ThreadedServer(("127.0.0.1", ONBOARDING_PORT), _make_onboarding_handler())
             threading.Thread(target=self._onboarding_srv.serve_forever, daemon=True).start()
             self.after(0, lambda: self.lbl_onb.configure(
-                text=f"✓ Onboarding + Copilot : http://127.0.0.1:{ONBOARDING_PORT}", text_color=ACC
+                text=f"✓ Onboarding Web : http://127.0.0.1:{ONBOARDING_PORT}", text_color=ACC
             ))
         except Exception as exc:
             self.after(0, lambda e=exc: self.lbl_onb.configure(text=f"✗ Onboarding : {e}", text_color="#ff5c5c"))
@@ -277,36 +469,81 @@ class HyperSpaceNodeApp(ctk.CTk):
             self._router_srv = _ThreadedServer(("0.0.0.0", ROUTER_PORT), _make_router_handler(self._router_state))
             threading.Thread(target=self._router_srv.serve_forever, daemon=True).start()
             self.after(0, lambda: self.lbl_rtr.configure(
-                text=f"✓ Dynamic /v1 Router v2 : http://0.0.0.0:{ROUTER_PORT}", text_color=ACC
+                text=f"✓ Router /v1     : http://0.0.0.0:{ROUTER_PORT}", text_color=ACC
             ))
         except Exception as exc:
             self.after(0, lambda e=exc: self.lbl_rtr.configure(text=f"⚠ Router :{ROUTER_PORT} occupata ({e})", text_color="#f59e0b"))
 
-        # 3. Initial engine scan + background loop
-        self._refresh_engines()
-        time.sleep(0.6)
+        # 3. Initial telemetry + background loop (8s refresh for taskbar monitor)
+        self._refresh_telemetry()
+        time.sleep(0.5)
         webbrowser.open(f"http://127.0.0.1:{ONBOARDING_PORT}")
 
-        while True:
-            time.sleep(15.0)
+        while not self._stop_event.wait(8.0):
             try:
-                self._refresh_engines()
+                self._refresh_telemetry()
             except Exception:
                 break
 
-    def _refresh_engines(self) -> None:
+    def _refresh_telemetry(self) -> None:
         def _run():
-            found = self._router_state.refresh_once()
-            if found:
-                txt = "• Motori /v1 attivi : " + ", ".join(f"{e['process']}:{e['port']}" for e in found)
-                col = ACC
+            self._router_state.refresh_once()
+            tel = collect_live_telemetry(BASE_DIR)
+            self._latest_telemetry = tel
+            r = tel.get("resources") or {}
+            p = tel.get("ports") or {}
+            m = tel.get("mesh") or {}
+
+            gpu_extra = ""
+            if r.get("gpu_util_percent") is not None:
+                gpu_extra = f" · GPU {int(r['gpu_util_percent'])}% ({r.get('vram_used_mb', 0)}/{r.get('vram_total_mb', 0)} MB)"
+            res_txt = (
+                f"Risorse ({tel.get('timestamp')}) : CPU {r.get('cpu_percent', 0)}% · "
+                f"RAM {r.get('ram_used_gb', 0)}/{r.get('ram_total_gb', 0)} GB ({r.get('ram_percent', 0)}%) · "
+                f"Disco {r.get('disk_free_gb', 0)} GB{gpu_extra}"
+            )
+
+            svcs = p.get("active_ai_services") or []
+            if svcs:
+                ports_txt = "• Porte AI attive : " + ", ".join(f":{s['port']} ({s['service']})" for s in svcs[:8])
+                ports_col = ACC
             else:
-                txt = "• Motori /v1 attivi : nessuno al momento (avvia Strata/Unsloth/Ollama/llama-server)"
-                col = MUTE
-            self.after(0, lambda: self.lbl_eng.configure(text=txt, text_color=col))
+                ports_txt = f"• Porte AI attive : nessuna ({p.get('listening_count', 0)} porte TCP in ascolto)"
+                ports_col = MUTE
+
+            nodes = m.get("nodes") or []
+            if nodes:
+                mesh_summary = " | ".join(
+                    f"{'●' if n.get('status') == 'online' else '○'} {n['name']} ({n['address']})"
+                    for n in nodes[:4]
+                )
+                mesh_txt = f"• Nodi Mesh ({m.get('online', 0)}/{m.get('total', 0)}) : {mesh_summary}"
+                mesh_col = ACC if m.get("online", 0) > 0 else MUTE
+            else:
+                mesh_txt = "• Nodi Mesh      : solo questo nodo (avvia Registry :8086 o Tailscale)"
+                mesh_col = MUTE
+
+            if self._tray_icon is not None:
+                try:
+                    self._tray_icon.title = format_tray_tooltip(tel)
+                    self._tray_icon.update_menu()
+                except Exception:
+                    pass
+
+            self.after(0, lambda: (
+                self.lbl_res.configure(text=res_txt),
+                self.lbl_eng.configure(text=ports_txt, text_color=ports_col),
+                self.lbl_mesh.configure(text=mesh_txt, text_color=mesh_col),
+            ))
         threading.Thread(target=_run, daemon=True).start()
 
-    def _on_close(self) -> None:
+    def _quit_completely(self) -> None:
+        self._stop_event.set()
+        if self._tray_icon is not None:
+            try:
+                self._tray_icon.stop()
+            except Exception:
+                pass
         for srv in (self._onboarding_srv, self._router_srv):
             if srv is not None:
                 try:
