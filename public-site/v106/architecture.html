@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Architettura — Native Edge + Optional Compose Hub</title>
+  <meta name="description" content="Spiegazione tecnica dell'architettura HyperSpace v1.06: esecuzione nativa senza virtualizzazione, Dynamic Router, memoria Hermes e principio Zero Secret.">
+  <meta property="og:title" content="Architettura — Native Edge + Optional Compose Hub">
+  <meta property="og:description" content="Spiegazione tecnica dell'architettura HyperSpace v1.06: esecuzione nativa senza virtualizzazione, Dynamic Router, memoria Hermes e principio Zero Secret.">
+  <meta property="og:type" content="article">
+  <meta property="og:image" content="assets/hero_mesh.png">
+  <meta property="og:locale" content="it_IT">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%2307080A' stroke='%23C6F432' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23C6F432'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Unbounded:wght@400;600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- ===== NAVBAR ===== -->
+  <header class="navbar" role="banner">
+    <nav aria-label="Navigazione principale">
+      <a href="index.html" class="navbar__brand">HyperSpace / 00MESH</a>
+      <button class="navbar__toggle" aria-expanded="false" aria-controls="nav-menu" aria-label="Apri menu di navigazione">
+        <span class="navbar__toggle-bar" aria-hidden="true"></span>
+        <span class="navbar__toggle-bar" aria-hidden="true"></span>
+        <span class="navbar__toggle-bar" aria-hidden="true"></span>
+      </button>
+      <ul id="nav-menu" role="list" class="navbar__links">
+        <li><a href="index.html">Home</a></li>
+        <li><a href="download.html">Download</a></li>
+        <li><a href="architecture.html" aria-current="page">Architettura</a></li>
+        <li><a href="radio.html">Poetry Radio</a></li>
+        <li><a href="faq.html">FAQ</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <!-- Hero -->
+  <header class="hero">
+    <img src="assets/hero_mesh.png" alt="Reti distribuite di nodi HyperSpace interconnessi in mesh" width="1200" height="600">
+    <h1>Architettura — Native Edge + Optional Compose Hub</h1>
+    <p class="lead">Ecco la spiegazione tecnica dell'architettura HyperSpace v1.06. Niente fuffa, solo ingegneria.</p>
+  </header>
+
+  <!-- Contenuto principale -->
+  <main>
+
+    <!-- Sezione 1 -->
+    <section aria-labelledby="sezione-nativa">
+      <h2 id="sezione-nativa">1. Esecuzione Nativa: Addio al Layer di Astrazione</h2>
+
+      <figure>
+        <img src="assets/native_edge.png" alt="Diagramma del binding nativo tra orchestratore HyperSpace e driver hardware GPU senza layer di virtualizzazione" loading="lazy" width="960" height="540">
+        <figcaption>Binding nativo: l'orchestratore comunica direttamente con il driver hardware, eliminando ogni passaggio intermedio.</figcaption>
+      </figure>
+
+      <p>Il problema principale dei sistemi distribuiti attuali è l'overhead di virtualizzazione. Se usi Docker per far girare un modello, stai pagando un "tassa" in termini di latenza e gestione della memoria (il classico processo <code>vmmem</code> che mangia RAM senza motivo).</p>
+
+      <p>In HyperSpace v1.06, i nodi Desktop/GPU non girano in container isolati. L'orchestratore comunica direttamente con il driver hardware tramite <strong>binding nativo</strong>.</p>
+
+      <ul>
+        <li>Su <strong>macOS</strong>, l'esecuzione avviene via <strong>Metal</strong> senza passaggi intermedi.</li>
+        <li>Su <strong>Linux/Windows</strong>, parliamo di <strong>CUDA</strong> puro.</li>
+      </ul>
+
+      <p>Il risultato: il modello occupa esattamente la VRAM che dichiara. Zero overhead di virtualizzazione, zero latenza di rete interna. Se la GPU ha 24GB, HyperSpace ne usa 24GB, non 22GB + 2GB di sistema operativo/Docker.</p>
+    </section>
+
+    <!-- Sezione 2 -->
+    <section aria-labelledby="sezione-router">
+      <h2 id="sezione-router">2. Dynamic Router (Porta :8889): Unificazione dello Stack</h2>
+
+      <p>Attualmente, se vuoi far comunicare un nodo con Strata, Unsloth o LM Studio, devi gestire un caos di porte (8080, 11434, 3000, ecc.). Questo rompe l'automazione e crea problemi di firewall e routing.</p>
+
+      <p>HyperSpace introduce un <strong>Router Dinamico centralizzato sulla porta :8889</strong>.<br>
+      Il router agisce come un proxy intelligente (Layer 7). Quando invii una richiesta, il router analizza l'header e instrada il traffico al backend specifico (che sia un'istanza Unsloth per il fine-tuning o LM Studio per l'inferenza) senza che il client debba sapere dove si trovi il servizio.</p>
+
+      <p>Hai un unico punto di ingresso. Il resto è invisibile.</p>
+    </section>
+
+    <!-- Sezione 3 -->
+    <section aria-labelledby="sezione-hermes">
+      <h2 id="sezione-hermes">3. Memoria Hermes: Gestione dello Stato Distribuito</h2>
+
+      <figure>
+        <img src="assets/radio_vinyl.png" alt="Visualizzazione concettuale della frammentazione del contesto in vettori di rilevanza — memoria Hermes" loading="lazy" width="960" height="540">
+        <figcaption>Hermes frammenta il contesto in vettori pronti all'uso, recuperando solo i token di rilevanza necessari per ogni step di inferenza.</figcaption>
+      </figure>
+
+      <p>La memoria Hermes non è un semplice database di chat. È un sistema di <strong>context-sharding</strong>.</p>
+
+      <p>Invece di caricare l'intero storico della conversazione in ogni richiesta (che saturerebbe la banda e la memoria), Hermes frammenta il contesto in vettori pronti all'uso. Quando un nodo deve rispondere, Hermes recupera solo i "token di rilevanza" necessari per quel determinato step di inferenza.<br>
+      Questo permette di mantenere sessioni lunghissime su nodi con memoria limitata, spostando il peso del contesto tra i nodi della rete in modo fluido.</p>
+    </section>
+
+    <!-- Sezione 4 -->
+    <section aria-labelledby="sezione-zero-secret">
+      <h2 id="sezione-zero-secret">4. Zero Secret Principle: Sicurezza nel Repository</h2>
+
+      <p>Il rischio principale dei repository open-source o condivisi è la fuga di API Key o credenziali hardcoded.</p>
+
+      <p>HyperSpace v1.06 applica il principio <strong>Zero Secret</strong>:</p>
+
+      <ul>
+        <li><strong>Nessun segreto nel codice:</strong> Il repository contiene solo la logica di esecuzione.</li>
+        <li><strong>Iniezione a Runtime:</strong> Le chiavi, i token e le configurazioni sensibili vengono iniettati esclusivamente in memoria durante l'avvio del nodo, tramite variabili d'ambiente o vault locali.</li>
+        <li><strong>Isolamento:</strong> Anche se qualcuno clona l'intero repository o accede al codice sorgente, non troverà alcun dato che permetta l'accesso ai tuoi nodi o alle tue API.</li>
+      </ul>
+
+      <p>Il codice è pubblico, l'accesso è privato. Punto.</p>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer>
+    <p>&copy; 2025 HyperSpace — v1.06</p>
+  </footer>
+
+<script src="app.js" defer></script>
+<script src="radio-bar.js" defer></script>
+</body>
+</html>

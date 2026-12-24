@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Download v1.06 — Installer Nativi (.dmg / .exe)</title>
+  <meta name="description" content="Scarica la versione 1.06 con installer nativi per macOS (Apple Silicon Metal), Windows (CUDA) e Linux. Scegli il modello Micro-LLM ideale per la tua RAM.">
+  <meta property="og:title" content="Download v1.06 — Installer Nativi (.dmg / .exe)">
+  <meta property="og:description" content="Scarica la versione 1.06 con installer nativi per macOS, Windows e Linux. Performance massime, zero container.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="assets/hero_mesh.png">
+  <meta property="og:locale" content="it_IT">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%2307080A' stroke='%23C6F432' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23C6F432'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Unbounded:wght@400;600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- ===== NAVBAR ===== -->
+  <header class="navbar" role="banner">
+    <nav aria-label="Navigazione principale">
+      <a href="index.html" class="navbar__brand">HyperSpace / 00MESH</a>
+      <button class="navbar__toggle" aria-expanded="false" aria-controls="nav-menu" aria-label="Apri menu di navigazione">
+        <span class="navbar__toggle-bar" aria-hidden="true"></span>
+        <span class="navbar__toggle-bar" aria-hidden="true"></span>
+        <span class="navbar__toggle-bar" aria-hidden="true"></span>
+      </button>
+      <ul id="nav-menu" role="list" class="navbar__links">
+        <li><a href="index.html">Home</a></li>
+        <li><a href="download.html" aria-current="page">Download</a></li>
+        <li><a href="architecture.html">Architettura</a></li>
+        <li><a href="radio.html">Poetry Radio</a></li>
+        <li><a href="faq.html">FAQ</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <!-- ===== HERO ===== -->
+  <header class="hero hero--download">
+    <img
+      src="assets/hero_mesh.png"
+      alt="Rete geometrica stilizzata che simboleggia l'infrastruttura nativa del software"
+      class="hero__image"
+      width="1200"
+      height="600"
+    >
+    <div class="hero__content">
+      <h1>Download v1.06</h1>
+      <p>Scegli la tua piattaforma. Abbiamo ottimizzato ogni build per estrarre il massimo dall'hardware locale, eliminando il sovraccarico dei container.</p>
+    </div>
+  </header>
+
+  <!-- ===== MAIN CONTENT ===== -->
+  <main class="container">
+
+    <!-- Piattaforme di download -->
+    <section aria-labelledby="piattaforme-heading" class="platforms">
+      <h2 id="piattaforme-heading" class="sr-only">Scarica per piattaforma</h2>
+
+      <div class="platforms__grid">
+
+        <!-- macOS -->
+        <article class="card card--platform">
+          <div class="card__icon" aria-hidden="true">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.3-.03 2.52.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.37 2.83z"/>
+              <path d="M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/>
+            </svg>
+          </div>
+          <h3>macOS</h3>
+          <a href="#" class="btn btn--primary" role="button">
+            Scarica .dmg (Apple Silicon Metal)
+          </a>
+          <p>Ottimizzato specificamente per chip M1, M2 e M3. Utilizza direttamente la GPU tramite Metal. Nessun Docker, nessuna latenza inutile.</p>
+        </article>
+
+        <!-- Windows -->
+        <article class="card card--platform">
+          <div class="card__icon" aria-hidden="true">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 12h8V3H3v9zm0 9h8v-9H3v9zm10 0h8v-9h-8v9zm0-18v9h8V3h-8z"/>
+            </svg>
+          </div>
+          <h3>Windows</h3>
+          <a href="#" class="btn btn--primary" role="button">
+            Scarica .exe (Nativo CUDA)
+          </a>
+          <p>Build dedicata per schede NVIDIA. Sfrutta i core CUDA per un'inferenza immediata. Velocità pura, zero configurazioni manuali.</p>
+        </article>
+
+        <!-- Linux -->
+        <article class="card card--platform">
+          <div class="card__icon" aria-hidden="true">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="4 17 10 11 4 5"/>
+              <line x1="12" y1="19" x2="20" y2="19"/>
+            </svg>
+          </div>
+          <h3>Linux</h3>
+          <a href="#" class="btn btn--primary" role="button">
+            Scarica Script Nativo
+          </a>
+          <p>Eseguibile via terminale. Performance massime su kernel Linux.</p>
+          <p class="card__note"><em>Roadmap: Supporto nativo per distribuzione pacchetti .deb e .rpm in arrivo.</em></p>
+        </article>
+
+      </div>
+    </section>
+
+    <!-- Immagine decorativa sotto le piattaforme -->
+    <figure class="section-image">
+      <img
+        src="assets/native_edge.png"
+        alt="Rappresentazione visiva dell'elaborazione nativa ai bordi del dispositivo senza dipendenze esterne"
+        loading="lazy"
+        width="960"
+        height="400"
+      >
+    </figure>
+
+    <!-- Tabella modelli -->
+    <section aria-labelledby="modelli-heading" class="models">
+      <h2 id="modelli-heading">Micro-LLM Copilot: Scegli il tuo modello</h2>
+      <p class="models__subtitle"><em>Non sai quale usare? Controlla la tua RAM e seleziona la configurazione ideale per il tuo sistema.</em></p>
+
+      <div class="table-wrapper" role="region" aria-labelledby="modelli-heading" tabindex="0">
+        <table>
+          <caption class="sr-only">Tabella comparativa dei modelli Micro-LLM disponibili con requisiti di RAM minima</caption>
+          <thead>
+            <tr>
+              <th scope="col">Modello</th>
+              <th scope="col">RAM Minima</th>
+              <th scope="col">Profilo d'uso</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Gemma 4 E2B</strong></td>
+              <td>≥ 8 GB</td>
+              <td>Massima precisione e ragionamento complesso.</td>
+            </tr>
+            <tr>
+              <td><strong>Qwen3-1.7B</strong></td>
+              <td>6 – 8 GB</td>
+              <td>Il miglior equilibrio tra velocità e contesto.</td>
+            </tr>
+            <tr>
+              <td><strong>Gemma-3-1B</strong></td>
+              <td>&lt; 6 GB</td>
+              <td>Ultra-leggero. Ideale per macchine datate o task semplici.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Avvio rapido -->
+    <section aria-labelledby="avvio-heading" class="quickstart">
+      <h2 id="avvio-heading">Avvio rapido (3 passi)</h2>
+
+      <ol class="steps">
+        <li class="step">
+          <span class="step__number" aria-hidden="true">1</span>
+          <div class="step__content">
+            <h3>Installa:</h3>
+            <p>Apri il file scaricato e trascina l'app nella cartella Applicazioni (macOS) o lancia l'installer (Windows/Linux).</p>
+          </div>
+        </li>
+        <li class="step">
+          <span class="step__number" aria-hidden="true">2</span>
+          <div class="step__content">
+            <h3>Configura:</h3>
+            <p>Al primo avvio, seleziona il modello che meglio si adatta alla tua RAM.</p>
+          </div>
+        </li>
+        <li class="step">
+          <span class="step__number" aria-hidden="true">3</span>
+          <div class="step__content">
+            <h3>Lancia:</h3>
+            <p>Apri il terminale integrato e inizia a scrivere. Il Copilot è pronto.</p>
+          </div>
+        </li>
+      </ol>
+    </section>
+
+  </main>
+
+  <!-- ===== FOOTER ===== -->
+  <footer class="footer">
+    <p>&copy; 2024 Micro-LLM — Tutti i diritti riservati.</p>
+    <nav aria-label="Navigazione del footer">
+      <a href="index.html">Home</a>
+      <a href="download.html">Download</a>
+      <a href="architecture.html">Architettura</a>
+      <a href="radio.html">Poetry Radio</a>
+      <a href="faq.html">FAQ</a>
+    </nav>
+  </footer>
+
+<script src="app.js" defer></script>
+<script src="radio-bar.js" defer></script>
+</body>
+</html>

@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_SRC_DIR = ROOT / "data" / "music" / "poetry_hiphop" / "vol2_aesthetic_biomimesis"
+DEFAULT_SRC_DIR = ROOT / "data" / "music" / "poetry_hiphop"
 DEFAULT_RADIO_DIR = ROOT / "public-site" / "radio"
 FFMPEG = "/opt/homebrew/bin/ffmpeg"
 FFPROBE = "/opt/homebrew/bin/ffprobe"
@@ -31,12 +31,33 @@ def _probe_duration(audio_path: Path) -> float:
         return 0.0
 
 
+def _infer_genre_from_stem(stem: str) -> str:
+    s = stem.lower()
+    if "trap" in s or "drill" in s:
+        return "trap"
+    if any(k in s for k in ("boombap", "hiphop", "hip_hop", "detroit", "gfunk", "jazzhop", "oldschool", "hamlet", "amleto", "shake_")):
+        return "hiphop"
+    if any(k in s for k in ("tekno", "techno", "dubstep", "goa", "house", "idm", "dnb", "synthwave")):
+        return "electronic"
+    if "jazz" in s:
+        return "jazz"
+    if "rock" in s:
+        return "rock"
+    if "mashup" in s:
+        return "mashup"
+    return "experimental"
+
+
 def _parse_md(audio_path: Path) -> Dict[str, Any]:
     md_path = audio_path.with_suffix(".md")
+    if not md_path.exists() and audio_path.stem.endswith("_mastered"):
+        alt = audio_path.with_name(audio_path.stem[:-9] + ".md")
+        if alt.exists():
+            md_path = alt
     meta: Dict[str, Any] = {
-        "title": audio_path.stem.replace("_", " ").title(),
+        "title": audio_path.stem.replace("_mastered", "").replace("_", " ").title(),
         "author": "Public Domain",
-        "genre": "experimental",
+        "genre": _infer_genre_from_stem(audio_path.stem),
         "language": "en",
         "bpm": 0,
         "lyrics": "",
@@ -46,7 +67,7 @@ def _parse_md(audio_path: Path) -> Dict[str, Any]:
         return meta
     text = md_path.read_text(encoding="utf-8", errors="ignore")
     for ln in text.splitlines():
-        if ln.startswith("# ") and meta["title"] == audio_path.stem.replace("_", " ").title():
+        if ln.startswith("# "):
             meta["title"] = ln[2:].strip()
         elif ln.startswith("- **Autore**:"):
             m = re.search(r"`([^`]+)`", ln)
@@ -63,12 +84,21 @@ def _parse_md(audio_path: Path) -> Dict[str, Any]:
             mb = re.search(r"\*\*BPM\*\*:\s*`(\d+)`", ln)
             if mb:
                 meta["bpm"] = int(mb.group(1))
+        elif ln.startswith("- **BPM**:"):
+            mb = re.search(r"`(\d+)`", ln)
+            if mb:
+                meta["bpm"] = int(mb.group(1))
+            ml = re.search(r"\*\*Lingua\*\*:\s*`([^`]+)`", ln)
+            if ml:
+                meta["language"] = ml.group(1).strip().lower()
     if "## Poesia Originale" in text:
         m_orig = re.search(r"## Poesia Originale[^\n]*\n+```\n(.*?)\n```", text, re.S)
         if m_orig:
             meta["original_text"] = m_orig.group(1).strip()
     if "## Testo Adattato" in text:
         meta["lyrics"] = text.split("## Testo Adattato", 1)[1].strip()
+    elif "## Testo" in text:
+        meta["lyrics"] = text.split("## Testo", 1)[1].strip()
     return meta
 
 
@@ -99,6 +129,16 @@ def _ensure_cover(audio_path: Path, covers_out: Path) -> str:
     )
     if dest.exists() and dest.stat().st_size > 2000:
         return f"covers/{dest.name}"
+
+    # Fallback: shared Hamlet/Shakespeare cover art for Hamlet & Shakespeare tracks
+    low = audio_path.stem.lower()
+    hamlet_cov = ROOT / "data" / "music" / "poetry_hiphop" / "covers" / "hamlet_youtube_cover.png"
+    if any(k in low for k in ("hamlet", "amleto", "shake_")) and hamlet_cov.exists():
+        shared = covers_out / "hamlet_default.jpg"
+        if not shared.exists():
+            subprocess.run([FFMPEG, "-y", "-v", "error", "-i", str(hamlet_cov), "-q:v", "4", str(shared)], check=False)
+        if shared.exists():
+            return f"covers/{shared.name}"
     return ""
 
 
@@ -114,10 +154,23 @@ def main() -> int:
     audio_out.mkdir(parents=True, exist_ok=True)
     covers_out.mkdir(parents=True, exist_ok=True)
 
-    mp3s = sorted(
-        [p for p in args.src.iterdir() if p.suffix.lower() == ".mp3" and p.stat().st_size > 100_000],
+    # Recursively gather MP3s, preferring *_mastered.mp3 over *_raw.mp3
+    all_mp3s = sorted(
+        [p for p in args.src.rglob("*.mp3") if p.stat().st_size > 100_000],
         key=lambda p: p.stat().st_mtime,
     )
+    mastered_stems = {
+        p.stem.replace("_mastered", "") for p in all_mp3s if p.stem.endswith("_mastered")
+    }
+    mp3s: List[Path] = []
+    seen_names: set[str] = set()
+    for p in all_mp3s:
+        if p.stem.endswith("_raw") and p.stem.replace("_raw", "") in mastered_stems:
+            continue
+        if p.name in seen_names:
+            continue
+        seen_names.add(p.name)
+        mp3s.append(p)
 
     tracks: List[Dict[str, Any]] = []
     total_dur = 0.0

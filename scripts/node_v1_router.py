@@ -1,25 +1,30 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""HyperSpace Dynamic Node /v1 Router — Zero-Config Reverse Proxy (Pure Stdlib).
+"""HyperSpace Dynamic Node /v1 Router v2 — Zero-Config Reverse Proxy (Pure Stdlib).
 
-Risolve per sempre il problema delle porte casuali (es. `strata-desktop` su 127.0.0.1:63136):
-- Espone UNA sola porta fissa verso Tailscale/LAN (default: `0.0.0.0:8889`).
-- Scansiona in background i processi locali (`strata*`, `llama-server*`, `unsloth*`,
-  `lm-studio*`, `ollama*`, `vllm*`) per nome e verifica `http://127.0.0.1:<port>/v1/models`.
-- Se un motore cambia porta dopo un riavvio, il router aggiorna la destinazione da solo
-  senza `netsh portproxy` né nuove regole firewall.
+Novità v2 (da specifica R&D notturna `03_dynamic_mesh_router_v2_spec.md`):
+- Auto-discovery per nome processo (`strata*`, `llama-server*`, `unsloth*`,
+  `ollama*`, `lm-studio*`, `vllm*`) + probe `/v1/models`.
+- Rewrite automatico dell'header `Host: 127.0.0.1:<upstream_port>` sui proxy call.
+- Supporto opzionale `NODE_ROUTER_UPSTREAM_KEY` (o `--upstream-key`) per backend
+  autenticati come Unsloth/Strata: **mai** stampato nei log né in `/router/status`.
+- `HeartbeatReporter` opzionale verso il Registry (`--registry-url http://...:8086`)
+  con `node_id`, `models`, `upstreams`, `listen_port` e `last_scan_epoch`.
 
 Uso:
   python scripts/node_v1_router.py --host 0.0.0.0 --port 8889
+  NODE_ROUTER_UPSTREAM_KEY=... python scripts/node_v1_router.py --registry-url http://100.x.y.z:8086
 """
 from __future__ import annotations
 
 import argparse
 import http.server
 import json
+import os
 import platform
 import re
 import shutil
+import socket
 import socketserver
 import subprocess
 import threading
@@ -32,6 +37,12 @@ ENGINE_PATTERNS = re.compile(
     r"(strata|llama-server|llama_server|unsloth|ollama|lm-studio|lmstudio|vllm|lms)",
     re.IGNORECASE,
 )
+
+
+def _mask_key(key: str) -> str:
+    if not key:
+        return "none"
+    return f"configured(len={len(key)})"
 
 
 def _scan_engine_ports() -> List[Dict[str, Any]]:
@@ -95,9 +106,12 @@ def _scan_engine_ports() -> List[Dict[str, Any]]:
     return results
 
 
-def _probe_openai_models(port: int, timeout: float = 1.5) -> Tuple[bool, List[str]]:
+def _probe_openai_models(port: int, *, upstream_key: str = "", timeout: float = 1.5) -> Tuple[bool, List[str]]:
     url = f"http://127.0.0.1:{port}/v1/models"
-    req = urllib.request.Request(url, headers={"Accept": "application/json"})
+    headers = {"Accept": "application/json", "Host": f"127.0.0.1:{port}"}
+    if upstream_key:
+        headers["Authorization"] = f"Bearer {upstream_key}"
+    req = urllib.request.Request(url, headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             if resp.status != 200:
@@ -118,22 +132,40 @@ def _probe_openai_models(port: int, timeout: float = 1.5) -> Tuple[bool, List[st
 class RouterState:
     """Thread-safe registry of discovered local OpenAI-compatible engines."""
 
-    def __init__(self, *, listen_port: int, scan_interval_s: float = 5.0) -> None:
+    def __init__(
+        self,
+        *,
+        listen_port: int,
+        scan_interval_s: float = 5.0,
+        upstream_key: str = "",
+        node_id: str = "",
+    ) -> None:
         self.listen_port = listen_port
         self.scan_interval_s = max(1.0, float(scan_interval_s))
+        self.upstream_key = (upstream_key or "").strip()
+        self.node_id = node_id or socket.gethostname()
         self._lock = threading.RLock()
         self.upstreams: List[Dict[str, Any]] = []
         self.last_scan: float = 0.0
+        self.last_heartbeat_ok: Optional[bool] = None
+        self.last_heartbeat_epoch: float = 0.0
 
-    def refresh_once(self, *, candidates: Optional[List[Dict[str, Any]]] = None, probe_fn=None) -> List[Dict[str, Any]]:
+    def refresh_once(
+        self,
+        *,
+        candidates: Optional[List[Dict[str, Any]]] = None,
+        probe_fn=None,
+    ) -> List[Dict[str, Any]]:
         cands = candidates if candidates is not None else _scan_engine_ports()
-        probe = probe_fn or _probe_openai_models
         discovered: List[Dict[str, Any]] = []
         for c in cands:
             port = int(c["port"])
             if port == self.listen_port:
                 continue
-            ok, models = probe(port)
+            if probe_fn is not None:
+                ok, models = probe_fn(port)
+            else:
+                ok, models = _probe_openai_models(port, upstream_key=self.upstream_key)
             if ok:
                 discovered.append({
                     "process": c.get("process", "unknown"),
@@ -172,15 +204,47 @@ class RouterState:
                         })
             return out
 
+    def build_heartbeat_payload(self) -> Dict[str, Any]:
+        models = [m["id"] for m in self.merged_models()]
+        with self._lock:
+            return {
+                "node_id": self.node_id,
+                "port": self.listen_port,
+                "role": "inference-router-v2",
+                "models": models,
+                "upstream_count": len(self.upstreams),
+                "last_scan_epoch": round(self.last_scan, 1),
+            }
+
     def snapshot(self) -> Dict[str, Any]:
         with self._lock:
             return {
                 "ok": True,
+                "version": "2.0",
+                "node_id": self.node_id,
                 "listen_port": self.listen_port,
+                "upstream_auth": _mask_key(self.upstream_key),
                 "last_scan_epoch": round(self.last_scan, 1),
+                "last_heartbeat_ok": self.last_heartbeat_ok,
+                "last_heartbeat_epoch": round(self.last_heartbeat_epoch, 1),
                 "upstream_count": len(self.upstreams),
                 "upstreams": list(self.upstreams),
             }
+
+
+def _send_heartbeat(registry_url: str, payload: Dict[str, Any], timeout: float = 4.0) -> bool:
+    url = f"{registry_url.rstrip('/')}/nodes/heartbeat"
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return 200 <= resp.status < 300
+    except Exception:
+        return False
 
 
 def _make_handler(state: RouterState):
@@ -214,11 +278,17 @@ def _make_handler(state: RouterState):
                 return
 
             target_url = f"{upstream['url']}{self.path}"
-            headers = {}
-            for key in ("Content-Type", "Accept", "Authorization"):
+            # HostHeaderRewriter: rewrite Host to match local upstream socket
+            headers = {"Host": f"127.0.0.1:{upstream['port']}"}
+            for key in ("Content-Type", "Accept"):
                 val = self.headers.get(key)
                 if val:
                     headers[key] = val
+            # UpstreamKeyManager: inject configured key or forward caller header
+            if state.upstream_key:
+                headers["Authorization"] = f"Bearer {state.upstream_key}"
+            elif self.headers.get("Authorization"):
+                headers["Authorization"] = self.headers["Authorization"]
 
             req = urllib.request.Request(target_url, data=body, headers=headers, method=method)
             try:
@@ -264,17 +334,30 @@ class _ThreadedServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="HyperSpace Dynamic Local /v1 Router")
+    parser = argparse.ArgumentParser(description="HyperSpace Dynamic Local /v1 Router v2")
     parser.add_argument("--host", default="0.0.0.0", help="Bind host (default 0.0.0.0)")
     parser.add_argument("--port", type=int, default=8889, help="Fixed Tailscale/LAN port (default 8889)")
     parser.add_argument("--scan-interval", type=float, default=5.0, help="Rescan interval in seconds")
+    parser.add_argument("--upstream-key", default=os.getenv("NODE_ROUTER_UPSTREAM_KEY", ""), help="Optional local upstream Bearer key")
+    parser.add_argument("--registry-url", default=os.getenv("REGISTRY_URL", ""), help="Optional Registry URL for heartbeat announce")
+    parser.add_argument("--heartbeat-interval", type=float, default=30.0, help="Heartbeat interval in seconds")
+    parser.add_argument("--node-id", default=os.getenv("NODE_ID", ""), help="Node identifier for Registry heartbeat")
     args = parser.parse_args()
 
-    state = RouterState(listen_port=args.port, scan_interval_s=args.scan_interval)
+    state = RouterState(
+        listen_port=args.port,
+        scan_interval_s=args.scan_interval,
+        upstream_key=args.upstream_key,
+        node_id=args.node_id,
+    )
     found = state.refresh_once()
-    print(f"[ROUTER] Listen http://{args.host}:{args.port} | Discovered {len(found)} engine(s): {found}", flush=True)
+    print(
+        f"[ROUTER-v2] Listen http://{args.host}:{args.port} | auth={_mask_key(state.upstream_key)} | "
+        f"Discovered {len(found)} engine(s)",
+        flush=True,
+    )
 
-    def _loop() -> None:
+    def _scan_loop() -> None:
         while True:
             time.sleep(state.scan_interval_s)
             try:
@@ -282,7 +365,17 @@ def main() -> int:
             except Exception:
                 pass
 
-    threading.Thread(target=_loop, daemon=True).start()
+    def _hb_loop() -> None:
+        while args.registry_url:
+            ok = _send_heartbeat(args.registry_url, state.build_heartbeat_payload())
+            state.last_heartbeat_ok = ok
+            state.last_heartbeat_epoch = time.time()
+            time.sleep(max(5.0, float(args.heartbeat_interval)))
+
+    threading.Thread(target=_scan_loop, daemon=True).start()
+    if args.registry_url:
+        threading.Thread(target=_hb_loop, daemon=True).start()
+
     server = _ThreadedServer((args.host, args.port), _make_handler(state))
     try:
         server.serve_forever()

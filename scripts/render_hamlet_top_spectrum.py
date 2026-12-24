@@ -190,8 +190,12 @@ def render_one(filename: str, is_top: bool) -> Path:
                 "audio_source": str(audio_path),
                 "title": f"{'★ TOP · ' if is_top else ''}{title}",
                 "is_top": is_top,
+                "description": (
+                    "🎧 24/7 AI Poetry Radio: https://www.zerozerocomputer.it/radio/\n"
+                    "🌐 ZeroZeroComputer / 00MESH: https://www.zerozerocomputer.it\n"
+                ),
                 "language": "en",
-                "tags": ["hamlet", "shakespeare", "hip hop", "rap", "ai music", "00mesh"],
+                "tags": ["zerozerocomputer", "hamlet", "shakespeare", "hip hop", "rap", "ai music", "00mesh"],
                 "privacy_status": "unlisted",
             },
             indent=2,

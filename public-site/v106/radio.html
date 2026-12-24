@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>00MESH AI Poetry Radio — Showcase</title>
+  <meta name="description" content="00MESH AI Poetry Radio: 146+ tracce di poesia mondiale trasformata in esperienza sonora. Generazione algoritmica, suono analogico, oltre 6 ore di narrazione continua.">
+  <meta property="og:title" content="00MESH AI Poetry Radio — Showcase">
+  <meta property="og:description" content="Poesia mondiale. Generazione algoritmica. Suono analogico. Un flusso continuo di letteratura universale trasformata in esperienza sonora.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="assets/radio_vinyl.png">
+  <meta property="og:locale" content="it_IT">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%2307080A' stroke='%23C6F432' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23C6F432'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Unbounded:wght@400;600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- ===== NAVBAR ===== -->
+  <header class="navbar" role="banner">
+    <nav aria-label="Navigazione principale">
+      <a href="index.html" class="navbar__brand">HyperSpace / 00MESH</a>
+      <button class="navbar__toggle" aria-expanded="false" aria-controls="nav-menu" aria-label="Apri menu di navigazione">
+        <span class="navbar__toggle-bar" aria-hidden="true"></span>
+        <span class="navbar__toggle-bar" aria-hidden="true"></span>
+        <span class="navbar__toggle-bar" aria-hidden="true"></span>
+      </button>
+      <ul id="nav-menu" role="list" class="navbar__links">
+        <li><a href="index.html">Home</a></li>
+        <li><a href="download.html">Download</a></li>
+        <li><a href="architecture.html">Architettura</a></li>
+        <li><a href="radio.html" aria-current="page">Poetry Radio</a></li>
+        <li><a href="faq.html">FAQ</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <!-- ===== HERO ===== -->
+  <header class="hero hero--radio">
+    <div class="hero__content">
+      <h1>00MESH AI Poetry Radio</h1>
+      <p class="hero__tagline"><strong>Poesia mondiale. Generazione algoritmica. Suono analogico.</strong></p>
+      <p class="hero__lead">Non è un loop di sottofondo. È un flusso continuo di letteratura universale trasformata in esperienza sonora. 146+ tracce, oltre 6 ore di narrazione e musica che non si ferma mai.</p>
+    </div>
+    <figure class="hero__image">
+      <img src="assets/radio_vinyl.png" alt="Disco in vinile con visualizzazione sonora del progetto 00MESH AI Poetry Radio" loading="lazy" width="600" height="400">
+    </figure>
+  </header>
+
+  <!-- ===== MAIN CONTENT ===== -->
+  <main class="page-content">
+
+    <!-- Il Canone -->
+    <section class="section" aria-labelledby="canone-heading">
+      <h2 id="canone-heading">Il Canone</h2>
+      <p>Abbiamo selezionato i giganti del pubblico dominio per costruire un archivio che attraversa i secoli: dalla precisione di <strong>Dante</strong> e <strong>Shakespeare</strong>, alla malinconia di <strong>Leopardi</strong>, fino al misticismo di <strong>Rumi</strong>, <strong>Gibran</strong> e <strong>Jodorowsky</strong>, passando per la rivoluzione di <strong>Rimbaud</strong>.</p>
+      <blockquote class="callout">
+        <p>La nostra AI non legge solo testi; ne interpreta l'anima.</p>
+      </blockquote>
+    </section>
+
+    <!-- La Pipeline -->
+    <section class="section" aria-labelledby="pipeline-heading">
+      <h2 id="pipeline-heading">La Pipeline (Senza compromessi)</h2>
+      <p>Dimentica le voci sintetiche piatte e il suono "metallico" tipico dei modelli AI. Abbiamo costruito un'architettura custom per ottenere un risultato organico:</p>
+      <ul class="feature-list">
+        <li class="feature-list__item">
+          <h3>Linguaggio</h3>
+          <p>Pipeline basata su <strong>Gemma 4 26B</strong> per una comprensione semantica profonda e un'intonazione naturale.</p>
+        </li>
+        <li class="feature-list__item">
+          <h3>Composizione</h3>
+          <p>Motore <strong>ACE Music</strong> su <strong>PyTorch/CUDA</strong> per generare strutture musicali coerenti con il ritmo del verso.</p>
+        </li>
+        <li class="feature-list__item">
+          <h3>Audio</h3>
+          <p>Processo di <strong>mastering analogico</strong> specifico per eliminare le frequenze artificiali e restituire calore e corpo al suono.</p>
+        </li>
+        <li class="feature-list__item">
+          <h3>Visual</h3>
+          <p>Ogni traccia è accompagnata da artwork generati via <strong>ComfyUI</strong>, pensati per l'estetica 00MESH.</p>
+        </li>
+      </ul>
+    </section>
+
+    <!-- Immagine ponte -->
+    <figure class="section__image">
+      <img src="assets/native_edge.png" alt="Visualizzazione dell'architettura Native Edge che supporta la pipeline audio di 00MESH" loading="lazy" width="800" height="450">
+    </figure>
+
+    <!-- Validazione -->
+    <section class="section" aria-labelledby="validazione-heading">
+      <h2 id="validazione-heading">Validazione</h2>
+      <p>Il progetto non è solo un esperimento tecnico. Il singolo <em>"To Be or Not to Be"</em> ha generato oltre <strong>430 view in 24 ore su LinkedIn</strong>, confermando la capacità di questa fusione tra codice e cultura di catturare l'attenzione in un mondo saturo di rumore.</p>
+    </section>
+
+    <!-- CTA Player Live -->
+    <section class="section section--cta" aria-labelledby="cta-heading">
+      <hr>
+      <h2 id="cta-heading"><strong>Ascolta il flusso in tempo reale.</strong></h2>
+      <a href="../radio/index.html" class="btn btn--primary btn--large" role="button">
+        👉 Vai al Player Live — 146+ Tracce
+      </a>
+    </section>
+
+  </main>
+
+  <!-- ===== FOOTER ===== -->
+  <footer class="footer" role="contentinfo">
+    <p>&copy; 2025 00MESH — Poesia algoritmica, suono organico.</p>
+    <nav aria-label="Navigazione secondaria nel footer">
+      <a href="index.html">Home</a> ·
+      <a href="download.html">Download</a> ·
+      <a href="architecture.html">Architettura</a> ·
+      <a href="radio.html">Poetry Radio</a> ·
+      <a href="faq.html">FAQ</a>
+    </nav>
+  </footer>
+
+<script src="app.js" defer></script>
+<script src="radio-bar.js" defer></script>
+</body>
+</html>

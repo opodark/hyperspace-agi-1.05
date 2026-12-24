@@ -127,8 +127,18 @@ def _upload_one(
         raise FileNotFoundError(f"MP4 non trovato: {video_file}")
 
     title = str(meta.get("title") or video_file.stem)[:100]
-    description = str(meta.get("description") or "")[:4900]
-    tags = [str(t)[:30] for t in (meta.get("tags") or []) if str(t).strip()][:25]
+    description = str(meta.get("description") or "")
+    if "zerozerocomputer.it" not in description.lower():
+        description = (
+            "🎧 Live 24/7 AI Poetry Radio: https://www.zerozerocomputer.it/radio/\n"
+            "🌐 Official Site: https://www.zerozerocomputer.it\n\n"
+            + description
+        )
+    description = description[:4900]
+    tags = [str(t)[:30] for t in (meta.get("tags") or []) if str(t).strip()]
+    if "zerozerocomputer" not in [t.lower() for t in tags]:
+        tags.insert(0, "zerozerocomputer")
+    tags = tags[:25]
     lang = str(meta.get("language") or "en")[:5]
 
     status_block: Dict[str, Any] = {

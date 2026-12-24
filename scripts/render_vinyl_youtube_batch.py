@@ -316,15 +316,17 @@ def render_track_video(
         "duration_s": round(duration, 2),
         "title": f"{meta['title']} [{meta['genre'].title()}] — 00MESH AI Poetry",
         "description": (
+            f"🎧 Listen 24/7 & explore 00MESH / HyperSpace: https://www.zerozerocomputer.it/radio/\n"
+            f"🌐 Main site: https://www.zerozerocomputer.it\n\n"
             f"Original Poem: {meta['title']}\n"
             f"Poet: {meta['author']} (Public Domain)\n"
             f"Style: {meta['genre']} | Language: {meta['language'].upper()}"
             + (f" | {meta['bpm']} BPM" if meta["bpm"] else "")
-            + "\n\nProduced autonomously by HyperSpace / 00MESH Aesthetic Biomimesis Lab.\n\n"
+            + "\n\nProduced autonomously by HyperSpace / 00MESH Aesthetic Biomimesis Lab — zerozerocomputer.it\n\n"
             + (f"--- Lyrics ---\n{meta['lyrics']}\n" if meta["lyrics"] else "")
         ),
         "tags": [
-            "poetry", "music", "ai music", meta["genre"], meta["author"],
+            "zerozerocomputer", "poetry", "music", "ai music", meta["genre"], meta["author"],
             meta["language"], "vinyl", "00mesh", "hyperspace",
         ],
         "language": meta["language"],

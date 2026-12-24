@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Home — HyperSpace / 00MESH v1.06</title>
+  <meta name="description" content="HyperSpace / 00MESH è l'ambiente operativo per chi vuole far girare modelli pesanti su hardware reale, senza le complicazioni del cloud o la rigidità dei container.">
+
+  <!-- OpenGraph -->
+  <meta property="og:title" content="Home — HyperSpace / 00MESH v1.06">
+  <meta property="og:description" content="HyperSpace / 00MESH è l'ambiente operativo per chi vuole far girare modelli pesanti su hardware reale, senza le complicazioni del cloud o la rigidità dei container.">
+  <meta property="og:image" content="assets/hero_mesh.png">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="it_IT">
+
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%2307080A' stroke='%23C6F432' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23C6F432'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Unbounded:wght@400;600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- ========== NAVBAR ========== -->
+  <header class="navbar" role="banner">
+    <nav aria-label="Navigazione principale">
+      <a href="index.html" class="navbar__brand" aria-current="page">HyperSpace / 00MESH</a>
+      <button class="navbar__toggle" aria-expanded="false" aria-controls="nav-menu" aria-label="Apri menu di navigazione">
+        <span class="navbar__toggle-bar"></span>
+        <span class="navbar__toggle-bar"></span>
+        <span class="navbar__toggle-bar"></span>
+      </button>
+      <ul id="nav-menu" role="list" class="navbar__links">
+        <li><a href="index.html" aria-current="page">Home</a></li>
+        <li><a href="download.html">Download</a></li>
+        <li><a href="architecture.html">Architettura</a></li>
+        <li><a href="radio.html">Poetry Radio</a></li>
+        <li><a href="faq.html">FAQ</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main id="main-content">
+
+    <!-- ========== HERO SECTION ========== -->
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero__content">
+        <h1 id="hero-title">L'infrastruttura che non chiede permesso.</h1>
+        <p class="hero__subtitle">HyperSpace / 00MESH è l'ambiente operativo per chi vuole far girare modelli pesanti su hardware reale, senza le complicazioni del cloud o la rigidità dei container.</p>
+        <div class="hero__actions">
+          <a href="download.html" class="btn btn--primary">Scarica il setup →</a>
+          <a href="radio.html" class="btn btn--secondary">Ascolta 00MESH Radio →</a>
+        </div>
+      </div>
+      <figure class="hero__image">
+        <img src="assets/hero_mesh.png" alt="Visualizzazione della mesh di rete HyperSpace / 00MESH con nodi interconnessi" width="800" height="500">
+      </figure>
+    </section>
+
+    <!-- ========== PILASTRI / FEATURES ========== -->
+    <section class="features" aria-labelledby="features-title">
+      <h2 id="features-title" class="sr-only">Caratteristiche principali</h2>
+      <div class="features__grid">
+
+        <article class="feature-card">
+          <figure class="feature-card__icon">
+            <img src="assets/native_edge.png" alt="Illustrazione dell'onboarding nativo: connessione diretta tra software e hardware senza layer intermedi" width="120" height="120" loading="lazy">
+          </figure>
+          <h3 class="feature-card__title">Onboarding Nativo</h3>
+          <p class="feature-card__text">Dimentica Docker e le configurazioni infinite. Installi, lanci, lavori. HyperSpace comunica direttamente con l'hardware per darti la massima velocità di esecuzione fin dal primo secondo.</p>
+        </article>
+
+        <article class="feature-card">
+          <div class="feature-card__icon" aria-hidden="true">
+            <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+          </div>
+          <h3 class="feature-card__title">Office Tools</h3>
+          <p class="feature-card__text">Non è solo un terminale. Integriamo strumenti di produttività pronti all'uso per gestire flussi di lavoro complessi, documentazione e automazione in un unico ambiente coerente.</p>
+        </article>
+
+        <article class="feature-card">
+          <div class="feature-card__icon" aria-hidden="true">
+            <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"/></svg>
+          </div>
+          <h3 class="feature-card__title">Connettori MCP &amp; Hermes</h3>
+          <p class="feature-card__text">Il ponte tra i tuoi dati e l'intelligenza. Grazie ai protocolli MCP e Hermes, i tuoi modelli non sono isolati: leggono, scrivono e interagiscono con i tuoi strumenti preferiti in tempo reale.</p>
+        </article>
+
+        <article class="feature-card">
+          <figure class="feature-card__icon">
+            <img src="assets/radio_vinyl.png" alt="Disco vinile stilizzato che rappresenta lo studio audio e immagine integrato in 00MESH" width="120" height="120" loading="lazy">
+          </figure>
+          <h3 class="feature-card__title">Audio &amp; Image Studio</h3>
+          <p class="feature-card__text">Creatività generativa integrata. Usa 00MESH AI Poetry Radio per generare flussi audio continui o passa alla produzione di asset visivi senza uscire dall'ecosistema.</p>
+        </article>
+
+      </div>
+    </section>
+
+    <!-- ========== HARDWARE SECTION / REAL CLUSTER ========== -->
+    <section class="cluster" aria-labelledby="cluster-title">
+      <h2 id="cluster-title">Potenza bruta, gestione intelligente.</h2>
+      <p class="cluster__subtitle">Non parliamo di simulazioni. Questo è il cluster reale su cui gira il nostro stack.</p>
+
+      <div class="cluster__nodes" role="list" aria-label="Nodi del cluster">
+        <article class="node-card" role="listitem">
+          <span class="node-card__label" aria-hidden="true">Node 1</span>
+          <h3 class="node-card__name">Mac M5</h3>
+          <p class="node-card__desc">Gestione orchestrata e low-latency</p>
+        </article>
+
+        <article class="node-card" role="listitem">
+          <span class="node-card__label" aria-hidden="true">Node 2</span>
+          <h3 class="node-card__name">OMEN + Gemma 4 26B</h3>
+          <p class="node-card__desc">Il cuore del ragionamento</p>
+        </article>
+
+        <article class="node-card" role="listitem">
+          <span class="node-card__label" aria-hidden="true">Node 3</span>
+          <h3 class="node-card__name">ASUS Strata + Qwen4-35B 131K</h3>
+          <p class="node-card__desc">Context window estrema per analisi massiva</p>
+        </article>
+      </div>
+
+      <p class="cluster__tagline"><em>Tre macchine, un unico cervello distribuito.</em></p>
+    </section>
+
+    <!-- ========== FOOTER / FINAL CTA ========== -->
+    <section class="final-cta" aria-labelledby="final-cta-title">
+      <h2 id="final-cta-title">Pronto a cambiare workflow?</h2>
+      <p>Smetti di combattere con l'infrastruttura. Inizia a creare.</p>
+      <div class="final-cta__actions">
+        <a href="download.html" class="btn btn--primary">Scarica HyperSpace</a>
+        <span class="final-cta__separator" aria-hidden="true">|</span>
+        <a href="radio.html" class="btn btn--secondary">Entra in Radio</a>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ========== FOOTER ========== -->
+  <footer class="site-footer" role="contentinfo">
+    <p>&copy; 2025 HyperSpace / 00MESH v1.06 — Tutti i diritti riservati.</p>
+  </footer>
+
+  <!-- Navbar toggle (no dipendenze esterne) -->
+  <script>
+    document.querySelector('.navbar__toggle').addEventListener('click', function () {
+      const expanded = this.getAttribute('aria-expanded') === 'true';
+      this.setAttribute('aria-expanded', String(!expanded));
+      document.getElementById('nav-menu').classList.toggle('is-open');
+    });
+  </script>
+
+<script src="app.js" defer></script>
+<script src="radio-bar.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FAQ &amp; Privacy — Local-First</title>
+  <meta name="description" content="FAQ tecniche e informativa privacy del sistema HyperSpace / 00MESH. Approccio local-first: i tuoi dati restano tuoi.">
+  <meta property="og:title" content="FAQ &amp; Privacy — Local-First">
+  <meta property="og:description" content="FAQ tecniche e informativa privacy del sistema HyperSpace / 00MESH. Approccio local-first: i tuoi dati restano tuoi.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="assets/hero_mesh.png">
+  <meta property="og:locale" content="it_IT">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%2307080A' stroke='%23C6F432' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23C6F432'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Unbounded:wght@400;600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- ===== NAVBAR ===== -->
+  <header class="navbar" role="banner">
+    <nav aria-label="Navigazione principale">
+      <a href="index.html" class="navbar__brand">HyperSpace / 00MESH</a>
+      <button class="navbar__toggle" aria-expanded="false" aria-controls="nav-menu" aria-label="Apri menu di navigazione">
+        <span class="navbar__toggle-bar" aria-hidden="true"></span>
+        <span class="navbar__toggle-bar" aria-hidden="true"></span>
+        <span class="navbar__toggle-bar" aria-hidden="true"></span>
+      </button>
+      <ul id="nav-menu" role="list" class="navbar__links">
+        <li><a href="index.html">Home</a></li>
+        <li><a href="download.html">Download</a></li>
+        <li><a href="architecture.html">Architettura</a></li>
+        <li><a href="radio.html">Poetry Radio</a></li>
+        <li><a href="faq.html" aria-current="page">FAQ</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <!-- ===== HERO ===== -->
+  <section class="hero hero--faq" aria-labelledby="faq-heading">
+    <img src="assets/hero_mesh.png" alt="Reti mesh connesse che rappresentano l'infrastruttura distribuita di HyperSpace" class="hero__image" loading="lazy" width="1200" height="600">
+    <div class="hero__content">
+      <h1 id="faq-heading">FAQ &amp; Privacy</h1>
+      <p>Niente fuffa, solo risposte tecniche e dirette.</p>
+    </div>
+  </section>
+
+  <!-- ===== MAIN CONTENT ===== -->
+  <main id="main-content">
+
+    <!-- FAQ Section -->
+    <section aria-labelledby="faq-section-heading" class="section faq-section">
+      <h2 id="faq-section-heading">FAQ</h2>
+
+      <div class="faq-list">
+
+        <details class="faq-item">
+          <summary><strong>Serve Docker per l'installazione?</strong></summary>
+          <div class="faq-answer">
+            <p>No: per i nodi desktop e GPU (macOS Apple Silicon Metal, Windows CUDA) HyperSpace v1.06 gira <strong>100% nativo senza Docker</strong>, evitando l'overhead di RAM di WSL2/VM e garantendo accesso diretto alla GPU. Docker Compose resta solo un'opzione facoltativa per chi vuole isolare il nodo Hub server (Control Plane, Registry, Infra-UI).</p>
+          </div>
+        </details>
+
+        <details class="faq-item">
+          <summary><strong>Il sistema funziona offline?</strong></summary>
+          <div class="faq-answer">
+            <p>Assolutamente sì. Una volta scaricati i modelli e configurata l'infrastruttura, il core del sistema gira interamente sulla tua rete locale. Non hai bisogno di una connessione internet per processare dati o interagire con l'IA.</p>
+          </div>
+        </details>
+
+        <details class="faq-item">
+          <summary><strong>Quali GPU supporta?</strong></summary>
+          <div class="faq-answer">
+            <p>Il sistema è ottimizzato per NVIDIA (architetture Ampere o successive, serie RTX 30xx/40xx o datacenter A/H) grazie a CUDA. Supportiamo anche accelerazione su chip Apple Silicon (M1/M2/M3) tramite Metal. Se hai hardware diverso, scrivici per verificare la compatibilità.</p>
+          </div>
+        </details>
+
+        <details class="faq-item">
+          <summary><strong>Come vengono redatti i log dei ticket?</strong></summary>
+          <div class="faq-answer">
+            <p>Ogni ticket genera un log strutturato in JSON che include timestamp, ID utente, azione eseguita e stato del sistema al momento dell'evento. I log sono salvati localmente sul tuo volume di persistenza; non vengono inviati ai nostri server a meno che tu non attivi esplicitamente la modalità di telemetria per il debugging.</p>
+          </div>
+        </details>
+
+        <details class="faq-item">
+          <summary><strong>Come funziona Tailscale nel sistema?</strong></summary>
+          <div class="faq-answer">
+            <p>Usiamo Tailscale per creare una VPN mesh sicura. Ti permette di accedere alla tua istanza di HyperSpace da remoto (es. dal tuo smartphone o da un altro ufficio) come se fossi collegato alla rete locale, senza dover aprire porte sul router o configurare firewall complessi. È crittografato end-to-end.</p>
+          </div>
+        </details>
+
+        <details class="faq-item">
+          <summary><strong>Cosa cambia tra la versione 1.05 e la 1.06?</strong></summary>
+          <div class="faq-answer">
+            <p>La 1.06 introduce un refactoring del motore di inferenza che riduce la latenza del 15% e ottimizza l'uso della VRAM. Abbiamo inoltre risolto i bug di sincronizzazione dei database e migliorato la gestione dei task asincroni in background.</p>
+          </div>
+        </details>
+
+        <details class="faq-item">
+          <summary><strong>Come si ascolta la radio?</strong></summary>
+          <div class="faq-answer">
+            <p>Accedi al modulo "Media Stream" dalla dashboard. Puoi selezionare i flussi URL predefiniti o aggiungere i tuoi stream personali (MP3/AAC). Il player è integrato nell'interfaccia e non consuma risorse di calcolo dedicate all'IA.</p>
+          </div>
+        </details>
+
+      </div>
+    </section>
+
+    <!-- Image break -->
+    <aside class="image-break" aria-hidden="true">
+      <img src="assets/native_edge.png" alt="" loading="lazy" width="1200" height="400">
+    </aside>
+
+    <!-- Privacy Section -->
+    <section aria-labelledby="privacy-heading" class="section privacy-section">
+      <h2 id="privacy-heading">Privacy &amp; Data Ownership</h2>
+      <p class="privacy-tagline"><strong>Approccio Local-First.</strong></p>
+      <div class="privacy-content">
+        <p>I tuoi dati non sono "protetti": sono tuoi. Non li carichiamo su cloud di terze parti, non li usiamo per addestrare modelli globali e non abbiamo chiavi di accesso ai tuoi database. Tutto ciò che accade dentro HyperSpace / 00MESH resta confinato nell'infrastruttura che hai scelto di gestire. Se il tuo server è spento, i tuoi dati sono inaccessibili a chiunque, inclusi noi.</p>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ===== FOOTER ===== -->
+  <footer role="contentinfo">
+    <p>&copy; 2024 HyperSpace / 00MESH — Tutti i dati restano locali.</p>
+    <nav aria-label="Navigazione secondaria nel footer">
+      <ul role="list">
+        <li><a href="index.html">Home</a></li>
+        <li><a href="download.html">Download</a></li>
+        <li><a href="architecture.html">Architettura</a></li>
+        <li><a href="radio.html">Poetry Radio</a></li>
+        <li><a href="faq.html" aria-current="page">FAQ</a></li>
+      </ul>
+    </nav>
+  </footer>
+
+  <!-- Minimal nav toggle script -->
+  <script>
+    document.querySelector('.nav-toggle').addEventListener('click', function () {
+      const expanded = this.getAttribute('aria-expanded') === 'true';
+      this.setAttribute('aria-expanded', String(!expanded));
+      document.getElementById('main-menu').classList.toggle('is-open');
+    });
+  </script>
+
+<script src="app.js" defer></script>
+<script src="radio-bar.js" defer></script>
+</body>
+</html>
