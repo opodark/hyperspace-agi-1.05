@@ -43,6 +43,7 @@ start_svc() {
     export ENV_EXAMPLE_PATH="$ROOT/.env.example"
     export REGISTRY_URL="http://127.0.0.1:8086"
     export CONTROL_PLANE_URL="http://127.0.0.1:8085"
+    export CP_URL="http://127.0.0.1:8085"
     export HYPERSPACE_DATA_DIR="$DATA_DIR"
     export MISSION_DATA_DIR="$DATA_DIR"
     export NIGHTLY_DEV_DATA_DIR="$DATA_DIR"
@@ -99,15 +100,18 @@ case "$cmd" in
     start_svc "control-plane" "$ROOT/control-plane" 8085 "$PY" main.py
     start_svc "infra-ui" "$ROOT/infra-ui" 8099 "$PY" -m uvicorn server:app --host "$BIND_HOST" --port 8099 --workers 1
     start_svc "onboarding" "$ROOT/onboarding" 8088 "$PY" -m uvicorn server:app --host "$BIND_HOST" --port 8088 --workers 1
+    start_svc "federation-gateway" "$ROOT/federation-gateway" 8095 "$PY" main.py
     echo ""
     echo "Dashboard & Copilot:"
     echo "  Onboarding + Copilot : http://${BIND_HOST}:8088"
     echo "  Infra-UI             : http://${BIND_HOST}:8099"
     echo "  Control Plane        : http://${BIND_HOST}:8085"
     echo "  Registry             : http://${BIND_HOST}:8086"
+    echo "  Federation Gateway   : http://${BIND_HOST}:8095"
     ;;
   stop)
     echo "=== HyperSpace Native Hub (Dockerless) — STOP ==="
+    stop_svc "federation-gateway"
     stop_svc "onboarding"
     stop_svc "infra-ui"
     stop_svc "control-plane"
@@ -119,6 +123,7 @@ case "$cmd" in
     status_svc "control-plane" 8085
     status_svc "infra-ui" 8099
     status_svc "onboarding" 8088
+    status_svc "federation-gateway" 8095
     ;;
   *)
     echo "Uso: $0 {start|stop|status}"

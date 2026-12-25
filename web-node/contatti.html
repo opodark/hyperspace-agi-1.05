@@ -452,6 +452,8 @@
           <textarea id="cMessage" class="form-control" required placeholder="Descrivi le tue esigenze o la tua domanda tecnica..."></textarea>
         </div>
 
+        <input type="text" id="cHoneypot" name="hs_guard_trap" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;">
+
         <div style="font-size:12px;color:#94a3b8;margin-bottom:16px;">
           I dati inviati saranno trattati esclusivamente per rispondere alla tua richiesta, nel pieno rispetto del Regolamento UE 2016/679 (GDPR).
         </div>
@@ -484,31 +486,58 @@
 </footer>
 
 <script>
-function handleContactSubmit(e) {
+async function handleContactSubmit(e) {
   e.preventDefault();
   const name = document.getElementById('cName').value.trim();
   const email = document.getElementById('cEmail').value.trim();
-  const subject = document.getElementById('cSubject').value;
+  const subjectEl = document.getElementById('cSubject');
+  const subject = subjectEl.options[subjectEl.selectedIndex]?.text || subjectEl.value;
   const message = document.getElementById('cMessage').value.trim();
+  const honeypot = (document.getElementById('cHoneypot')?.value || '').trim();
   const status = document.getElementById('contactStatus');
   const btn = document.getElementById('submitBtn');
 
   btn.disabled = true;
   btn.textContent = "Invio in corso…";
+  status.style.display = 'none';
 
-  // Prepara apertura mailto client o fallback locale trasparente
-  setTimeout(() => {
-    const mailto = `mailto:info@zerozerocomputer.it?subject=[${encodeURIComponent(subject.toUpperCase())}] ${encodeURIComponent(name)}&body=${encodeURIComponent(message + "\n\n--\nDa: " + name + " (" + email + ")")}`;
-    window.location.href = mailto;
+  const mailtoFallback = `mailto:info@zerozerocomputer.it?subject=${encodeURIComponent('[' + subject + '] ' + name)}&body=${encodeURIComponent(message + "\n\n--\nDa: " + name + " (" + email + ")")}`;
+
+  try {
+    const res = await fetch('https://mesh.zerozerocomputer.it/web/contact', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name,
+        email,
+        subject,
+        message,
+        honeypot,
+        hs_guard_trap: honeypot,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.ok === false) {
+      throw new Error(data.error || `Errore HTTP ${res.status}`);
+    }
 
     status.style.display = 'block';
     status.style.background = 'rgba(112, 230, 170, 0.15)';
     status.style.border = '1px solid #70e6aa';
     status.style.color = '#70e6aa';
-    status.innerHTML = "✓ Grazie! Il tuo client di posta è stato aperto con il messaggio precompilato. In alternativa puoi scriverci direttamente a <strong>info@zerozerocomputer.it</strong>.";
-    btn.disabled = false;
+    status.innerHTML = "✓ Messaggio inviato e registrato correttamente! Ti risponderemo al più presto su <strong>" + email.replace(/</g, "&lt;") + "</strong>.";
+    document.getElementById('contactForm').reset();
     btn.textContent = "Invia Altro Messaggio";
-  }, 400);
+  } catch (err) {
+    status.style.display = 'block';
+    status.style.background = 'rgba(248, 113, 113, 0.14)';
+    status.style.border = '1px solid #f87171';
+    status.style.color = '#fca5a5';
+    status.innerHTML = `⚠ Invio al server non riuscito (${(err && err.message) ? err.message : 'connessione assente'}). <a href="${mailtoFallback}" style="color:#fff;text-decoration:underline;">Clicca qui per inviare tramite il tuo client email</a> oppure scrivi a <strong>info@zerozerocomputer.it</strong>.`;
+    btn.textContent = "Riprova Invio ↗";
+  } finally {
+    btn.disabled = false;
+  }
 }
 </script>
 
