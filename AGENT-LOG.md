@@ -15232,3 +15232,4 @@ Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGE
 - Installato **`memanto 0.3.4`** (`moorcheh-ai/memanto`, `Apache-2.0`) in venv isolato `~/.local/share/hyperspace-tools/memanto-venv` con symlink `~/.local/bin/memanto` (verificato: `memanto version: 0.3.4`).
 - Registrato il modulo extra **`memanto`** in [`scripts/node_onboarding.py`](scripts/node_onboarding.py) (`MEMANTO_ENABLED=false`, pronto come complemento/confronto locale per `hermes`).
 - Tenuto nel radar `opensourceprojects.dev` come fonte di tool/progetti open-source.
+- Registrato anche il modulo opzionale **`chimera`** (`jamesondh/chimera-vocal-synth`, `MIT`, Rust/WASM) in [`scripts/node_onboarding.py`](scripts/node_onboarding.py) (`CHIMERA_SYNTH_ENABLED=false`) per la pipeline Audio/Radio/Video Studio (vocal chop, beatbox articolatorio, FX offline).

@@ -231,6 +231,17 @@ EXTRA_MODULES: Dict[str, Dict[str, Any]] = {
         },
         "note": "Complemento/confronto diretto per hermes: 0 token LLM per scrittura, risolve contraddizioni e ritira fatti obsoleti.",
     },
+    "chimera": {
+        "label": "Chimera Vocal Synth — Sintetizzatore vocale fisico Rust/WASM (jamesondh/chimera-vocal-synth, MIT)",
+        "status": "disponibile (opzionale, zero sample e zero pesi GPU)",
+        "requires": "Rust toolchain (target wasm32-unknown-unknown) + Bun per web app su :5317",
+        "env": {"CHIMERA_SYNTH_ENABLED": "false"},
+        "install": {
+            "posix": "git clone https://github.com/jamesondh/chimera-vocal-synth modules/chimera-vocal-synth",
+            "windows": "git clone https://github.com/jamesondh/chimera-vocal-synth modules\\chimera-vocal-synth",
+        },
+        "note": "Utile per Audio/Radio/Video Studio (vocal chop, beatbox articolatorio, FX sci-fi, export clip 9:16).",
+    },
 }
 
 # Pacchetti: cosa farai con il nodo -> quali moduli. È la mini-guida alla scelta.
