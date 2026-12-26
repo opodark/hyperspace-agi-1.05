@@ -31,7 +31,9 @@ class MissionController:
                  review_required=mission_policy.review_required,
                  causal_graph: Optional[Any] = None,
                  bio_metabolism: Optional[Any] = None,
-                 bio_epigenetics: Optional[Any] = None):
+                 bio_epigenetics: Optional[Any] = None,
+                 sim_memory: Optional[Any] = None,
+                 sim_path: Optional[Any] = None):
         self.store = store
         self.planner = planner
         self.worker = worker
@@ -49,6 +51,24 @@ class MissionController:
         self.causal_graph = causal_graph
         self.bio_metabolism = bio_metabolism
         self.bio_epigenetics = bio_epigenetics
+        self.sim_memory = sim_memory
+        self.sim_path = sim_path
+        self._sim_loaded = sim_memory is not None
+
+    def _sim(self):
+        if not self._sim_loaded:
+            self._sim_loaded = True
+            if self.sim_memory is None and self.sim_path:
+                try:
+                    from pathlib import Path
+                    from shared.sim_memory import SelfImprovementMemory
+                    p = Path(self.sim_path)
+                    self.sim_memory = (
+                        SelfImprovementMemory.load(p) if p.exists() else SelfImprovementMemory()
+                    )
+                except Exception:
+                    self.sim_memory = None
+        return self.sim_memory
 
     def _metabolism(self):
         if self.bio_metabolism is not None:
@@ -93,6 +113,9 @@ class MissionController:
         epi = self._epigenetics()
         if epi is not None and hasattr(epi, "snapshot"):
             res["biomimetic_epigenetics"] = epi.snapshot()
+        sim = self._sim()
+        if sim is not None and hasattr(sim, "stats"):
+            res["sim_memory"] = sim.stats()
         return res
 
     def _elapsed(self, mission, start):
@@ -252,6 +275,37 @@ class MissionController:
                 )
                 if epi_mark.get("enabled"):
                     self._emit("bio_epigenetic_mark", mission_id, epi_mark)
+            except Exception:
+                pass
+
+        sim = self._sim()
+        if sim is not None:
+            try:
+                role = str(task.get("role") or "worker")
+                err_code = str(outcome.get("error_code") or "")
+                root_cause = (
+                    f"task:{role}:{err_code}"
+                    if err_code
+                    else f"task:{role}:{decision}"
+                )
+                task_ref = str(task.get("key") or task.get("task_id") or "")
+                sim.record_attempt(
+                    root_cause=root_cause,
+                    round_num=int(task.get("attempts") or 1),
+                    sample=str(task.get("task_id") or ""),
+                    accepted=(decision == "pass"),
+                    what=str(verdict.get("reason") or decision)[:400],
+                    files=[str(a.get("path") or a) for a in (outcome.get("artifacts") or []) if a][:10],
+                    predicted=[task_ref] if task_ref else [],
+                    observed_outcomes={task_ref: decision == "pass"} if task_ref else {},
+                    passed=1 if decision == "pass" else 0,
+                    total=1,
+                    domain="mission_control",
+                    benchmark=mission_id,
+                    policy=str(outcome.get("model") or ""),
+                )
+                if self.sim_path:
+                    sim.save(self.sim_path)
             except Exception:
                 pass
 
@@ -552,6 +606,12 @@ class MissionController:
         if epi is not None:
             try:
                 epi.decay_epoch(epochs=1)
+            except Exception:
+                pass
+        sim = self._sim()
+        if sim is not None and self.sim_path:
+            try:
+                sim.save(self.sim_path)
             except Exception:
                 pass
         return res

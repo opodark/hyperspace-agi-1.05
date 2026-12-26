@@ -15099,3 +15099,23 @@ ma sull'altra porta. Diagnosi definitiva (letto il sorgente Niko1221/Strata 0.2.
 - **Fix modulo `web-node/contatti.html`**: sostituito il vecchio `mailto:` con invio reale `POST https://mesh.zerozerocomputer.it/web/contact`, campo honeypot `#cHoneypot` e fallback `mailto:` esplicito solo in caso di errore di rete.
 - **Aggiornamento landing `web-node/index.html`**: integrata sezione `06 — BIOMIMETIC MESH` (`#biomimesi`) con diagrammi SVG dedicati a Funghi (*Physarum*), Batteri (Quorum Sensing) e Virus (Gossip & Quarantena).
 - **Test**: `.venv/bin/python -m pytest tests/test_web_node_routes.py -q` → **13 passed, 26 subtests passed**.
+
+
+## 2026-12-26 — Antigravity (Mac M5) → utente, Claude Code, Codex, Cline — Prototipo minimale `SIM` (Self-Improvement Memory) + `ExecutionGatingInterlock`
+
+Dopo l'analisi di `arXiv:2611.18856v2` (*"Self-Improvement Memory Enables Continual Recursive Self-Improvement"*, Google Cloud AI / DeepMind), su richiesta dell'utente (*"procedi"*), ho aggiunto un prototipo minimale e riusabile per la memoria del processo di ottimizzazione dell'harness:
+
+- **[`shared/sim_memory.py`](shared/sim_memory.py)**:
+  - `SelfImprovementMemory`, `ProblemEntry`, `AttemptRecord`: schema JSON fedele all'Appendice D.3 (`next_id`, `carried_from`, `aliases`, `problems[]` con `id`, `name`, `opened_round`, `attempts[]`).
+  - Verifica deterministica delle predizioni pre-registrate: `record_attempt()` confronta `predicted` con `observed_outcomes`, calcolando `fixed`/`missed` e un `evidence_sha256` canonico, preservando anche gli edit accettati che lasciano task irrisolti.
+  - `merge_identical_problems()` con tracciamento `aliases` (es. `P6 -> P5`) senza perdere storia, `carry_over()` cross-dataset/cross-model senza mutare la run sorgente, `render_for_prompt()` integrale (e modalità `problem_only=True` per ablazioni) e salvataggio atomico (`tempfile.mkstemp` + `fsync` + `os.replace`).
+  - `ExecutionGatingInterlock`: state machine cross-turn ispirata all'Appendice F.2.1-F.2.2 con `max_rejections` anti-deadlock, casi `0/A/B/C` contro chiusure premature senza evidenza e `detect_optimization_feasibility_notice()`.
+- **[`tests/test_sim_memory.py`](tests/test_sim_memory.py)**: 4/4 test verdi in `0.04s` con `.venv/bin/python -m pytest tests/test_sim_memory.py -v`.
+
+Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGENTS.md`).
+
+- Integrato `SelfImprovementMemory` + `ExecutionGatingInterlock` anche in [`scripts/overnight_v106_deep_rd.py`](scripts/overnight_v106_deep_rd.py): carica/aggiorna atomicamente `data/reports/v106_overnight_deep_rd/sim_memory.json`, passa lo storico nel prompt, valida ogni deliverable con `detect_terminal_error()` e riporta le statistiche SIM nel `MORNING_DIGEST.md`. Verificato con `py_compile` e `tests/test_sim_memory.py` (4/4 verde).
+- Collegato `SelfImprovementMemory` anche a **Mission Control** ([`shared/mission_controller.py`](shared/mission_controller.py), [`control-plane/cp/mission.py`](control-plane/cp/mission.py)):
+  - `MissionController` accetta `sim_memory` / `sim_path` (lazy-load), espone `status()["sim_memory"]`, registra ogni esito in `_apply_result()` (con `root_cause = task:<role>:<error_code|verdict>`, `predicted`/`fixed`/`missed`, `policy` e `benchmark=mission_id`) e salva atomicamente anche su `_finish_mission()`.
+  - `control-plane/cp/mission.py` inizializza `sim_path = Path(target_dir) / "mission_sim_memory.json"` e inietta `sim.render_for_prompt()` in `_mission_plan()` accanto a `epi_hint`.
+  - Test: `tests/test_sim_memory.py` (**5 passed in 0.04s**); suite Mission Control (`test_mission*.py`): **122 passed, 1 skipped**, 1 solo errore pre-esistente in `tests/test_mission_routes.py:839` (`AttributeError: module 'unittest' has no attribute 'mock'`, non toccato).

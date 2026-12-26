@@ -251,6 +251,13 @@ def _mission_plan(mission, reason=""):
                 epi_hint = f"\nEpigenetic memory guidance:\n{hint}\n"
     except Exception:
         epi_hint = ""
+    sim_hint = ""
+    try:
+        sim = _mission_controller._sim() if _mission_controller else None
+        if sim is not None and getattr(sim, "problems", None):
+            sim_hint = f"\n{sim.render_for_prompt()}\n"
+    except Exception:
+        sim_hint = ""
     prompt = (
         "You are the planner of a bounded, auditable mission on a private cluster.\n"
         f"Objective: {mission.get('objective', '')}\n"
@@ -270,7 +277,7 @@ def _mission_plan(mission, reason=""):
         "the chain, later tasks do not know the workspace_id and the chain breaks. "
         "Tell the coder to create the workspace once and reuse that same "
         "workspace_id for every later call. Split into several tasks only when the "
-        "steps are truly independent or need different roles.\n" + epi_hint + replan +
+        "steps are truly independent or need different roles.\n" + epi_hint + sim_hint + replan +
         "\nReturn STRICT JSON with no prose:\n"
         '{"tasks":[{"key":"kebab-id","role":"repo-analyst","title":"short title",'
         '"instruction":"precise, self-contained work order","dependencies":[],"max_attempts":2}]}\n'
@@ -859,7 +866,8 @@ def _initialize_mission_control(data_dir=None):
     _mission_store = MissionStore(target_dir)
     _mission_controller = MissionController(
         _mission_store, planner=_mission_plan, worker=_mission_worker,
-        verifier=_mission_verify, budget=_mission_budget())
+        verifier=_mission_verify, budget=_mission_budget(),
+        sim_path=Path(target_dir) / "mission_sim_memory.json")
     push_log("mission", "Mission Control initialized",
              detail=f"loop={MISSION_LOOP_ENABLED} data={target_dir} "
                     f"concurrency={_mission_controller.budget['max_concurrency']}",
