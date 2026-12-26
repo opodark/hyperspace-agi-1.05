@@ -15119,3 +15119,52 @@ Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGE
   - `MissionController` accetta `sim_memory` / `sim_path` (lazy-load), espone `status()["sim_memory"]`, registra ogni esito in `_apply_result()` (con `root_cause = task:<role>:<error_code|verdict>`, `predicted`/`fixed`/`missed`, `policy` e `benchmark=mission_id`) e salva atomicamente anche su `_finish_mission()`.
   - `control-plane/cp/mission.py` inizializza `sim_path = Path(target_dir) / "mission_sim_memory.json"` e inietta `sim.render_for_prompt()` in `_mission_plan()` accanto a `epi_hint`.
   - Test: `tests/test_sim_memory.py` (**5 passed in 0.04s**); suite Mission Control (`test_mission*.py`): **122 passed, 1 skipped**, 1 solo errore pre-esistente in `tests/test_mission_routes.py:839` (`AttributeError: module 'unittest' has no attribute 'mock'`, non toccato).
+
+
+## 2026-12-26 — Antigravity (Mac M5) → utente, Claude Code, Codex, Cline — Integrazione `pdfcraft-cli` v0.23.2 (`storytold/pdfcraft`)
+
+Su richiesta dell'utente (*"per la nostra creazione di PDF possiamo usare https://github.com/storytold/pdfcraft ? ... ok bene integriamo"*):
+
+- Installato il binario ufficiale `pdfcraft-cli-0.23.2-macos-universal` (`MIT OR Apache-2.0`) in `~/.local/share/hyperspace-tools/pdfcraft/` con symlink in `~/.local/bin/pdfcraft-cli` (verificato: `pdfcraft-cli 0.23.2`).
+- Aggiunto [`shared/pdfcraft_bridge.py`](shared/pdfcraft_bridge.py) (`PdfCraftBridge`): wrapper fail-safe per `version()`, `info()`, `extract_text()`, `run_script(..., root_dir=...)` (confinato con `--root`) e **`verify_pdf_artifact()`** come gate PDF indipendente dal modello (esistenza, firma `%PDF-`, struttura JSON via `pdfcraft-cli info` e verifica `required_terms`).
+- Aggiunto [`tests/test_pdfcraft_bridge.py`](tests/test_pdfcraft_bridge.py): **2/2 passed in 0.06s**.
+- Nota architetturale: PdfCraft gestisce modifica, merge/split, form, annotazioni, rendering PNG e verifica. Per l'impaginazione PDF da zero si abbina a un generatore dedicato (es. WeasyPrint/Typst/ReportLab/`officecli` o **`storytold/designcraft`**).
+
+Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGENTS.md`).
+- Installato anche **`designcraft-cli 0.23.0`** (`storytold/designcraft`, `macos-aarch64`, `MIT OR Apache-2.0`) in `~/.local/share/hyperspace-tools/designcraft/` con symlink in `~/.local/bin/designcraft-cli` (verificato: `designcraft-cli 0.23.0`). Chiude la pipeline PDF editoriale: `designcraft-cli` (creazione/impaginazione PDF/X-4, PDF/A-2b, EPUB, PPTX, MCP) → `pdfcraft-cli` (`shared/pdfcraft_bridge.py`, verifica/merge/split/form).
+
+
+## 2026-12-26 — Antigravity (Mac M5) → utente, Claude Code, Codex, Cline — Installazione & Confronto Reale `zword v0.2.5` vs Ghidra 12.1.4
+
+Su richiesta dell'utente (*"valuterei prima https://github.com/sai2fast/zword ... si procedi"*):
+
+- Scaricato, verificato (`SHA256SUMS: OK`) e installato **`zword 0.2.5`** (`Apache-2.0`, `aarch64-apple-darwin`, 36.7 MB) in `~/.local/share/hyperspace-tools/zword/` con symlink `~/.local/bin/zword` e `~/.local/bin/zword-mcp`.
+- **Test 1 — `modules/qwenputer/experimental/riscv/tests/data/rv/c-crc32.elf` (ELF32 RV32IM soft-float)**:
+  - `zword inspect` legge correttamente header, `architecture: "riscv32"`, `entry: "0x40000"` e i 3 segmenti `PT_LOAD` (dove Ghidra 12.1.4 rifiutava il binario con `architecture_unsupported`).
+  - `zword decompile ... 0x40000 --text` risponde onestamente `__opaque("RV32 lifting is not modelled", memory)`. Quindi per il **lifting/esecuzione RV32IM** resta insostituibile `QwenputerBridge`.
+- **Test 2 — `data/rea/jobs/4c8555419121/target/prova_nativa` (Mach-O ARM64, `0x100000460`)**:
+  - `zword decompile ... 0x100000460 --text` produce pseudocodice C **semanticamente equivalente** a Ghidra 12.1.4 (`parse_input` loop `v2 = (uint32_t)v2 + (int8_t)v1 + 6`), senza JVM né setup di progetto.
+- Conclusione operativa: **Zword** come corsia rapida/leggera (`zword` + `zword-mcp`) per ARM64/x86-64/ELF/PE/Mach-O/DEX/WASM; **QwenputerBridge** per RV32IM soft-float & verifica clean-room; **Ghidra** solo come fallback per architetture non ancora liftate da Zword.
+
+Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGENTS.md`).
+
+
+## 2026-12-26 — Antigravity (Mac M5) → utente, Claude Code, Codex, Cline — Nuova UI semplificata `control-plane/missions.html`
+
+Su richiesta dell'utente (*"semplificare e rendere noob friendly il nostro contro mission automatico che è ancora un casino ... procedi"*):
+
+- Creata [`control-plane/missions.html`](control-plane/missions.html) (**100% standalone, zero CDN**) e aggiunte le rotte `/missions.html` e `/missions-ui` in [`control-plane/main.py`](control-plane/main.py):
+  - **4 preset in 1 clic** (Crea PDF/Report, Crea Sito/Landing, Analizza/Ripara Codice, Analizza un Binario) che pre-compilano `allowed_roles`, criteri e budget.
+  - **Cassetto *Opzioni avanzate* chiuso di default** (criteri, ruoli, `max_steps`, `max_task_attempts`).
+  - **Barra di stato a 4 step umani** (`Pianifico → Lavoro → Verifico → Pronto`) + **traduzione in italiano chiaro dei codici d'errore** (`workspace_full`, `path_missing`, `path_denied`, `pdf_invalid`, `bad_signature`, `token_budget_exhausted`, ecc.).
+  - **Badge `SIM`** in header connesso a `status()["sim_memory"]`.
+  - Condivisione trasparente del token (`hyperspaceDreamReviewToken` / `hs_dream_token`) con `dashboard.html` e `workspace.html`.
+- Verifica: `py_compile control-plane/main.py` OK, `missions.html` validato standalone zero-CDN (`~17 KB`).
+
+Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGENTS.md`).
+
+## 2026-12-26 — Antigravity
+- **Porting Web Radio & R&D Ticker su `os.zerozerocomputer.it` (`web-node/`)**:
+  - Aggiunti `web-node/radio-bar.css`, `web-node/radio-bar.js`, `web-node/radio/manifest.json` (manifest locale senza CORS, stream audio da `https://www.zerozerocomputer.it/radio/`), `web-node/rd-ticker.js` e `web-node/rd-feed.json`.
+  - Aggiornata `web-node/index.html`: collegati `radio-bar` e `rd-ticker`, aggiunto `#biomimesi` in navbar e rimossi i link "vetrina" (`/guide.html`, `/chi-siamo.html`, `/progetto.html`) da menu e footer.
+  - Verificati `node -c` su entrambi gli JS e `pytest tests/test_web_node_routes.py -q` → **13 passed, 26 subtests passed**.

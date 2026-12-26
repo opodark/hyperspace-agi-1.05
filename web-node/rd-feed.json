@@ -1,0 +1,33 @@
+{
+  "updated_at": "2026-12-24",
+  "items": [
+    {
+      "id": "rd-router-v2",
+      "badge": "ASUS · Qwen4-35B",
+      "title": "Dynamic /v1 Router v2 (Zero netsh)",
+      "summary": "Scansiona i processi locali (Strata, Unsloth, llama-server, Ollama) e segue le porte casuali dietro un'unica porta fissa :8889 con Host rewrite e key mascherata.",
+      "code": "python scripts/node_v1_router.py --port 8889 \\\n  --registry-url http://100.x.y.z:8086"
+    },
+    {
+      "id": "rd-copilot",
+      "badge": "Mac M5 · Native",
+      "title": "Onboarding v1.06 + Micro-LLM Copilot",
+      "summary": "Installer .dmg/.exe senza Docker: rileva GPU/VRAM/porte attive, consiglia Gemma 4 E2B (>=8 GB) e apre ticket con redazione automatica dei segreti.",
+      "code": "GET /api/copilot/probe        # GPU + 11 runtime\nPOST /api/copilot/ticket      # JSON redatto"
+    },
+    {
+      "id": "rd-qa-audit",
+      "badge": "Tri-Node QA",
+      "title": "Audit QA autonomo sul sito v1.06",
+      "summary": "Trovati e risolti 3 P0 reali: contraddizione Docker in FAQ, navbar incoerente su 5 pagine e checkbox hack inaccessibile su mobile.",
+      "code": "grep -c 'class=\"navbar__brand\"' *.html\n# -> 1 su tutte le 5 pagine (P0_SITE_CHECKS_OK)"
+    },
+    {
+      "id": "rd-audio-cuda",
+      "badge": "OMEN + ASUS CUDA",
+      "title": "Mastering analogico anti-metallico",
+      "summary": "Passaggio da flash-q4 CPU a PyTorch CUDA + notch chirurgici a 4.2 kHz e 6.8 kHz per eliminare la risonanza robotica del vocoder neurale.",
+      "code": "equalizer=f=4200:t=q:w=2.0:g=-2.6,\nequalizer=f=6800:t=q:w=2.2:g=-2.0,\nloudnorm=I=-14:TP=-1.5:LRA=11"
+    }
+  ]
+}
