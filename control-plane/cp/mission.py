@@ -867,7 +867,7 @@ def _initialize_mission_control(data_dir=None):
     _mission_controller = MissionController(
         _mission_store, planner=_mission_plan, worker=_mission_worker,
         verifier=_mission_verify, budget=_mission_budget(),
-        sim_path=Path(target_dir) / "mission_sim_memory.json")
+        sim_path=os.path.join(target_dir, "mission_sim_memory.json"))
     push_log("mission", "Mission Control initialized",
              detail=f"loop={MISSION_LOOP_ENABLED} data={target_dir} "
                     f"concurrency={_mission_controller.budget['max_concurrency']}",

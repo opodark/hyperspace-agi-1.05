@@ -209,6 +209,28 @@ EXTRA_MODULES: Dict[str, Dict[str, Any]] = {
         },
         "note": "Fondamenta di HyperSpace 1.06: scheduler Rust headless + cache ibrida HISTORY/STATE con prefix reuse LRU.",
     },
+    "edge0": {
+        "label": "Edge0 — Streaming MoE da SSD (edge0-infer GGML + edge0-strata, Apache-2.0)",
+        "status": "sperimentale (compatibile con router OpenAI /v1; non scaricato sul Mac per spazio disco)",
+        "requires": "Spazio NVMe ampio (>= 40 GB per 35B; >= 100 GB per 120B/145B), CUDA 13 o Metal",
+        "env": {"EDGE0_ENABLED": "false"},
+        "install": {
+            "posix": "git clone https://github.com/Edge0-AI/Edge0 modules/edge0",
+            "windows": "git clone https://github.com/Edge0-AI/Edge0 modules\\edge0",
+        },
+        "note": "Server OpenAI-compatibile (edge0-infer serve). Indicato per ASUS V16 (48 GB DDR5), non per Mac M5 con ~29 GB liberi.",
+    },
+    "memanto": {
+        "label": "Memanto — Memory Agent locale con risoluzione contraddizioni e MCP (moorcheh-ai/memanto, Apache-2.0)",
+        "status": "installato (venv isolato ~/.local/share/hyperspace-tools/memanto-venv su Mac M5)",
+        "requires": "Python 3.11+ (Docker opzionale per backend locale on-prem)",
+        "env": {"MEMANTO_ENABLED": "false"},
+        "install": {
+            "posix": "python3 -m venv ~/.local/share/hyperspace-tools/memanto-venv && ~/.local/share/hyperspace-tools/memanto-venv/bin/pip install memanto && ln -sf ~/.local/share/hyperspace-tools/memanto-venv/bin/memanto ~/.local/bin/memanto",
+            "windows": "pip install memanto",
+        },
+        "note": "Complemento/confronto diretto per hermes: 0 token LLM per scrittura, risolve contraddizioni e ritira fatti obsoleti.",
+    },
 }
 
 # Pacchetti: cosa farai con il nodo -> quali moduli. È la mini-guida alla scelta.

@@ -40,7 +40,21 @@ fi
 if [[ -d "$REPO_ROOT/.agents/skills" ]]; then
   cp -RL "$REPO_ROOT/.agents/skills" "$APP_DIR/Contents/Resources/app/.agents/skills" 2>/dev/null || true
 fi
+if [[ -d "$REPO_ROOT/public-site/tekno" ]]; then
+  mkdir -p "$APP_DIR/Contents/Resources/app/public-site"
+  cp -R "$REPO_ROOT/public-site/tekno" "$APP_DIR/Contents/Resources/app/public-site/tekno"
+fi
 chmod +x "$APP_DIR/Contents/Resources/app/scripts/start-hub-native.sh" "$APP_DIR/Contents/Resources/app/installer/hyperspace-tray.py"
+
+# Compile native Swift menu bar tray app (zero Python/pystray dependency)
+APP_EXECUTABLE="${APP_NAME}"
+if command -v swiftc >/dev/null 2>&1 && [[ -f "$SCRIPT_DIR/macos_tray.swift" ]]; then
+  echo "Compilazione tray nativa macOS (Swift)..."
+  swiftc -O "$SCRIPT_DIR/macos_tray.swift" -framework Cocoa -o "$APP_DIR/Contents/MacOS/HyperSpaceTray"
+  chmod +x "$APP_DIR/Contents/MacOS/HyperSpaceTray"
+  # Must be the direct CFBundleExecutable so macOS WindowServer assigns a visible 29px menu bar slot
+  APP_EXECUTABLE="HyperSpaceTray"
+fi
 
 # Info.plist
 cat > "$APP_DIR/Contents/Info.plist" <<EOF
@@ -59,21 +73,26 @@ cat > "$APP_DIR/Contents/Info.plist" <<EOF
   <key>CFBundleShortVersionString</key>
   <string>${VERSION}</string>
   <key>CFBundleExecutable</key>
-  <string>${APP_NAME}</string>
+  <string>${APP_EXECUTABLE}</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>LSMinimumSystemVersion</key>
   <string>13.0</string>
+  <key>LSUIElement</key>
+  <true/>
   <key>NSHighResolutionCapable</key>
   <true/>
 </dict>
 </plist>
 EOF
 
-# Native launcher executable (starts dockerless Onboarding + Copilot, opens browser)
-cat > "$APP_DIR/Contents/MacOS/${APP_NAME}" <<'LAUNCHER'
+# Background service starter (invoked by HyperSpaceTray, never exec'd as the app icon process)
+cat > "$APP_DIR/Contents/MacOS/start-services.sh" <<'LAUNCHER'
 #!/usr/bin/env bash
 set -euo pipefail
+
+# Finder/DMG apps start with minimal PATH: restore Homebrew, npm-global, local user bins
+export PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$HOME/.npm-global/bin:$HOME/.cargo/bin:${PATH:-/usr/bin:/bin:/usr/sbin:/sbin}"
 
 CONTENTS_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 RES_APP="$CONTENTS_DIR/Resources/app"
@@ -89,8 +108,12 @@ else
   PY="$(command -v python3 || command -v python || true)"
 fi
 
+WAIT_PID=""
 if [[ -x "$DEFAULT_REPO/scripts/start-hub-native.sh" ]]; then
   "$DEFAULT_REPO/scripts/start-hub-native.sh" start >/tmp/hyperspace-node.log 2>&1 || true
+  if [[ -f "$DEFAULT_REPO/data/runtime/native_hub/onboarding.pid" ]]; then
+    WAIT_PID="$(cat "$DEFAULT_REPO/data/runtime/native_hub/onboarding.pid" 2>/dev/null || true)"
+  fi
 else
   # Standalone lightweight mode: run bundled Onboarding + Dynamic /v1 Router on loopback
   if [[ -n "$PY" ]]; then
@@ -101,20 +124,15 @@ else
       (
         cd "$RES_APP/onboarding"
         nohup "$PY" -m uvicorn server:app --host 127.0.0.1 --port "$PORT" --workers 1 >/tmp/hyperspace-onboarding.log 2>&1 &
+        echo $! >/tmp/hyperspace-onboarding.pid
       )
+      WAIT_PID="$(cat /tmp/hyperspace-onboarding.pid 2>/dev/null || true)"
     fi
   fi
 fi
 
-# Start Menu Bar Tray Monitor if pystray + pillow are installed
-if [[ -n "$PY" ]] && "$PY" -c "import pystray, PIL" >/dev/null 2>&1; then
-  if ! pgrep -f "hyperspace-tray.py" >/dev/null 2>&1; then
-    nohup "$PY" "$RES_APP/installer/hyperspace-tray.py" >/tmp/hyperspace-tray.log 2>&1 &
-  fi
-fi
-
 # Wait briefly for Onboarding UI then open default browser
-for _ in $(seq 1 20); do
+for _ in $(seq 1 25); do
   if curl -sSf --max-time 1 "${URL}/api/health" >/dev/null 2>&1; then
     break
   fi
@@ -122,7 +140,11 @@ for _ in $(seq 1 20); do
 done
 open "$URL"
 LAUNCHER
-chmod +x "$APP_DIR/Contents/MacOS/${APP_NAME}"
+chmod +x "$APP_DIR/Contents/MacOS/start-services.sh"
+if [[ "$APP_EXECUTABLE" == "$APP_NAME" ]]; then
+  cp "$APP_DIR/Contents/MacOS/start-services.sh" "$APP_DIR/Contents/MacOS/${APP_NAME}"
+  chmod +x "$APP_DIR/Contents/MacOS/${APP_NAME}"
+fi
 
 # Copy .app directly to dist/ for quick testing
 cp -R "$APP_DIR" "$DIST_DIR/${APP_NAME}.app"

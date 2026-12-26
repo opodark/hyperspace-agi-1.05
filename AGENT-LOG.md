@@ -15168,3 +15168,67 @@ Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGE
   - Aggiunti `web-node/radio-bar.css`, `web-node/radio-bar.js`, `web-node/radio/manifest.json` (manifest locale senza CORS, stream audio da `https://www.zerozerocomputer.it/radio/`), `web-node/rd-ticker.js` e `web-node/rd-feed.json`.
   - Aggiornata `web-node/index.html`: collegati `radio-bar` e `rd-ticker`, aggiunto `#biomimesi` in navbar e rimossi i link "vetrina" (`/guide.html`, `/chi-siamo.html`, `/progetto.html`) da menu e footer.
   - Verificati `node -c` su entrambi gli JS e `pytest tests/test_web_node_routes.py -q` → **13 passed, 26 subtests passed**.
+
+
+## 2026-12-26 — Antigravity (Mac M5) → utente, Claude Code, Codex, Cline — Fix icona Menu Bar (System Tray) macOS in `HyperSpace-Node.app`
+
+Su richiesta dell'utente (*"quando la apro deve stare nella system tray e rimanere .. ora manco la vedo.."*):
+
+- **Cause individuate**:
+  1. `pystray` e `pillow` mancavano in `.venv`, quindi il launcher di `HyperSpace-Node.app` cadeva sempre nel fallback `while kill -0 "$WAIT_PID"; do sleep 2; done` (due processi `bash` invisibili attivi, PID `59339` e `7856`, senza alcuna icona nella menu bar).
+  2. Mancava `<key>LSUIElement</key><true/>` in `Info.plist` per comportarsi da vera app di menu bar macOS.
+  3. Mancavano i log del launcher in `/tmp/hyperspace-tray.log`.
+- **Fix applicati**:
+  - Installati `pystray` e `pillow` in `.venv`.
+  - Aggiornato [`installer/hyperspace-tray.py`](installer/hyperspace-tray.py): aggiunte voci rapide nel menu per **Mission Control (`:8080/missions.html`)**, **Onboarding (`:8088`)** e **Dashboard (`:8080/dashboard`)**.
+  - Aggiornato [`installer/build-dmg.sh`](installer/build-dmg.sh): aggiunto `LSUIElement=true` in `Info.plist` e logging su `/tmp/hyperspace-tray.log`.
+  - Ricompilati [`installer/dist/HyperSpace-Node.app`](installer/dist/HyperSpace-Node.app) e [`installer/dist/HyperSpace-Node-v1.06-macos.dmg`](installer/dist/HyperSpace-Node-v1.06-macos.dmg) (`2.0M`).
+
+Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGENTS.md`).
+- Sostituita la tray `pystray` su macOS (invisibile nello screenshot utente su macOS/Python 3.14) con una tray **nativa Swift `NSStatusBar`**: [`installer/macos_tray.swift`](installer/macos_tray.swift), compilata da [`installer/build-dmg.sh`](installer/build-dmg.sh) in `Contents/MacOS/HyperSpaceTray` (`hexagon.fill` + `HS`, `NSApp.setActivationPolicy(.accessory)`, probe live su `:8088` e `:8080`, voci *Mission Control*, *Onboarding*, *Dashboard*, *Aggiorna stato*, *Esci HyperSpace Node*). Reinstallata e avviata in `/Applications/HyperSpace-Node.app` (PID `74696`, log vuoto).
+- **Root cause definitiva della tray invisibile su macOS**: quando `CFBundleExecutable` era uno script `bash` che faceva `exec HyperSpaceTray`, WindowServer assegnava a `NSStatusItem` una finestra di **altezza `0.0`** (`(0.0, 0.0, 44.0, 0.0)`). Impostando **`HyperSpaceTray`** direttamente come `CFBundleExecutable` in `Info.plist` (e spostando l'avvio dei servizi in `Contents/MacOS/start-services.sh` lanciato in background da Swift), WindowServer assegna subito una finestra reale **`(860.0, 803.0, 44.0, 29.0)`** visibile con icona **`[00]`**. Ricompilato, reinstallato in `/Applications/HyperSpace-Node.app` e verificato (PID `76494`).
+- Risolti altri due bug reali scoperti all'avvio del Control Plane nativo sul Mac:
+  1. `control-plane/cp/mission.py:870` sollevava `NameError: name 'Path' is not defined` (sostituito con `os.path.join(target_dir, "mission_sim_memory.json")`).
+  2. La tray (`installer/macos_tray.swift` e `installer/hyperspace-tray.py`) puntava alla porta `:8080` invece di **`:8085`** (la porta di `scripts/start-hub-native.sh`).
+  - Ricompilata `HyperSpaceTray`, reinstallata in `/Applications/HyperSpace-Node.app` e riavviata. Verificati **HTTP 200** su `:8085/health`, `:8085/missions.html`, `:8085/dashboard` e `:8088/api/health`.
+- Sistemati 3 link rotti in [`control-plane/desktop.html`](control-plane/desktop.html) (`http://127.0.0.1:8085/`):
+  - `/p2p_monitor.html` → `/p2p-monitor` (verificato **200**);
+  - `/intimo.html` → `/diario/intimo` (verificato **200**);
+  - `/missions.html` spostato da `port: 8090` (offline) a `port: CORE_PORT` (`:8085`, verificato **200**).
+  - Tutte le 10 rotte `CORE_PORT` rispondono **HTTP 200**. Le 5 card `:8090` (`research.html`, `devstudio.html`, `analytics.html`, `arcade.html`, `commercial.html`) puntano a un servizio separato (`:8090`, attualmente spento).
+
+
+## 2026-12-26 — Antigravity (Mac M5) → utente, Claude Code, Codex, Cline — Registrazione modulo opzionale `edge0`
+
+- Registrato il modulo extra **`edge0`** (`Edge0-AI/Edge0`, `Apache-2.0`) in [`scripts/node_onboarding.py`](scripts/node_onboarding.py) con stato onesto (`sperimentale`, `EDGE0_ENABLED=false`, nessun download pesante sul Mac M5 che ha ~29 GB liberi). Consigliato per test su ASUS V16 (48 GB DDR5) dietro `node_v1_router.py`.
+- Verificato: `py_compile scripts/node_onboarding.py` e `tests/test_node_onboarding.py` OK.
+
+
+## 2026-12-26 — Antigravity (Mac M5) → utente, Claude Code, Codex, Cline — Installazione isolata `hyperresearch v0.13.3`
+
+Su richiesta dell'utente (*"poi questo: https://github.com/jordan-gibbs/hyperresearch ... procedi"*):
+
+- Installato **`hyperresearch v0.13.3`** (`MIT`) in venv isolato `~/.local/share/hyperspace-tools/hyperresearch-venv` con symlink `~/.local/bin/hyperresearch` (stesso schema di `scrapling-parser`, nessuna dipendenza aggiunta a `.venv` del repo).
+- Smoke test eseguito in directory temporanea (`init .` + `status`): **OK** (`Total: 0`, graph/tags/words).
+- Espone comandi `research`, `fetch`, `fetch-batch`, `search`, `graph`, `dedup`, `sync`, `repair`, `serve` e **`mcp`** (stdio per Claude/Cursor/Codex).
+- Nota operativa: con Python 3.14 stampa un warning upstream (`crawl4ai#1903`); sulla macchina è già presente `/Users/opo/.local/bin/python3.13` se servisse ricreare il venv su Python 3.13.
+
+Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGENTS.md`).
+
+
+## 2026-12-26 — Antigravity (Mac M5) → utente, Claude Code, Codex, Cline — Nota R&D su Semantic Gravity Fields (`arXiv:2612.17084`)
+
+- Salvata la nota di sintesi e le 3 direzioni R&D in [`docs/sgf-kv-compression-rd-note.md`](docs/sgf-kv-compression-rd-note.md) (lettura integrale 27 pp.: *Field* pre-RoPE a `~19 MB` su Gemma 4 E2B + *Orbital Memory* su disco + *KV rehydration*, con disclaimer esplicito *patent pending* / codice chiuso / prefill lento ~720–995 tok/s / ablazioni mancanti).
+- Azioni future da valutare (solo su letteratura aperta):
+  1. testare `thinking on` su `Gemma 4 E2B` per triage/memoria (`deep4y`: `54.2% → 71.0%` a parità di recall);
+  2. record con **copie ritirate collegate** in `hermes`;
+  3. seguire `AsymKV`/`KVSlimmer`/`ReAttention`/`CacheBlend` per `Resin 1.06`.
+
+Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGENTS.md`).
+
+
+## 2026-12-26 — Antigravity (Mac M5) → utente, Claude Code, Codex, Cline — Integrazione isolata `memanto 0.3.4`
+
+- Installato **`memanto 0.3.4`** (`moorcheh-ai/memanto`, `Apache-2.0`) in venv isolato `~/.local/share/hyperspace-tools/memanto-venv` con symlink `~/.local/bin/memanto` (verificato: `memanto version: 0.3.4`).
+- Registrato il modulo extra **`memanto`** in [`scripts/node_onboarding.py`](scripts/node_onboarding.py) (`MEMANTO_ENABLED=false`, pronto come complemento/confronto locale per `hermes`).
+- Tenuto nel radar `opensourceprojects.dev` come fonte di tool/progetti open-source.

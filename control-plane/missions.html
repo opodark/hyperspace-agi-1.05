@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HyperSpace — Mission Control</title>
+<style>
+  :root {
+    --bg: #07090f;
+    --panel: rgba(16, 21, 33, 0.88);
+    --panel-2: rgba(24, 31, 48, 0.8);
+    --border: rgba(255, 255, 255, 0.08);
+    --border-active: rgba(0, 229, 255, 0.45);
+    --text: #f3f6fb;
+    --muted: #8f9bb3;
+    --cyan: #00e5ff;
+    --green: #00e68a;
+    --amber: #ffb020;
+    --red: #ff5c72;
+    --violet: #9d6bff;
+    --radius: 16px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: radial-gradient(circle at 18% 10%, rgba(0,229,255,0.08), transparent 38%),
+                radial-gradient(circle at 82% 85%, rgba(157,107,255,0.09), transparent 40%),
+                var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    line-height: 1.5;
+    min-height: 100vh;
+    padding: 20px 18px 64px;
+  }
+  .wrap { max-width: 980px; margin: 0 auto; }
+
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 20px;
+    margin-bottom: 22px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo {
+    width: 36px; height: 36px; border-radius: 10px;
+    background: linear-gradient(135deg, var(--cyan), var(--violet));
+    color: #05070c; font-weight: 900; font-size: 18px;
+    display: grid; place-items: center;
+  }
+  .brand h1 { font-size: 1.15rem; font-weight: 800; letter-spacing: -0.3px; }
+  .brand p { font-size: 0.78rem; color: var(--muted); }
+  .hdr-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .nav-link {
+    color: var(--muted); text-decoration: none; font-size: 0.82rem; font-weight: 600;
+    padding: 6px 10px; border-radius: 8px; border: 1px solid transparent;
+  }
+  .nav-link:hover { color: var(--text); border-color: var(--border); }
+  .pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-size: 0.76rem; font-family: var(--mono); font-weight: 600;
+    padding: 6px 12px; border-radius: 999px; cursor: pointer;
+    background: rgba(255,255,255,0.05); border: 1px solid var(--border); color: var(--muted);
+  }
+  .pill.ok { color: var(--green); border-color: rgba(0,230,138,0.35); background: rgba(0,230,138,0.08); }
+  .pill.warn { color: var(--amber); border-color: rgba(255,176,32,0.35); background: rgba(255,176,32,0.08); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 22px;
+    margin-bottom: 18px;
+  }
+  .card h2 { font-size: 1.08rem; font-weight: 800; margin-bottom: 4px; }
+  .sub { font-size: 0.86rem; color: var(--muted); margin-bottom: 16px; }
+
+  .presets {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .preset {
+    text-align: left;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px;
+    color: var(--text);
+    cursor: pointer;
+    transition: border-color 0.15s, transform 0.15s;
+  }
+  .preset:hover { border-color: rgba(255,255,255,0.22); transform: translateY(-1px); }
+  .preset.active { border-color: var(--cyan); background: rgba(0,229,255,0.08); }
+  .preset .p-title { font-size: 0.92rem; font-weight: 750; display: block; margin-bottom: 2px; }
+  .preset .p-desc { font-size: 0.76rem; color: var(--muted); }
+
+  textarea.main-input {
+    width: 100%;
+    min-height: 92px;
+    resize: vertical;
+    background: rgba(6, 8, 14, 0.9);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 0.98rem;
+    outline: none;
+    margin-bottom: 12px;
+  }
+  textarea.main-input:focus { border-color: var(--cyan); }
+
+  .launch-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .btn {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 18px;
+    font-weight: 700;
+    font-size: 0.9rem;
+    cursor: pointer;
+    background: rgba(255,255,255,0.06);
+    color: var(--text);
+  }
+  .btn:hover { background: rgba(255,255,255,0.11); }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--cyan), var(--violet));
+    color: #05070c;
+    border: none;
+    padding: 12px 24px;
+    font-size: 0.96rem;
+    box-shadow: 0 6px 22px rgba(0,229,255,0.25);
+  }
+  .btn-primary:hover { filter: brightness(1.08); }
+  .btn-ok { border-color: rgba(0,230,138,0.4); color: var(--green); }
+  .btn-danger { border-color: rgba(255,92,114,0.4); color: var(--red); }
+  .btn-sm { padding: 6px 12px; font-size: 0.8rem; border-radius: 8px; }
+
+  details.adv {
+    margin-top: 14px;
+    border-top: 1px solid var(--border);
+    padding-top: 12px;
+  }
+  details.adv summary {
+    cursor: pointer;
+    font-size: 0.82rem;
+    color: var(--muted);
+    font-weight: 600;
+    user-select: none;
+  }
+  .adv-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+  }
+  label.fld { display: flex; flex-direction: column; gap: 5px; font-size: 0.78rem; color: var(--muted); }
+  label.fld input, label.fld textarea {
+    background: rgba(6, 8, 14, 0.9);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    color: var(--text);
+    font-size: 0.85rem;
+    font-family: var(--mono);
+  }
+
+  .banner {
+    display: none;
+    padding: 11px 14px;
+    border-radius: 10px;
+    font-size: 0.86rem;
+    margin-bottom: 14px;
+    border: 1px solid var(--border);
+  }
+  .banner.show { display: block; }
+  .banner.ok { background: rgba(0,230,138,0.1); border-color: rgba(0,230,138,0.35); color: var(--green); }
+  .banner.err { background: rgba(255,92,114,0.1); border-color: rgba(255,92,114,0.35); color: var(--red); }
+
+  .missions-list { display: flex; flex-direction: column; gap: 12px; }
+  .m-card {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px 18px;
+  }
+  .m-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+  .m-obj { font-size: 0.98rem; font-weight: 700; }
+  .m-meta { font-size: 0.75rem; color: var(--muted); font-family: var(--mono); margin-top: 2px; }
+  .st {
+    font-size: 0.72rem; font-weight: 700; font-family: var(--mono);
+    padding: 4px 10px; border-radius: 999px; white-space: nowrap;
+    border: 1px solid var(--border); color: var(--muted);
+  }
+  .st.done { color: var(--green); border-color: rgba(0,230,138,0.4); background: rgba(0,230,138,0.08); }
+  .st.running, .st.planned { color: var(--cyan); border-color: rgba(0,229,255,0.4); background: rgba(0,229,255,0.08); }
+  .st.failed, .st.cancelled { color: var(--red); border-color: rgba(255,92,114,0.4); background: rgba(255,92,114,0.08); }
+  .st.blocked { color: var(--amber); border-color: rgba(255,176,32,0.4); background: rgba(255,176,32,0.08); }
+
+  /* 4-step human progress bar */
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    margin: 10px 0 12px;
+  }
+  .step {
+    font-size: 0.72rem;
+    text-align: center;
+    padding: 6px 4px;
+    border-radius: 8px;
+    background: rgba(255,255,255,0.04);
+    color: var(--muted);
+    border: 1px solid transparent;
+  }
+  .step.done { background: rgba(0,230,138,0.1); color: var(--green); border-color: rgba(0,230,138,0.28); }
+  .step.active { background: rgba(0,229,255,0.12); color: var(--cyan); border-color: rgba(0,229,255,0.35); font-weight: 700; }
+  .step.fail { background: rgba(255,92,114,0.12); color: var(--red); border-color: rgba(255,92,114,0.35); }
+
+  .m-msg {
+    font-size: 0.84rem;
+    color: #d6deeb;
+    background: rgba(6,8,14,0.55);
+    border-radius: 8px;
+    padding: 8px 12px;
+    margin-bottom: 10px;
+  }
+  .m-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .empty { text-align: center; padding: 28px 16px; color: var(--muted); font-size: 0.9rem; }
+  pre.raw {
+    margin-top: 8px; font-size: 0.74rem; font-family: var(--mono); color: var(--muted);
+    background: rgba(0,0,0,0.4); border-radius: 8px; padding: 10px; overflow-x: auto; max-height: 220px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo">H</div>
+      <div>
+        <h1>Mission Control</h1>
+        <p>Scegli un tipo di lavoro, scrivi cosa ti serve e premi Avvia.</p>
+      </div>
+    </div>
+    <div class="hdr-right">
+      <span class="pill" id="simBadge" title="Memoria di auto-miglioramento (SIM)">SIM: —</span>
+      <span class="pill warn" id="tokenBadge" onclick="toggleTokenPanel()"><span class="dot"></span>Token</span>
+      <a class="nav-link" href="/dashboard">Dashboard</a>
+      <a class="nav-link" href="/workspace">Workspace</a>
+    </div>
+  </header>
+
+  <div id="tokenCard" class="card" style="display:none;">
+    <h2>Accesso operatore</h2>
+    <p class="sub">Incolla una sola volta il tuo <code>DREAM_REVIEW_TOKEN</code>. Resta nel tuo browser e viene condiviso con Dashboard e Workspace.</p>
+    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+      <input id="tokenInput" type="password" autocomplete="off" placeholder="DREAM_REVIEW_TOKEN..." style="flex:1; min-width:220px; background:rgba(6,8,14,0.9); border:1px solid var(--border); border-radius:10px; padding:10px 12px; color:var(--text); font-family:var(--mono);">
+      <button class="btn btn-primary" onclick="saveToken()">Salva</button>
+    </div>
+  </div>
+
+  <div id="banner" class="banner"></div>
+
+  <section class="card">
+    <h2>1. Nuova missione</h2>
+    <p class="sub">Nessun campo tecnico obbligatorio: scegli un modello qui sotto e descrivi il risultato che vuoi.</p>
+
+    <div class="presets" id="presetGrid">
+      <button class="preset active" data-preset="pdf" onclick="selectPreset('pdf')">
+        <span class="p-title">📄 Crea PDF / Report</span>
+        <span class="p-desc">Documento impaginato e verificato con PdfCraft</span>
+      </button>
+      <button class="preset" data-preset="site" onclick="selectPreset('site')">
+        <span class="p-title">🌐 Crea Sito / Landing</span>
+        <span class="p-desc">Pagina statica offline con anteprima</span>
+      </button>
+      <button class="preset" data-preset="code" onclick="selectPreset('code')">
+        <span class="p-title">🔧 Analizza / Ripara Codice</span>
+        <span class="p-desc">Modifica in sandbox sicura con test</span>
+      </button>
+      <button class="preset" data-preset="binary" onclick="selectPreset('binary')">
+        <span class="p-title">🕵️ Analizza un Binario</span>
+        <span class="p-desc">Decompila con Zword o verifica RV32IM</span>
+      </button>
+    </div>
+
+    <textarea id="objectiveInput" class="main-input" placeholder="Es. Crea un report PDF di 3 pagine con i risultati dei test di HyperSpace 1.06 e le fonti verificate..."></textarea>
+
+    <div class="launch-row">
+      <span id="presetHint" style="font-size:0.8rem; color:var(--muted);">Preset attivo: Crea PDF / Report</span>
+      <div style="display:flex; gap:10px;">
+        <button class="btn" onclick="createMission(false)">Salva bozza</button>
+        <button class="btn btn-primary" onclick="createMission(true)">▶ Avvia missione</button>
+      </div>
+    </div>
+
+    <details class="adv">
+      <summary>▸ Opzioni avanzate (facoltative: criteri, ruoli, budget)</summary>
+      <div class="adv-grid">
+        <label class="fld" style="grid-column:1 / -1;">
+          Criteri di accettazione (uno per riga)
+          <textarea id="advCriteria" rows="3"></textarea>
+        </label>
+        <label class="fld">
+          Ruoli consentiti (separati da virgola)
+          <input id="advRoles" value="coder,verifier">
+        </label>
+        <label class="fld">
+          Max step
+          <input id="advMaxSteps" type="number" min="1" max="40" value="12">
+        </label>
+        <label class="fld">
+          Max tentativi per task
+          <input id="advMaxAttempts" type="number" min="1" max="3" value="2">
+        </label>
+      </div>
+    </details>
+  </section>
+
+  <section class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <div>
+        <h2>2. Le tue missioni</h2>
+        <p class="sub" style="margin-bottom:0;">Aggiornamento automatico ogni 6 secondi. Nessun file viene applicato senza la tua approvazione.</p>
+      </div>
+      <button class="btn btn-sm" onclick="loadAll()">↻ Aggiorna</button>
+    </div>
+    <div id="missionsList" class="missions-list">
+      <div class="empty">Caricamento…</div>
+    </div>
+  </section>
+</div>
+
+<script>
+const PRESETS = {
+  pdf: {
+    label: "Crea PDF / Report",
+    placeholder: "Es. Crea un report PDF di 3 pagine con i risultati dei test di HyperSpace 1.06 e le fonti verificate...",
+    roles: ["coder", "verifier"],
+    maxSteps: 12,
+    criteria: [
+      "Genera un file PDF apribile e valido (intestazione %PDF-)",
+      "Verifica struttura e testo con pdfcraft-cli prima di chiudere"
+    ]
+  },
+  site: {
+    label: "Crea Sito / Landing",
+    placeholder: "Es. Crea una landing page scura in stile HyperSpace per presentare il nostro servizio, 100% offline...",
+    roles: ["coder", "verifier"],
+    maxSteps: 12,
+    criteria: [
+      "HTML autonomo senza CDN esterne obbligatorie",
+      "Anteprima verificata e priva di errori"
+    ]
+  },
+  code: {
+    label: "Analizza / Ripara Codice",
+    placeholder: "Es. Trova e correggi il bug in questo script nella sandbox, aggiungendo un test che lo dimostri...",
+    roles: ["coder", "verifier"],
+    maxSteps: 14,
+    criteria: [
+      "Modifica confinata nella sandbox (applied: false)",
+      "Almeno un test automatico superato"
+    ]
+  },
+  binary: {
+    label: "Analizza un Binario",
+    placeholder: "Es. Ispeziona il binario indicato con zword (o QwenputerBridge se RV32IM) e riassumi le funzioni principali...",
+    roles: ["coder", "verifier"],
+    maxSteps: 10,
+    criteria: [
+      "Analisi statica o clean-room senza eseguire il binario originale sull'host",
+      "Riepilogo con evidenze e indirizzi verificabili"
+    ]
+  }
+};
+
+const ERROR_TRANSLATIONS = [
+  ["workspace_full", "Spazio temporaneo esaurito nella sandbox. Svuota i vecchi workspace e riprova."],
+  ["path_missing", "File non trovato. Controlla il nome o il percorso indicato nella richiesta."],
+  ["file_missing", "File mancante. Assicurati che l'artefatto sia stato creato prima della verifica."],
+  ["path_denied", "Percorso non consentito per sicurezza (fuori dalla sandbox)."],
+  ["token_budget_exhausted", "Budget di token esaurito prima di finire. Riprova chiedendo un passo più piccolo."],
+  ["tool_unavailable", "Uno strumento richiesto non è attivo su questo nodo."],
+  ["pdf_invalid", "Il file PDF generato non è leggibile o è corrotto."],
+  ["bad_signature", "Il file prodotto non è un vero PDF (firma %PDF- mancante)."],
+  ["verification_failed", "La verifica automatica non ha confermato il risultato richiesto."],
+  ["budget exhausted", "La missione ha superato il limite di tempo o tentativi previsto."]
+];
+
+let activePreset = "pdf";
+
+function getToken() {
+  try {
+    return (
+      sessionStorage.getItem("hyperspaceDreamReviewToken") ||
+      localStorage.getItem("hyperspaceDreamReviewToken") ||
+      localStorage.getItem("hs_dream_token") ||
+      ""
+    ).trim();
+  } catch (_) {
+    return "";
+  }
+}
+
+function saveToken() {
+  const val = (document.getElementById("tokenInput").value || "").trim();
+  try {
+    if (val) {
+      sessionStorage.setItem("hyperspaceDreamReviewToken", val);
+      localStorage.setItem("hyperspaceDreamReviewToken", val);
+      localStorage.setItem("hs_dream_token", val);
+    } else {
+      sessionStorage.removeItem("hyperspaceDreamReviewToken");
+      localStorage.removeItem("hyperspaceDreamReviewToken");
+      localStorage.removeItem("hs_dream_token");
+    }
+  } catch (_) {}
+  updateTokenUI();
+  document.getElementById("tokenCard").style.display = "none";
+  loadAll();
+}
+
+function toggleTokenPanel() {
+  const card = document.getElementById("tokenCard");
+  const open = card.style.display === "none";
+  card.style.display = open ? "block" : "none";
+  if (open) document.getElementById("tokenInput").value = getToken();
+}
+
+function updateTokenUI() {
+  const tok = getToken();
+  const badge = document.getElementById("tokenBadge");
+  if (tok) {
+    badge.className = "pill ok";
+    badge.innerHTML = '<span class="dot"></span>Token attivo';
+  } else {
+    badge.className = "pill warn";
+    badge.innerHTML = '<span class="dot"></span>Inserisci token';
+  }
+}
+
+function headers(json) {
+  const h = {};
+  const t = getToken();
+  if (t) h["Authorization"] = "Bearer " + t;
+  if (json) h["Content-Type"] = "application/json";
+  return h;
+}
+
+function showBanner(msg, kind) {
+  const el = document.getElementById("banner");
+  el.textContent = msg;
+  el.className = "banner show " + (kind || "ok");
+  setTimeout(() => { el.className = "banner"; }, 5500);
+}
+
+function humanError(raw) {
+  if (!raw) return "";
+  const lower = String(raw).toLowerCase();
+  for (const [code, msg] of ERROR_TRANSLATIONS) {
+    if (lower.includes(code.toLowerCase())) return msg;
+  }
+  return String(raw).slice(0, 220);
+}
+
+function selectPreset(key) {
+  activePreset = PRESETS[key] ? key : "pdf";
+  const p = PRESETS[activePreset];
+  document.querySelectorAll(".preset").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.preset === activePreset);
+  });
+  document.getElementById("objectiveInput").placeholder = p.placeholder;
+  document.getElementById("presetHint").textContent = "Preset attivo: " + p.label;
+  document.getElementById("advRoles").value = p.roles.join(",");
+  document.getElementById("advMaxSteps").value = String(p.maxSteps);
+  document.getElementById("advCriteria").value = p.criteria.join("\n");
+}
+
+async function createMission(startNow) {
+  const objective = document.getElementById("objectiveInput").value.trim();
+  if (!objective) {
+    showBanner("Scrivi prima cosa vuoi far fare al cluster.", "err");
+    document.getElementById("objectiveInput").focus();
+    return;
+  }
+  const criteria = document.getElementById("advCriteria").value
+    .split("\n").map(s => s.trim()).filter(Boolean).slice(0, 8);
+  const allowed_roles = document.getElementById("advRoles").value
+    .split(",").map(s => s.trim()).filter(Boolean);
+  const max_steps = Math.max(1, Math.min(40, parseInt(document.getElementById("advMaxSteps").value || "12", 10)));
+  const max_task_attempts = Math.max(1, Math.min(3, parseInt(document.getElementById("advMaxAttempts").value || "2", 10)));
+
+  try {
+    const res = await fetch("/missions", {
+      method: "POST",
+      headers: headers(true),
+      body: JSON.stringify({
+        objective,
+        criteria,
+        allowed_roles: allowed_roles.length ? allowed_roles : undefined,
+        budget: { max_steps, max_task_attempts },
+        start: !!startNow
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Creazione fallita");
+    document.getElementById("objectiveInput").value = "";
+    showBanner(
+      startNow ? "Missione creata e avviata!" : "Bozza salvata. Puoi avviarla quando vuoi.",
+      "ok"
+    );
+    await loadAll();
+  } catch (err) {
+    showBanner("Impossibile creare la missione: " + humanError(err.message), "err");
+  }
+}
+
+async function actionMission(id, action, payload) {
+  try {
+    const res = await fetch("/missions/" + encodeURIComponent(id) + "/" + action, {
+      method: "POST",
+      headers: headers(true),
+      body: JSON.stringify(payload || {})
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Azione fallita");
+    if (action === "review") showBanner("Decisione registrata (nessun file applicato in automatico).", "ok");
+    if (action === "run") showBanner("Missione avviata.", "ok");
+    if (action === "cancel") showBanner("Missione annullata.", "ok");
+    await loadAll();
+  } catch (err) {
+    showBanner("Errore: " + humanError(err.message), "err");
+  }
+}
+
+function stepClasses(status) {
+  if (status === "done") return ["done", "done", "done", "done"];
+  if (status === "planned") return ["active", "", "", ""];
+  if (status === "running") return ["done", "active", "", ""];
+  if (status === "blocked") return ["done", "done", "active", ""];
+  if (status === "failed") return ["done", "fail", "", ""];
+  if (status === "cancelled") return ["", "", "", "fail"];
+  return ["", "", "", ""];
+}
+
+function statusLabel(status) {
+  const map = {
+    planned: "In attesa",
+    running: "In corso",
+    blocked: "In verifica",
+    done: "Completata",
+    failed: "Bloccata",
+    cancelled: "Annullata"
+  };
+  return map[status] || status;
+}
+
+function esc(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function renderMissions(list) {
+  const root = document.getElementById("missionsList");
+  if (!list || !list.length) {
+    root.innerHTML = '<div class="empty">Nessuna missione ancora. Scegli un preset qui sopra per iniziare.</div>';
+    return;
+  }
+  root.innerHTML = list.map(m => {
+    const st = m.status || "planned";
+    const cls = stepClasses(st);
+    const reason = m.reason || m.error || "";
+    const msgHtml = reason
+      ? `<div class="m-msg">${esc(humanError(reason))}</div>`
+      : (st === "done" ? `<div class="m-msg">Tutto completato nella sandbox. Controlla e approva quando sei pronto.</div>` : "");
+    const tasks = Array.isArray(m.tasks) ? m.tasks : [];
+    const doneCount = tasks.filter(t => t.status === "done").length;
+
+    const actions = [];
+    if (st === "planned" || st === "failed") {
+      actions.push(`<button class="btn btn-sm btn-primary" onclick="actionMission('${esc(m.id)}','run',{})">▶ ${st === "failed" ? "Riprova" : "Avvia"}</button>`);
+    }
+    if (st === "planned" || st === "running" || st === "blocked") {
+      actions.push(`<button class="btn btn-sm btn-danger" onclick="actionMission('${esc(m.id)}','cancel',{reason:'Annullata dall\'utente'})">Annulla</button>`);
+    }
+    if (st === "done" || st === "blocked") {
+      actions.push(`<button class="btn btn-sm btn-ok" onclick="actionMission('${esc(m.id)}','review',{decision:'approved',reviewer:'operator'})">✓ Approva</button>`);
+      actions.push(`<button class="btn btn-sm btn-danger" onclick="actionMission('${esc(m.id)}','review',{decision:'rejected',reviewer:'operator'})">✕ Rifiuta</button>`);
+    }
+
+    return `
+      <div class="m-card">
+        <div class="m-top">
+          <div>
+            <div class="m-obj">${esc(m.objective || "(senza titolo)")}</div>
+            <div class="m-meta">ID ${esc(m.id)} · step completati: ${doneCount}/${tasks.length || 0}</div>
+          </div>
+          <span class="st ${esc(st)}">${esc(statusLabel(st))}</span>
+        </div>
+        <div class="steps">
+          <div class="step ${cls[0]}">1. Pianifico</div>
+          <div class="step ${cls[1]}">2. Lavoro</div>
+          <div class="step ${cls[2]}">3. Verifico</div>
+          <div class="step ${cls[3]}">4. Pronto</div>
+        </div>
+        ${msgHtml}
+        <div class="m-actions">${actions.join("")}</div>
+        <details style="margin-top:8px;">
+          <summary style="cursor:pointer; font-size:0.75rem; color:var(--muted);">Dettagli tecnici</summary>
+          <pre class="raw">${esc(JSON.stringify(m, null, 2))}</pre>
+        </details>
+      </div>`;
+  }).join("");
+}
+
+async function loadAll() {
+  try {
+    const [stRes, listRes] = await Promise.all([
+      fetch("/missions/status", { headers: headers(false) }),
+      fetch("/missions?limit=20", { headers: headers(false) })
+    ]);
+    if (stRes.status === 401 || listRes.status === 401) {
+      document.getElementById("tokenCard").style.display = "block";
+      document.getElementById("missionsList").innerHTML =
+        '<div class="empty">Inserisci il <code>DREAM_REVIEW_TOKEN</code> qui sopra per vedere e lanciare le missioni.</div>';
+      return;
+    }
+    const st = await stRes.json();
+    const data = await listRes.json();
+    const sim = st.sim_memory;
+    if (sim) {
+      document.getElementById("simBadge").textContent =
+        `SIM: ${sim.problems} prob · ${sim.fixed_total} ok · ${sim.missed_total} miss`;
+      document.getElementById("simBadge").className = "pill ok";
+    }
+    renderMissions(data.missions || []);
+  } catch (err) {
+    document.getElementById("missionsList").innerHTML =
+      `<div class="empty">Impossibile raggiungere Mission Control (${esc(err.message)}).</div>`;
+  }
+}
+
+updateTokenUI();
+selectPreset("pdf");
+loadAll();
+setInterval(loadAll, 6000);
+</script>
+</body>
+</html>

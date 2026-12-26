@@ -4156,6 +4156,11 @@ def desktop():
 def workspace_page():
     return send_from_directory(BASE_DIR, 'workspace.html')
 
+@app.route('/missions.html')
+@app.route('/missions-ui')
+def missions_page():
+    return send_from_directory(BASE_DIR, 'missions.html')
+
 @app.route('/dashboard')
 def dashboard_alias():
     return send_from_directory(BASE_DIR, 'dashboard.html')
