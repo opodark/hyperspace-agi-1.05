@@ -1,0 +1,9 @@
+{
+  "corpus": {
+    "path": "../..",
+    "include": ["docs/readme/author.md", "docs/readme/checks.md", "docs", "package.json", "SECURITY.md", "NOTICE.md", "docs/upstream.md", "CONTRIBUTING.md", "skills", "lib/apps.mjs", "docs/i18n/README.es.md", "scripts/trust-badges.mjs", "scripts/readme-sample.mjs", "scripts/readme-banners.mjs", "test/sponsors.test.mjs", "test/property-checker-strength.test.mjs", "skills/100x/assets/property-checker.mjs"]
+  },
+  "release": { "file": "package.json", "key": "version" },
+  "commands": ["(?<![a-zA-Z])/(?:skill:)?100x(?:-[a-z]+)?\\b", "node skills/100x/assets/property-checker.mjs", "100x (?:install|config preset lite --global|finish|browsers|doctor)\\b"],
+  "allow": []
+}

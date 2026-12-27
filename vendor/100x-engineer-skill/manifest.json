@@ -1,0 +1,39 @@
+{
+  "name": "100x-engineer-skill",
+  "upstream": "https://github.com/DeadInternetStudios/100x-engineer-skill",
+  "license": "MIT",
+  "pinned_commit": "34b7ad35d6720ff07f96c878fab83cf2f52150c2",
+  "vendored_at": "2026-12-27",
+  "skills": [
+    "100x",
+    "100x-adhd",
+    "100x-bakeoff",
+    "100x-continue",
+    "100x-cook",
+    "100x-grind",
+    "100x-judge",
+    "100x-mockup",
+    "100x-overnight",
+    "100x-report",
+    "100x-setup",
+    "100x-solo",
+    "100x-status",
+    "100x-wrapup"
+  ],
+  "skill_md_sha256": {
+    "100x": "0588a5633926132ea22723627b14678fa9e73bbcb6ce5ac843e0a0e84b5eaa79",
+    "100x-adhd": "1201c46038fa75bead0891fed9f7e52fcb4c5b6906c22f09192bb7ecc2dc8808",
+    "100x-bakeoff": "287f6478471a8cbf85ac0716c7b1ba8f34e7773c24800192f72ed6cf502b163e",
+    "100x-continue": "feb2d975faf093a69979f43f11c913f155fc24e48a2536d5c60338a22c70be34",
+    "100x-cook": "14aa7555a7c17c58fc7b2472e3f53015dbd187627bdd53e02f33b360a0a9be50",
+    "100x-grind": "e709a8ab7dcc1031aacde131d71381ce5d401c05e45266674ad2cb1deed52063",
+    "100x-judge": "f0fca2f50b9e888cdad0d59215617f093a6cecffce8b45fbafd9898a8a2bb02c",
+    "100x-mockup": "fbcb00ee6747be6de7c0e825b3a93769ab1968cd155812861016b357581088bc",
+    "100x-overnight": "091d8c9f7b283ec0ff9e0a996274dcde9759317cce559e8c6cb6a1fb1a7c8afd",
+    "100x-report": "1d7829f5c5b890efb8381e7097e1e47a747e87966584d6112c42497dd6fb229f",
+    "100x-setup": "acf2a43bb14461d13ea4fc0a9ef829d1aac9edf557808a0138094724019074c5",
+    "100x-solo": "005669401359f13918296f137462f6404ec67643a0caf5e4450bd2911a206f18",
+    "100x-status": "7b20ebd406821eb7caa0e855c30986686cf4d587b73488f4fb8784fb532d40c6",
+    "100x-wrapup": "2c7e96027d5d4e34072b29c8837ef018f7202d1ae9d9540679bf6ba613ca4e76"
+  }
+}

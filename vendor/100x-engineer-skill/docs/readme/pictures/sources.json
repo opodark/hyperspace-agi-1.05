@@ -1,0 +1,46 @@
+{
+  "shot-boneworks.jpg": {
+    "from": "docs/img/built/shot-boneworks.jpg",
+    "sha1": "89c461284705acc1fdff0fdc9aa4a81e71f656f8",
+    "how": "640 px wide, JPEG quality 58"
+  },
+  "shot-goldtraderdesk.jpg": {
+    "from": "docs/img/built/shot-goldtraderdesk.jpg",
+    "sha1": "a386979f48091df8949ba15719ea4f753415d8be",
+    "how": "640 px wide, JPEG quality 58"
+  },
+  "shot-optionsflow.jpg": {
+    "from": "docs/img/built/shot-optionsflow.jpg",
+    "sha1": "fc35ec3350361b7387d13d1b28d7d76297b1a923",
+    "how": "640 px wide, JPEG quality 58"
+  },
+  "shot-phantom.jpg": {
+    "from": "docs/img/built/shot-phantom.jpg",
+    "sha1": "a0f6b891dbedaa3f341f34a1f10ab7a380d6f09a",
+    "how": "640 px wide, JPEG quality 58"
+  },
+  "shot-skynet.jpg": {
+    "from": "docs/img/built/shot-skynet.jpg",
+    "sha1": "5f8663afeb8e7f6fc5b7888b6ea039079aea74a1",
+    "how": "640 px wide, JPEG quality 58"
+  },
+  "morning-gallery.jpg": {
+    "from": "docs/img/morning-gallery.jpg",
+    "sha1": "eb2242b8f88b0d71c7cfde58004be6e62953badb",
+    "how": "800 px wide, JPEG quality 60"
+  },
+  "dollarflow-home.webp": {
+    "from": "docs/readme/pictures/dollarflow-home.webp",
+    "sha1": "e11512e67bd96dcd364bd1261872e527905f9070",
+    "url": "https://dollarflow.com/",
+    "captured": "2026-12-15",
+    "how": "Apple on the homepage after all three graphs and their captions appeared (Its own history, Its closest peers, Every company). In-app browser, 1232 × 910 (trimmed outer margins), WebP quality 92"
+  },
+  "dollarflow-valuation.webp": {
+    "from": "docs/readme/pictures/dollarflow-valuation.webp",
+    "sha1": "b8cbb6378021eb1ae83f3e27d45fcea8b09c540e",
+    "url": "https://dollarflow.com/valuation/AAPL",
+    "captured": "2026-12-15",
+    "how": "Expanded view, Price against fair value chart with the default range. Chromium, 880 × 650, lossless WebP"
+  }
+}

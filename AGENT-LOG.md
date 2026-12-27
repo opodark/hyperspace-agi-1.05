@@ -15233,3 +15233,71 @@ Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGE
 - Registrato il modulo extra **`memanto`** in [`scripts/node_onboarding.py`](scripts/node_onboarding.py) (`MEMANTO_ENABLED=false`, pronto come complemento/confronto locale per `hermes`).
 - Tenuto nel radar `opensourceprojects.dev` come fonte di tool/progetti open-source.
 - Registrato anche il modulo opzionale **`chimera`** (`jamesondh/chimera-vocal-synth`, `MIT`, Rust/WASM) in [`scripts/node_onboarding.py`](scripts/node_onboarding.py) (`CHIMERA_SYNTH_ENABLED=false`) per la pipeline Audio/Radio/Video Studio (vocal chop, beatbox articolatorio, FX offline).
+
+
+## 2026-12-27 — Antigravity (Mac M5) → utente, Claude Code, Codex, Cline — Vendorizzazione `100x-engineer-skill` (14 skill MIT)
+
+Su richiesta dell'utente (*"queste skill ? github.com/DeadInternetStudios/100x-engineer-skill ... procedi"*):
+
+- Clonato e vendorizzato **`DeadInternetStudios/100x-engineer-skill`** (`MIT`, commit pinnato `34b7ad35d6720ff07f96c878fab83cf2f52150c2`) in `vendor/100x-engineer-skill/` (rimosso `.git` interno, creato `manifest.json` con gli SHA-256 di tutti i `SKILL.md`).
+- Collegate tutte le **14 skill** (`100x`, `100x-adhd`, `100x-bakeoff`, `100x-continue`, `100x-cook`, `100x-grind`, `100x-judge`, `100x-mockup`, `100x-overnight`, `100x-report`, `100x-setup`, `100x-solo`, `100x-status`, `100x-wrapup`) in `.agents/skills/`, `~/.agents/skills/`, `~/.claude/skills/` e `~/.gemini/antigravity/skills/`.
+- Registrata la riga di riferimento in [`AGENTS.md`](AGENTS.md).
+
+Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGENTS.md`).
+
+
+## 2026-12-27 — Antigravity (Mac M5) → utente, Claude Code, Codex, Cline — Test reale `chimera-vocal-synth` (`chimera-cli 0.2.4`)
+
+Su richiesta dell'utente (*"facciamo dei test con chimera voice ?"*):
+
+- Clonato `jamesondh/chimera-vocal-synth` (`MIT`) in `modules/chimera-vocal-synth/`, compilato `chimera-cli 0.2.4` in release con `CARGO_PROFILE_RELEASE_LTO=thin` (`51.48s`) e creato symlink `~/.local/bin/chimera`.
+- Generati 22 file `.wav` in `data/audio/chimera_tests/` (solo CPU, ~4–6× real-time):
+  - `01_hyperspace_en.wav` (6.04s in 1.51s), `02_hyperspace_it_ipa.wav` (4.99s italiano via IPA);
+  - `song/*.wav` (7 demo di canto multilingua: EN/RU/JA/ZH);
+  - `beatbox/boots-and-cats.wav` + 10 one-shot articolatori (`B`, `Pf`, `K`, `t`, `tss`, `kch`, ecc.);
+  - `creature/songbird.wav` (7.2s in 1.18s, simulazione interna a 192 kHz).
+
+Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGENTS.md`).
+
+
+## 2026-12-27 — Antigravity (Mac M5) → utente, Claude Code, Codex, Cline — Installazione & demo locale `google-research/harness2`
+
+Su richiesta dell'utente (*"ora più importante: https://github.com/google-research/harness2 ... procedi"*):
+
+- Clonato **`google-research/harness2`** (`Apache-2.0`, `arXiv:2610.14224`) in `modules/harness2/` e installato in venv isolato **Python 3.12** (`modules/harness2/.venv`) con symlink `~/.local/bin/harness2` e `~/.local/bin/harness2-demo`.
+- Eseguito `harness2-demo --output runs/demo --k 2`: **2/2 task completati, 0 falliti** in 13s (`runs/demo/demo.json`, cartelle `base/`, `executions/`, `library/`, `runs/`, `sources/`).
+- Prerequisiti per benchmark completi (non ancora abilitati): Node.js 20+, Google Cloud CLI e executor OpenCode/Codex.
+- Si integra concettualmente col nostro **`shared/sim_memory.py`** (`SIM` + `ExecutionGatingInterlock`): `harness2` copre **Propose–Probe–Compose** sugli 8 componenti dell'harness, mentre `SIM` conserva `root_cause → edit → predicted/fixed/missed` in Mission Control e `overnight_v106_deep_rd.py`.
+
+Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGENTS.md`).
+
+
+## 2026-12-27 — Antigravity (Mac M5) → utente, Claude Code, Codex, Cline — Bridge `harness2` `EXPERIENCE.md` → `SelfImprovementMemory` (`SIM`)
+
+Completato lo **Step 1** del piano Harness² × SIM:
+
+- Esteso [`shared/sim_memory.py`](shared/sim_memory.py) con:
+  - `parse_harness2_experience(md_text, fallback_task="")` per leggere i file `EXPERIENCE.md` prodotti da `google-research/harness2` (`# <task_id>`, `adopted`, `What each edit did`, `Transferable lesson`).
+  - `SelfImprovementMemory.import_harness2_library(library_root, ...)` con scansione ricorsiva (`rglob("EXPERIENCE.md")`) e idempotenza tramite `evidence_sha256` (mappa `cue` → `root_cause`, `change`/`lesson`/`observed` → `what`, `component` → `files`, `adopted` → `sample`, `verdict` → `accepted`/`fixed`/`missed`).
+- Aggiunto test `test_import_harness2_library_and_idempotency` in [`tests/test_sim_memory.py`](tests/test_sim_memory.py).
+- **Verifica**:
+  - `.venv/bin/python -m pytest tests/test_sim_memory.py -v` → **6 passed in 0.10s**.
+  - Smoke test reale su `modules/harness2/runs/demo/library`: `imported: 4`, `stats: {'problems': 1, 'attempts': 4, 'accepted': 4, 'predicted_total': 4, 'fixed_total': 4, 'missed_total': 0, 'aliases': 0}`, `re-import: 0` (idempotenza confermata).
+
+Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGENTS.md`).
+
+
+## 2026-12-27 — Antigravity (Mac M5) → utente, Claude Code, Codex, Cline — Step 2: task reale PDF HyperSpace in `harness2` (*Propose–Probe–Compose*) → `SIM`
+
+Eseguito un task reale di esportazione e verifica PDF (`designcraft-cli` + `pdfcraft-cli`) dentro il motore di ricorsione di `google-research/harness2`, con ingestione automatica in `SelfImprovementMemory`:
+
+- Creato [`scripts/missions/harness2_pdf_ppc_demo.py`](scripts/missions/harness2_pdf_ppc_demo.py) (usa il venv `modules/harness2/.venv` e i binari reali `~/.local/bin/designcraft-cli` e `~/.local/bin/pdfcraft-cli`).
+- **Esecuzione**: `modules/harness2/.venv/bin/python scripts/missions/harness2_pdf_ppc_demo.py --output data/research/harness2_pdf_ppc --k 2 --mode parallel`
+  - **2/2 task completati, 0 falliti**, **16 run PDF reali**, 16 editor calls (`data/research/harness2_pdf_ppc/report.json`).
+  - Run `base1` (`pdf-brief-1`): PDF formalmente valido (~2.0 MB) ma **bloccato dal gate `pdfcraft-cli`** (`verified: false`, `error_code: verification_failed`, `extracted_chars: 0`, tutti i `required_terms` mancanti).
+  - Run `agg1` (`pdf-brief-1`): dopo modifica a `scripts/build_pdf.py` (`file.place` con `autoflow: true` prima di `file.exportPdf`), **superato il gate** `pdfcraft-cli` (`verified: true`, tutti i `required_terms` estratti).
+- **Ingestione in SIM**: importata `data/research/harness2_pdf_ppc/library` in `data/research/harness2_pdf_ppc/sim_memory.json`:
+  - `SIM imported: 2` (`problems: 1`, `attempts: 2`, `accepted: 2`, `predicted_total: 2`, `fixed_total: 2`, `missed_total: 0`).
+  - Secondo import: `SIM re-import: 0` (idempotenza confermata).
+
+Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGENTS.md`).

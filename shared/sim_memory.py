@@ -386,6 +386,146 @@ class SelfImprovementMemory:
         data = json.loads(target.read_text(encoding="utf-8"))
         return cls.from_dict(data)
 
+    def import_harness2_library(
+        self,
+        library_root: Path | str,
+        *,
+        domain: str = "harness2",
+        benchmark: str = "",
+        policy: str = "harness2",
+        round_start: int = 1,
+    ) -> List[Tuple[ProblemEntry, AttemptRecord]]:
+        """Importa in modo idempotente le `EXPERIENCE.md` di google-research/harness2.
+
+        Supporta sia una singola cartella di dominio (es. `.../k2/agg/accounting`)
+        sia una radice `library/` contenente più mode/domini (`rglob("EXPERIENCE.md")`).
+        Salta automaticamente gli attempt già importati con lo stesso `evidence_sha256`.
+        """
+        root = Path(library_root)
+        if not root.is_dir():
+            return []
+
+        existing_hashes = {a.evidence_sha256 for p in self.problems for a in p.attempts if a.evidence_sha256}
+        imported: List[Tuple[ProblemEntry, AttemptRecord]] = []
+        exp_files = sorted(root.rglob("EXPERIENCE.md"))
+
+        for idx, exp_path in enumerate(exp_files):
+            parsed = parse_harness2_experience(
+                exp_path.read_text(encoding="utf-8", errors="replace"),
+                fallback_task=exp_path.parent.name,
+            )
+            task_id = parsed["task_id"] or exp_path.parent.name
+            rel_parts = exp_path.relative_to(root).parts
+            inferred_domain = "/".join(rel_parts[:-3]) if len(rel_parts) >= 4 else domain
+            inferred_bench = benchmark or (rel_parts[-4] if len(rel_parts) >= 4 else "")
+
+            root_cause = parsed["cue"] or parsed["component"] or f"harness2:{task_id}"
+            verdict_ok = parsed["verdict"].lower() in {"helped", "improved", "pass", "passed", "accepted"}
+            what_parts = []
+            if parsed["change"]:
+                what_parts.append(parsed["change"])
+            if parsed["lesson"]:
+                what_parts.append(f"lesson: {parsed['lesson']}")
+            if parsed["observed"]:
+                what_parts.append(f"observed: {parsed['observed']}")
+            what = " | ".join(what_parts) or parsed["why"] or f"Harness2 adopted {parsed['adopted']}"
+            sample = parsed["adopted"] or f"h2-{idx + 1}"
+            files = [parsed["component"]] if parsed["component"] else []
+            round_num = int(round_start) + idx
+
+            entry_cand = self.find_by_root_cause(root_cause)
+            cand_id = entry_cand.id if entry_cand else f"P{self.next_id}"
+            pred_list = [task_id]
+            fixed = pred_list if verdict_ok else []
+            missed = [] if verdict_ok else pred_list
+            digest = _canonical_sha256(
+                {
+                    "problem_id": cand_id,
+                    "round": round_num,
+                    "sample": sample,
+                    "accepted": verdict_ok,
+                    "what": what,
+                    "files": sorted(files),
+                    "predicted": pred_list,
+                    "fixed": fixed,
+                    "missed": missed,
+                    "passed": 1 if verdict_ok else 0,
+                    "total": 1,
+                    "domain": inferred_domain,
+                    "benchmark": inferred_bench,
+                    "policy": policy,
+                }
+            )
+            if digest in existing_hashes:
+                continue
+
+            entry, attempt = self.record_attempt(
+                root_cause=root_cause,
+                round_num=round_num,
+                sample=sample,
+                accepted=verdict_ok,
+                what=what,
+                files=files,
+                predicted=pred_list,
+                observed_outcomes={task_id: verdict_ok},
+                passed=1 if verdict_ok else 0,
+                total=1,
+                domain=inferred_domain,
+                benchmark=inferred_bench,
+                policy=policy,
+                backfilled=True,
+            )
+            existing_hashes.add(attempt.evidence_sha256)
+            imported.append((entry, attempt))
+
+        return imported
+
+
+def parse_harness2_experience(md_text: str, *, fallback_task: str = "") -> Dict[str, str]:
+    """Estrae i campi strutturati da un file `EXPERIENCE.md` di Harness²."""
+    out: Dict[str, str] = {
+        "task_id": fallback_task,
+        "adopted": "",
+        "why": "",
+        "component": "",
+        "change": "",
+        "observed": "",
+        "verdict": "",
+        "cue": "",
+        "lesson": "",
+        "evidence": "",
+        "confidence": "",
+    }
+    section = ""
+    why_lines: List[str] = []
+
+    for raw_line in (md_text or "").splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        if line.startswith("# ") and not line.startswith("## "):
+            out["task_id"] = line[2:].strip()
+            continue
+        if line.startswith("## "):
+            section = line[3:].strip().lower()
+            continue
+        if line.startswith("- adopted:"):
+            m = re.search(r"`([^`]+)`", line)
+            out["adopted"] = m.group(1).strip() if m else line.split(":", 1)[1].strip()
+            continue
+        if section == "why this was chosen":
+            why_lines.append(line)
+            continue
+        m_kv = re.match(r"^(?:-\s*\*\*([a-z_ ]+)\*\*|([a-z_ ]+))\s*:\s*(.+)$", line, re.IGNORECASE)
+        if m_kv:
+            key = (m_kv.group(1) or m_kv.group(2)).strip().lower()
+            val = m_kv.group(3).strip()
+            if key in out:
+                out[key] = val
+
+    out["why"] = " ".join(why_lines).strip()
+    return out
+
 
 class ExecutionGatingInterlock:
     """State machine cross-turn contro la chiusura prematura di task/missioni.

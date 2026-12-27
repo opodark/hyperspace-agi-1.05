@@ -212,3 +212,49 @@ def test_mission_controller_records_sim_memory(tmp_path: Path):
     assert loaded.problems[0].name == "task:coder:path_missing"
     assert loaded.problems[0].attempts[0].policy == "qwen4"
 
+
+def test_import_harness2_library_and_idempotency(tmp_path: Path):
+    from shared.sim_memory import parse_harness2_experience
+
+    exp_dir = tmp_path / "k2" / "agg" / "accounting" / "harnesses" / "ledger-2"
+    exp_dir.mkdir(parents=True)
+    md = (
+        "# ledger-2\n\n"
+        "- adopted: `agg2`  (run `demo-oc-agg2/ledger-2/agg2`)\n\n"
+        "## Why this was chosen\n"
+        "The signed total matches the source ledger.\n\n"
+        "## What each edit did\n"
+        "component: scripts/summarize.py\n"
+        "candidates: inv1\n"
+        "change: dropped the positive-only filter from the amount sum\n"
+        "observed: the probe total included the credits the base run omitted\n"
+        "verdict: helped\n\n"
+        "## Transferable lesson\n"
+        "- **cue**: When a ledger includes credits and debits\n"
+        "- **lesson**: Include both signs when summing in scripts/summarize.py.\n"
+        "- **evidence**: removing the positive-only filter fixed the total.\n"
+        "- **confidence**: high\n"
+    )
+    (exp_dir / "EXPERIENCE.md").write_text(md, encoding="utf-8")
+
+    parsed = parse_harness2_experience(md)
+    assert parsed["task_id"] == "ledger-2"
+    assert parsed["adopted"] == "agg2"
+    assert parsed["component"] == "scripts/summarize.py"
+    assert parsed["verdict"] == "helped"
+
+    sim = SelfImprovementMemory()
+    first = sim.import_harness2_library(tmp_path)
+    assert len(first) == 1
+    entry, att = first[0]
+    assert entry.name == "When a ledger includes credits and debits"
+    assert att.accepted is True
+    assert att.fixed == ["ledger-2"]
+    assert att.files == ["scripts/summarize.py"]
+    assert att.sample == "agg2"
+
+    # Re-import è idempotente (zero duplicati)
+    second = sim.import_harness2_library(tmp_path)
+    assert second == []
+    assert len(sim.problems[0].attempts) == 1
+

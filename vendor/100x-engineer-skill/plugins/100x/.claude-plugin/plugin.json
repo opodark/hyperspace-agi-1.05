@@ -1,0 +1,25 @@
+{
+  "name": "100x-engineer",
+  "displayName": "100x Engineer",
+  "icon": "./.claude-plugin/icon.png",
+  "version": "0.2.0",
+  "description": "Makes your agent finish the job and show proof: a fix with the bug shown before and after, a feature that was used and reviewed, or one sentence cooked into a finished product. Needs the separate 100x command line tool.",
+  "author": {
+    "name": "Dead Internet Studios",
+    "url": "https://github.com/DeadInternetStudios"
+  },
+  "homepage": "https://github.com/DeadInternetStudios/100x-engineer-skill",
+  "repository": "https://github.com/DeadInternetStudios/100x-engineer-skill",
+  "license": "MIT",
+  "keywords": [
+    "agent-skills",
+    "skills",
+    "cursor",
+    "claude-code",
+    "formal-verification",
+    "prototype",
+    "ai-agents",
+    "deepseek-harness",
+    "dsh-plugin"
+  ]
+}

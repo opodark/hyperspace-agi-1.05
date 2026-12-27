@@ -1,0 +1,66 @@
+{
+  "name": "100x-engineer-skill",
+  "version": "0.2.0",
+  "description": "One sentence in, finished product out. 100x makes your coding agent finish the job and show proof that it works",
+  "type": "module",
+  "main": "dsh/index.mjs",
+  "license": "MIT",
+  "bin": {
+    "100x": "bin/100x.mjs"
+  },
+  "engines": {
+    "node": ">=22",
+    "dsh": ">=0.3.0-rc.4 <0.4.0"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./dsh/cordis.patch.yml"
+    }
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\"",
+    "test:fast": "node scripts/test-fast.mjs",
+    "lint": "eslint .",
+    "trust": "node scripts/trust.mjs",
+    "validate": "node bin/100x.mjs validate",
+    "validate:spec": "node scripts/validate-spec.mjs",
+    "stamp": "node scripts/stamp-skills.mjs",
+    "plugin": "node scripts/build-claude-plugin.mjs",
+    "harnesses": "node scripts/harnesses-docs.mjs",
+    "harnesses:check": "node scripts/harnesses-docs.mjs --check"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DeadInternetStudios/100x-engineer-skill.git"
+  },
+  "homepage": "https://github.com/DeadInternetStudios/100x-engineer-skill#readme",
+  "bugs": {
+    "url": "https://github.com/DeadInternetStudios/100x-engineer-skill/issues"
+  },
+  "files": [
+    "bin",
+    "lib",
+    "skills",
+    "vendor",
+    "evals",
+    "scripts/install.sh",
+    "NOTICE.md",
+    "docs/upstream.md",
+    "dsh"
+  ],
+  "keywords": [
+    "agent-skills",
+    "skills",
+    "cursor",
+    "claude-code",
+    "formal-verification",
+    "prototype",
+    "ai-agents",
+    "deepseek-harness",
+    "dsh-plugin"
+  ],
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0"
+  }
+}
