@@ -33,6 +33,23 @@ class NodeRecord(NodeRegistration):
     last_seen: float
 
 nodes: Dict[str, NodeRecord] = {}
+node_seq: Dict[str, int] = {}
+node_idem: Dict[str, str] = {}
+
+
+class RouterHeartbeatEnvelope(BaseModel):
+    envelope_version: str = "2.0"
+    node_id: str
+    public_address: str = ""
+    port: int = 8889
+    role: str = "inference-router-v2"
+    seq: int = 0
+    idempotency_key: str = ""
+    models: List[str] = Field(default_factory=list)
+    capabilities: List[str] = Field(default_factory=list)
+    upstream_count: int = 0
+    lop3_guard: bool = False
+    vram_gb: float = 8.0
 
 
 def prune_stale_nodes():
@@ -40,6 +57,8 @@ def prune_stale_nodes():
     stale = [nid for nid, rec in nodes.items() if now - rec.last_seen > TTL_SECONDS]
     for nid in stale:
         del nodes[nid]
+        node_seq.pop(nid, None)
+        node_idem.pop(nid, None)
 
 
 def _safe_int(v, default=0):
@@ -119,12 +138,73 @@ def heartbeat(node_id: str):
     return {"ok": True, "node_id": node_id}
 
 
+@app.post("/nodes/heartbeat", summary="Heartbeat envelope v2 con deduplica idempotente e rifiuto messaggi tardivi")
+def nodes_heartbeat_v2(env: RouterHeartbeatEnvelope):
+    with lock:
+        prune_stale_nodes()
+        nid = env.node_id.strip()
+        if not nid:
+            raise HTTPException(status_code=400, detail="node_id is required")
+        if env.idempotency_key and node_idem.get(nid) == env.idempotency_key:
+            return {
+                "ok": True,
+                "node_id": nid,
+                "duplicate": True,
+                "ignored_late": False,
+                "seq": node_seq.get(nid, env.seq),
+            }
+        prev_seq = node_seq.get(nid, 0)
+        if env.seq > 0 and env.seq < prev_seq:
+            return {
+                "ok": True,
+                "node_id": nid,
+                "duplicate": False,
+                "ignored_late": True,
+                "accepted_seq": prev_seq,
+            }
+        if env.seq > 0:
+            node_seq[nid] = env.seq
+        if env.idempotency_key:
+            node_idem[nid] = env.idempotency_key
+        pub = env.public_address.strip() or f"http://{nid}:{env.port}"
+        caps = list(env.capabilities) if env.capabilities else (
+            list(env.models) + (["lop3-guard:0B-VRAM"] if env.lop3_guard else [])
+        )
+        metadata = {
+            "tier": "gpu-worker",
+            "version": str(env.envelope_version),
+            "vram_gb": str(env.vram_gb),
+            "models": ",".join(str(m) for m in env.models),
+            "capabilities": ",".join(str(c) for c in caps),
+            "lop3_guard": str(bool(env.lop3_guard)).lower(),
+            "degraded": str(int(env.upstream_count) == 0).lower(),
+            "engine": "router-v2",
+            "seq": str(env.seq),
+        }
+        nodes[nid] = NodeRecord(
+            node_id=nid,
+            public_address=pub,
+            role=env.role,
+            metadata=metadata,
+            last_seen=time(),
+        )
+    return {
+        "ok": True,
+        "node_id": nid,
+        "duplicate": False,
+        "ignored_late": False,
+        "seq": env.seq,
+    }
+
+
 @app.delete("/nodes/{node_id}", summary="Deregistra un nodo")
 def deregister(node_id: str):
     with lock:
         if node_id not in nodes:
             raise HTTPException(status_code=404, detail=f"Nodo '{node_id}' non trovato")
         del nodes[node_id]
+        node_seq.pop(node_id, None)
+        node_idem.pop(node_id, None)
     return {"ok": True, "node_id": node_id}
 
 

@@ -95,3 +95,18 @@ def test_restart_router_apply_runs_upload_restart_health():
     assert calls[0][1] is True   # Stop-Process
     assert calls[0][2] is True   # WMI Win32_Process detached create
     assert res["results"][0]["upstream_count"] == 1
+
+
+def test_sync_git_dry_run_never_mutates():
+    calls = []
+
+    def fake_ssh(*args, **kwargs):
+        calls.append(args)
+        return 0, "", ""
+
+    res = ctl.sync_git("all", apply=False, ssh_runner=fake_ssh)
+    assert res["ok"] is True
+    assert res["dry_run"] is True
+    assert res["mutated"] is False
+    assert calls == []
+    assert len(res["targets"]) == 2

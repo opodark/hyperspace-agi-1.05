@@ -127,7 +127,15 @@ Task `validate_tool_execution_envelope` (ESPA §3.5: SHA-256 digest, lease 2h, d
 
 *(Dal 2026-10-07 *"5 missioni, 0 PDF"* → **oggi `3/3` PDF reali verificati**.)*
 
-### H. Nota hardware sui modelli Windows
+### H. **Fase 4 — Fleet Sync, Contratto P2 Registry Heartbeat & Baseline Eval P1 (`2026-12-30`)**
+- **Fleet Git Sync (`sync-git`)**: entrambi i nodi Windows (`HPOMEN`, `ASUS`) allineati fast-forward **`a546cb0 → e0a6131`**.
+- **Contratto Distribuito P2 (`registry/registry.py` ↔ `scripts/node_v1_router.py`)**: `POST /nodes/heartbeat` con `RouterHeartbeatEnvelope` v2.0, `seq` monotonico, `idempotency_key` deduplicato, rifiuto messaggi tardivi (`ignored_late: true`) e pulizia su eviction TTL. **Entrambi i nodi live in `:8086/nodes/active`** (`HpOmen` con `lop3-guard:0B-VRAM` + `ASUS-V16-T9H8PLHT`).
+- **Suite Eval P1 (`shared/mission_eval.py` + `scripts/diagnostics/run_mission_eval.py` + `GET /missions/eval`)**:
+  - Invariante chiave: `passed = completed and verified_artifact` (un semplice `"pass"` testuale senza artefatto verificato non passa).
+  - **Baseline live 3-nodi** (`data/research/mission_eval/baseline.json`): **`4/4` (`100.0%`)**, `25.17s`, `2.883` tok, `0` retry (`pdf_espa_digest` `2.07 MB`, `security_envelope_18` `18/18`, `lsc_multiturn_recall` `3/3 stability=1.0`, `lop3_guard_4class` `4/4 lop3_sm86`).
+- **Observability & Safety CP `:8085`**: drawer `Eval` + chip `tool_evidence`/`verification` nella timeline di `missions.html`, auth token su `/missions/cluster` e `/missions/eval`, preflight `LOP3 v2` fail-open in `cp/chat.py` (`HYPERSPACE_LOP3_PREFLIGHT=audit|enforce|off`).
+
+### I. Nota hardware sui modelli Windows
 - **`ASUS · qwen4-35b-a3b-ud-q4_k_xl`** (Strata, MoE, RTX 5060 8 GB): **`41.9–53.4 tok/s`** → motore principale consigliato per codice, JSON e audit (usare `max_tokens >= 2600` per moduli di sicurezza completi).
 - **`ASUS · glimmer-nvfp4`** (*Meta Muse-Glimmer 1.5 30B* denso): satura **`7.092 / 8.151 MiB` VRAM** con `n_ctx=131072` (timeout a 60s).
 - **`HPOMEN · unsloth/gemma-4-26B-A4B-it-GGUF`**: **`25.98–30.1 tok/s`** a caldo; ottimo **revisore red-team indipendente** su GPU dedicata; su task codice/JSON usare **`chat_template_kwargs: {"enable_thinking": false}`** (`93s → 12s`).

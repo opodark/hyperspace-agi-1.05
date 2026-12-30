@@ -134,6 +134,39 @@ def _probe_openai_models(port: int, *, upstream_key: str = "", timeout: float = 
         return False, []
 
 
+def _detect_public_host() -> str:
+    """Best-effort detection of local Tailscale 100.x.y.z IPv4."""
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            ip = str(info[4][0])
+            if ip.startswith("100."):
+                return ip
+    except Exception:
+        pass
+    if shutil.which("tailscale"):
+        try:
+            proc = subprocess.run(["tailscale", "ip", "-4"], capture_output=True, text=True, timeout=2.0, check=False)
+            for ln in (proc.stdout or "").splitlines():
+                ip = ln.strip()
+                if ip.startswith("100."):
+                    return ip
+        except Exception:
+            pass
+    return "127.0.0.1"
+
+
+def _probe_local_lop3(timeout: float = 0.6) -> bool:
+    try:
+        req = urllib.request.Request("http://127.0.0.1:8890/health", headers={"Accept": "application/json"})
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            if resp.status != 200:
+                return False
+            data = json.loads(resp.read().decode("utf-8", errors="replace"))
+            return bool(data.get("ok"))
+    except Exception:
+        return False
+
+
 class RouterState:
     """Thread-safe registry of discovered local OpenAI-compatible engines."""
 
@@ -144,12 +177,15 @@ class RouterState:
         scan_interval_s: float = 5.0,
         upstream_key: str = "",
         node_id: str = "",
+        public_host: str = "",
     ) -> None:
         self.listen_port = listen_port
         self.scan_interval_s = max(1.0, float(scan_interval_s))
         self.upstream_key = (upstream_key or "").strip()
         self.node_id = node_id or socket.gethostname()
+        self.public_host = (public_host or "").strip() or _detect_public_host()
         self._lock = threading.RLock()
+        self._hb_seq = 0
         self.upstreams: List[Dict[str, Any]] = []
         self.last_scan: float = 0.0
         self.last_heartbeat_ok: Optional[bool] = None
@@ -219,14 +255,24 @@ class RouterState:
 
     def build_heartbeat_payload(self) -> Dict[str, Any]:
         models = [m["id"] for m in self.merged_models()]
+        lop3_ok = _probe_local_lop3()
+        caps = list(models) + (["lop3-guard:0B-VRAM"] if lop3_ok else [])
         with self._lock:
+            self._hb_seq += 1
+            seq = self._hb_seq
             return {
+                "envelope_version": "2.0",
                 "node_id": self.node_id,
+                "public_address": f"http://{self.public_host}:{self.listen_port}",
                 "port": self.listen_port,
                 "role": "inference-router-v2",
+                "seq": seq,
+                "idempotency_key": f"{self.node_id}:{seq}:{int(self.last_scan)}",
                 "models": models,
+                "capabilities": caps,
                 "upstream_count": len(self.upstreams),
-                "last_scan_epoch": round(self.last_scan, 1),
+                "lop3_guard": lop3_ok,
+                "vram_gb": 8.0,
             }
 
     def snapshot(self) -> Dict[str, Any]:
@@ -388,6 +434,7 @@ def main() -> int:
     parser.add_argument("--registry-url", default=os.getenv("REGISTRY_URL", ""), help="Optional Registry URL for heartbeat announce")
     parser.add_argument("--heartbeat-interval", type=float, default=30.0, help="Heartbeat interval in seconds")
     parser.add_argument("--node-id", default=os.getenv("NODE_ID", ""), help="Node identifier for Registry heartbeat")
+    parser.add_argument("--public-host", default=os.getenv("NODE_PUBLIC_HOST", ""), help="Public/Tailscale host advertised in heartbeat")
     args = parser.parse_args()
 
     state = RouterState(
@@ -395,6 +442,7 @@ def main() -> int:
         scan_interval_s=args.scan_interval,
         upstream_key=args.upstream_key,
         node_id=args.node_id,
+        public_host=args.public_host,
     )
     found = state.refresh_once()
     print(

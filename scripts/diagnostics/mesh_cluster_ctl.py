@@ -307,6 +307,7 @@ def restart_router(
     run_ssh = ssh_runner or _run_ssh
     run_scp = scp_runner or _run_scp
     get_json = http_getter or _http_get_json
+    registry_url = os.getenv("HYPERSPACE_REGISTRY_URL", "http://100.81.234.102:8086").strip()
     results = []
     all_ok = True
 
@@ -319,6 +320,10 @@ def restart_router(
             continue
 
         # Termina eventuale listener su :8889 e riavvia WMI-detached (sopravvive alla chiusura SSH).
+        router_args = (
+            f"scripts\\node_v1_router.py --host 0.0.0.0 --port 8889 "
+            f"--public-host {node.ip} --registry-url {registry_url} --heartbeat-interval 25"
+        )
         restart_cmd = (
             f"powershell -NoProfile -Command \""
             f"$c = Get-NetTCPConnection -LocalPort 8889 -State Listen -ErrorAction SilentlyContinue; "
@@ -326,7 +331,7 @@ def restart_router(
             f"Start-Sleep -Seconds 1; "
             f"$py = (Get-Command python).Source; "
             f"Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{{ "
-            f"CommandLine = \\\"$py {node.win_repo}\\scripts\\node_v1_router.py --host 0.0.0.0 --port 8889\\\"; "
+            f"CommandLine = \\\"$py {node.win_repo}\\{router_args}\\\"; "
             f"CurrentDirectory = '{node.win_repo}' }} | Out-Null\""
         )
         rc_rs, out_rs, err_rs = run_ssh(node.ssh_target, restart_cmd, timeout=15.0)
@@ -347,6 +352,56 @@ def restart_router(
             "error": None if h_ok else str(h_data),
         })
 
+    return {"ok": all_ok, "mutated": True, "dry_run": False, "results": results}
+
+
+def sync_git(
+    node_arg: str,
+    *,
+    apply: bool = False,
+    ssh_runner: Optional[Callable[..., Tuple[int, str, str]]] = None,
+) -> Dict[str, Any]:
+    """Allinea via `git pull --ff-only` i nodi Windows (dry-run senza `--apply`)."""
+    nkey = str(node_arg or "").strip().lower()
+    if nkey == "all":
+        targets = [REMOTE_NODES["hpomen"], REMOTE_NODES["asus"]]
+    elif nkey in REMOTE_NODES:
+        targets = [REMOTE_NODES[nkey]]
+    else:
+        raise ValueError(f"Unsupported node '{node_arg}'. Allowed: hpomen, asus, all")
+
+    if not apply:
+        return {
+            "ok": True,
+            "mutated": False,
+            "dry_run": True,
+            "message": "Dry-run: passa --apply per eseguire git pull --ff-only.",
+            "targets": [{"node": n.name, "win_repo": n.win_repo} for n in targets],
+        }
+
+    run_ssh = ssh_runner or _run_ssh
+    results = []
+    all_ok = True
+    for node in targets:
+        rc_b, before_head, err_b = run_ssh(node.ssh_target, f'git -C "{node.win_repo}" rev-parse --short HEAD', timeout=10.0)
+        if rc_b != 0:
+            all_ok = False
+            results.append({"node": node.name, "ok": False, "stage": "rev-parse", "error": err_b or before_head})
+            continue
+        # Ripristina solo node_v1_router.py se modificato localmente da un scp precedente.
+        run_ssh(node.ssh_target, f'git -C "{node.win_repo}" checkout -- scripts/node_v1_router.py', timeout=10.0)
+        rc_p, out_p, err_p = run_ssh(node.ssh_target, f'git -C "{node.win_repo}" pull --ff-only', timeout=25.0)
+        rc_a, after_head, _ = run_ssh(node.ssh_target, f'git -C "{node.win_repo}" rev-parse --short HEAD', timeout=10.0)
+        ok = (rc_p == 0 and rc_a == 0)
+        if not ok:
+            all_ok = False
+        results.append({
+            "node": node.name,
+            "ok": ok,
+            "before_head": before_head.strip(),
+            "after_head": after_head.strip(),
+            "output": (out_p or err_p)[:300],
+        })
     return {"ok": all_ok, "mutated": True, "dry_run": False, "results": results}
 
 
@@ -394,6 +449,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     p_rs.add_argument("--apply", action="store_true", help="Execute mutation (otherwise dry-run).")
     p_rs.add_argument("--json", action="store_true", help="Print JSON output.")
 
+    p_sg = sub.add_parser("sync-git", help="Fast-forward Windows nodes via git pull --ff-only (dry-run unless --apply).")
+    p_sg.add_argument("--node", required=True, choices=["hpomen", "asus", "all"])
+    p_sg.add_argument("--apply", action="store_true", help="Execute mutation (otherwise dry-run).")
+    p_sg.add_argument("--json", action="store_true", help="Print JSON output.")
+
     args = parser.parse_args(argv)
     if args.command == "status":
         rep = collect_cluster_status()
@@ -408,6 +468,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 0 if rep.get("ok") else 1
     if args.command == "restart-router":
         rep = restart_router(args.node, apply=args.apply)
+        print(json.dumps(rep, indent=2))
+        return 0 if rep.get("ok") else 1
+    if args.command == "sync-git":
+        rep = sync_git(args.node, apply=args.apply)
         print(json.dumps(rep, indent=2))
         return 0 if rep.get("ok") else 1
     return 1

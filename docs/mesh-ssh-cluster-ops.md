@@ -21,13 +21,22 @@ Strumento CLI riutilizzabile (Regola 6 `AGENTS.md`) per interrogare in parallelo
 .venv/bin/python scripts/diagnostics/mesh_cluster_ctl.py status
 .venv/bin/python scripts/diagnostics/mesh_cluster_ctl.py status --json
 
-# Sonde SSH in allowlist (gpu | router | disk | git)
+# Sonde SSH in allowlist (gpu | router | disk | git | lop3)
 .venv/bin/python scripts/diagnostics/mesh_cluster_ctl.py probe --node hpomen --kind gpu --json
+.venv/bin/python scripts/diagnostics/mesh_cluster_ctl.py probe --node hpomen --kind lop3 --json
 .venv/bin/python scripts/diagnostics/mesh_cluster_ctl.py probe --node asus --kind git --json
 
-# Riavvio router (dry-run senza --apply)
+# Allineamento git fast-forward (dry-run senza --apply)
+.venv/bin/python scripts/diagnostics/mesh_cluster_ctl.py sync-git --node all
+.venv/bin/python scripts/diagnostics/mesh_cluster_ctl.py sync-git --node all --apply
+
+# Riavvio router con heartbeat P2 verso Registry :8086 (dry-run senza --apply)
 .venv/bin/python scripts/diagnostics/mesh_cluster_ctl.py restart-router --node hpomen
 .venv/bin/python scripts/diagnostics/mesh_cluster_ctl.py restart-router --node all --apply
+
+# Suite Eval regressione versionata P1
+.venv/bin/python scripts/diagnostics/run_mission_eval.py --mode offline-smoke --json
+.venv/bin/python scripts/diagnostics/run_mission_eval.py --mode live-cluster --save-baseline --json
 ```
 
 ## Guardrail di sicurezza

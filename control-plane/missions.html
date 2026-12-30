@@ -455,6 +455,7 @@
     </div>
     <div class="hdr-right">
       <button class="pill" id="simBadge" onclick="toggleSimDrawer()" title="Apri lezioni apprese (SIM)">SIM: —</button>
+      <button class="pill" id="evalBadge" onclick="toggleEvalDrawer()" title="Apri regressione Eval (P1)">Eval: —</button>
       <span class="pill warn" id="tokenBadge" onclick="toggleTokenPanel()"><span class="dot"></span>Token</span>
       <a class="nav-link" href="/dashboard">Dashboard</a>
       <a class="nav-link" href="/workspace">Workspace</a>
@@ -482,6 +483,20 @@
       </div>
     </div>
     <div id="simDrawerBody"><div class="empty">Caricamento…</div></div>
+  </div>
+
+  <div id="evalDrawer" class="card" style="display:none;">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px; flex-wrap:wrap;">
+      <div>
+        <h2>Eval — Regressione Mission Control (P1)</h2>
+        <p class="sub" style="margin-bottom:0;">Metriche su artefatti realmente verificati, latenza, token e delta rispetto al baseline.</p>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn btn-sm" onclick="loadEvalDrawer()">↻ Aggiorna</button>
+        <button class="btn btn-sm" onclick="toggleEvalDrawer()">Chiudi</button>
+      </div>
+    </div>
+    <div id="evalDrawerBody"><div class="empty">Caricamento…</div></div>
   </div>
 
   <div id="banner" class="banner"></div>
@@ -774,6 +789,19 @@ function renderTimeline(tasks, defaultOpen) {
       }
     }
     const errHtml = t.error ? `<div class="tl-err">${esc(humanError(t.error))}</div>` : "";
+    const toolEv = Array.isArray(t.tool_evidence) ? t.tool_evidence : [];
+    const evChips = toolEv.slice(0, 6).map(ev => {
+      if (!ev || typeof ev !== "object") return "";
+      const eCode = ev.error_code ? ` [${esc(ev.error_code)}]` : "";
+      const cls = ev.ok === false ? "fail" : "ok";
+      return `<span class="g-chip ${cls}">${ev.ok === false ? "✕" : "✓"} ${esc(ev.tool || "tool")}${eCode}</span>`;
+    }).filter(Boolean);
+    const ver = t.verification && typeof t.verification === "object" ? t.verification : null;
+    if (ver && ver.verdict) {
+      const vCls = ver.verdict === "pass" ? "ok" : "warn";
+      const vWhy = ver.reason ? `: ${esc(String(ver.reason).slice(0, 80))}` : "";
+      evChips.push(`<span class="g-chip ${vCls}">🔎 ${esc(ver.verdict)}${vWhy}</span>`);
+    }
     return `
       <div class="tl-item ${esc(tst)}">
         <div class="tl-top">
@@ -781,6 +809,7 @@ function renderTimeline(tasks, defaultOpen) {
           <span class="tl-meta">${esc(statusLabel(tst))}${meta ? " · " + meta : ""}</span>
         </div>
         ${errHtml}
+        ${evChips.length ? `<div class="gate-row" style="margin-top:4px;">${evChips.join("")}</div>` : ""}
         ${fileChips.length ? `<div class="tl-arts">${fileChips.join("")}</div>` : ""}
       </div>`;
   }).join("");
@@ -1111,7 +1140,7 @@ async function loadNodes() {
   try {
     const [activeRes, clusterRes] = await Promise.allSettled([
       fetch("/nodes/active"),
-      fetch("/missions/cluster")
+      fetch("/missions/cluster", { headers: headers(false) })
     ]);
     const localNodes = (activeRes.status === "fulfilled" && activeRes.value.ok)
       ? await activeRes.value.json()
@@ -1189,6 +1218,52 @@ async function loadSimDrawer() {
     body.innerHTML = summary + rows;
   } catch (err) {
     body.innerHTML = `<div class="empty">Impossibile caricare SIM (${esc(err.message)}).</div>`;
+  }
+}
+
+function toggleEvalDrawer() {
+  const el = document.getElementById("evalDrawer");
+  const open = el.style.display === "none";
+  el.style.display = open ? "block" : "none";
+  if (open) loadEvalDrawer();
+}
+
+async function loadEvalDrawer() {
+  const body = document.getElementById("evalDrawerBody");
+  try {
+    const res = await fetch("/missions/eval", { headers: headers(false) });
+    if (res.status === 401) {
+      body.innerHTML = '<div class="empty">Inserisci il <code>DREAM_REVIEW_TOKEN</code> per vedere le metriche Eval.</div>';
+      return;
+    }
+    const data = await res.json();
+    const latest = data.latest;
+    if (!latest) {
+      body.innerHTML = '<div class="empty">Nessun report Eval salvato ancora. Esegui <code>scripts/diagnostics/run_mission_eval.py</code>.</div>';
+      return;
+    }
+    const rate = Math.round((latest.verified_completion_rate || 0) * 100);
+    const badge = document.getElementById("evalBadge");
+    badge.textContent = `Eval: ${latest.verified_completed_count}/${latest.total_cases} (${rate}%)`;
+    badge.className = "pill " + (rate === 100 ? "ok" : "warn");
+    const cmp = data.comparison;
+    const cmpHtml = cmp
+      ? `<span class="g-chip ${cmp.verified_rate_delta >= 0 ? "ok" : "fail"}">Δ rate ${(cmp.verified_rate_delta * 100).toFixed(1)}%</span>
+         <span class="g-chip ok">Δ tok ${cmp.tokens_delta_pct}%</span>
+         <span class="g-chip ok">Δ lat ${cmp.latency_delta_pct}%</span>`
+      : "";
+    const rows = (latest.cases || []).map(c => {
+      const ok = !!c.passed;
+      const err = !ok ? ` · step=${esc(c.failed_step || "-")} [${esc(c.error_code || "fail")}]` : "";
+      return `<div class="sim-att"><div>${ok ? "✓" : "✕"} <b>${esc(c.case_id)}</b> (${esc(c.kind)}) — ${esc(c.detail || "")}${err}</div><div class="sim-att-meta">lat=${c.latency_s}s · tok=${c.tokens} · verifier=${esc(c.verifier_verdict)}</div></div>`;
+    }).join("");
+    body.innerHTML = `<div class="gate-row" style="margin-bottom:10px;">
+      <span class="g-chip ${rate === 100 ? "ok" : "warn"}">Verificati: ${latest.verified_completed_count}/${latest.total_cases} (${rate}%)</span>
+      <span class="g-chip ok">${latest.total_latency_s}s · ${latest.total_tokens} tok</span>
+      <span class="g-chip ok">${esc(latest.mode || "")}</span>${cmpHtml}
+    </div>${rows}`;
+  } catch (err) {
+    body.innerHTML = `<div class="empty">Impossibile caricare Eval (${esc(err.message)}).</div>`;
   }
 }
 

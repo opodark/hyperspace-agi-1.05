@@ -1062,6 +1062,9 @@ def _probe_router_card(spec):
 @_bp.route('/missions/cluster')
 def missions_cluster():
     """Ritorna in sola lettura lo stato dei router GPU Tailscale (cache 10s)."""
+    auth_error = _dream_review_auth_error()
+    if auth_error:
+        return auth_error
     now = time.time()
     if (now - _cluster_cache["ts"]) < 10.0 and _cluster_cache["nodes"]:
         return jsonify({"ok": True, "cached": True, "nodes": _cluster_cache["nodes"]})
@@ -1075,6 +1078,29 @@ def missions_cluster():
     _cluster_cache["ts"] = now
     _cluster_cache["nodes"] = found
     return jsonify({"ok": True, "cached": False, "nodes": found})
+
+
+@_bp.route('/missions/eval')
+def missions_eval():
+    """Ritorna in sola lettura l'ultimo report Eval e il delta rispetto al baseline."""
+    auth_error = _dream_review_auth_error()
+    if auth_error:
+        return auth_error
+    from pathlib import Path
+    from shared.mission_eval import compare_eval_reports
+    repo_root = Path(__file__).resolve().parents[2]
+    eval_dir = Path(os.getenv("HYPERSPACE_MISSION_EVAL_DIR") or (repo_root / "data" / "research" / "mission_eval"))
+    latest_path = eval_dir / "latest.json"
+    base_path = eval_dir / "baseline.json"
+    latest = json.loads(latest_path.read_text(encoding="utf-8")) if latest_path.is_file() else None
+    baseline = json.loads(base_path.read_text(encoding="utf-8")) if base_path.is_file() else None
+    comparison = compare_eval_reports(latest, baseline) if (latest and baseline) else None
+    return jsonify({
+        "ok": True,
+        "latest": latest,
+        "baseline_present": bool(baseline),
+        "comparison": comparison,
+    })
 
 
 @_bp.route('/missions/sim')

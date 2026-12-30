@@ -745,7 +745,7 @@ def _run_tool_loop(data: dict, ollama_base: str, max_iterations: int = 5, sign: 
     model          = data.get("model", DEFAULT_MODEL)
     tools_disabled = bool(data.get("_hyperspace_tools_off"))
     backend_data   = {k: v for k, v in data.items()
-                      if k not in ("_hyperspace_tools_off", "_hyperspace_surface")}
+                      if k not in ("_hyperspace_tools_off", "_hyperspace_surface", "_lop3_preflight")}
     supports_tools = _model_supports_tools(model) and not tools_disabled
     push_log('system', f'tool_loop: model={model} tools={supports_tools} signed={sign}', status='info')
 
@@ -1252,6 +1252,30 @@ def v1_chat_completions():
     # di non volere l'identità (`workbench`, la console usata come banco di
     # lavoro) e il perché sta in `shared/persona.py`, non qui.
     user_text = _last_user_text(messages)
+    lop3_mode = os.getenv("HYPERSPACE_LOP3_PREFLIGHT", "audit").strip().lower()
+    if lop3_mode in ("audit", "enforce") and user_text:
+        try:
+            from shared.lop3_guard_client import classify_texts as _lop3_classify
+            _g_res = _lop3_classify([user_text], timeout_s=0.30)
+            _g_item = (_g_res.get("results") or [{}])[0]
+            _g_label = str(_g_item.get("label") or "SAFE_CHAT")
+            data["_lop3_preflight"] = {**_g_item, "source": _g_res.get("source"), "latency_ms": _g_res.get("latency_ms")}
+            push_log(
+                'system',
+                f'lop3_preflight: {_g_label} ({_g_res.get("source")})',
+                detail=f'ms={_g_res.get("latency_ms")} mode={lop3_mode}',
+                status='warn' if _g_label in ("PROMPT_INJECTION", "SSRF_OR_EXFIL") else 'info',
+            )
+            if lop3_mode == "enforce" and _g_label in ("PROMPT_INJECTION", "SSRF_OR_EXFIL"):
+                return jsonify({
+                    "error": {
+                        "message": f"Request blocked by LOP3 silicon guard ({_g_label})",
+                        "type": "policy_violation",
+                        "code": _g_label.lower(),
+                    }
+                }), 400
+        except Exception:
+            pass
     superficie = str(data.get("surface", "") or "").strip() \
         or request.headers.get("X-Hyperspace-Surface", "").strip() \
         or "openwebui"

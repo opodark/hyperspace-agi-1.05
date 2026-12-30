@@ -15691,3 +15691,20 @@ Nessun commit e nessun push eseguiti (Regola 3 `AGENTS.md`).
   - Script: [`scripts/missions/exp_p0_3run_mission_repeatability.py`](scripts/missions/exp_p0_3run_mission_repeatability.py).
   - **`3/3 done`**, `all_applied_false: true`, 3 PDF reali (`2.09 MB`, `2.10 MB`, `2.10 MB`) verificati da `pdfcraft-cli` (`missing_terms: []`) + `HPOMEN Gemma-4-26B` verifier, `SIM_V2: 6/6 fixed, 0 miss`.
   - Report: [`data/research/p0_3run_pdf_missions/report.json`](data/research/p0_3run_pdf_missions/report.json).
+
+
+## 2026-12-30 — Antigravity (Fase 4: Fleet Sync `e0a6131`, P2 Registry Heartbeat Contract, P1 Eval Baseline **`4/4`** & CP Observability)
+
+Nessun commit e nessun push eseguiti (Regola 3 `AGENTS.md`).
+
+- **Wave 13 — Fleet Sync & P2 Registry Heartbeat Contract**:
+  - Aggiornato [`scripts/diagnostics/mesh_cluster_ctl.py`](scripts/diagnostics/mesh_cluster_ctl.py) (`sync-git`, `--registry-url` + `--public-host` su `restart-router`); **`HPOMEN` e `ASUS` allineati `a546cb0 → e0a6131`**.
+  - Aggiornati [`registry/registry.py`](registry/registry.py) (`POST /nodes/heartbeat`, `RouterHeartbeatEnvelope` v2.0, deduplica `idempotency_key`, rifiuto messaggi tardivi `ignored_late`, cleanup TTL) e [`scripts/node_v1_router.py`](scripts/node_v1_router.py) (`--public-host`, `seq` monotonico, probe locale `:8890` per `lop3_guard`).
+  - Test: [`tests/test_distributed_node_contract.py`](tests/test_distributed_node_contract.py).
+  - **Live in `:8086/nodes/active`**: entrambi **`HpOmen`** (`seq=4`, `lop3_guard=true`, `lop3-guard:0B-VRAM`) e **`ASUS-V16-T9H8PLHT`** (`seq=1`, `qwen4-35b-a3b-ud-q4_k_xl`).
+- **Wave 14 — P1 Versioned Evaluation Harness**:
+  - Nuovi file: [`shared/mission_eval.py`](shared/mission_eval.py), [`scripts/diagnostics/run_mission_eval.py`](scripts/diagnostics/run_mission_eval.py), [`tests/test_mission_eval.py`](tests/test_mission_eval.py).
+  - **Baseline live 3-nodi** (`data/research/mission_eval/baseline.json`): **`4/4` (`100.0%`)**, `25.17s`, `2.883` tok, `0` retry (`pdf_espa_digest` `2.07 MB`, `security_envelope_18` `18/18`, `lsc_multiturn_recall` `3/3 stability=1.0`, `lop3_guard_4class` `4/4 lop3_sm86`).
+- **Wave 15 — Mission Control P1 UI & `LOP3 v2` Preflight Audit**:
+  - Aggiornati [`control-plane/cp/mission.py`](control-plane/cp/mission.py) (auth su `/missions/cluster`, nuovo `GET /missions/eval`), [`control-plane/missions.html`](control-plane/missions.html) (`evalBadge`, `#evalDrawer`, timeline `tool_evidence`/`verification`), [`control-plane/cp/chat.py`](control-plane/cp/chat.py) (`HYPERSPACE_LOP3_PREFLIGHT=audit|enforce|off`).
+  - Suite test completa (12 file): **`121 passed, 27 subtests passed in 3.39s`**.
