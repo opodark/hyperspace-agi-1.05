@@ -289,6 +289,24 @@ class MissionController:
                     else f"task:{role}:{decision}"
                 )
                 task_ref = str(task.get("key") or task.get("task_id") or "")
+                pos_invs: List[str] = [
+                    str(x).strip()
+                    for x in (verdict.get("positive_invariants") or [])
+                    if str(x).strip()
+                ]
+                for done_t in (mission.get("tasks") or []):
+                    if done_t.get("status") == "done":
+                        dk = done_t.get("key") or done_t.get("task_id")
+                        dt = str(done_t.get("title") or "")[:80]
+                        inv = f"Keep verified step '{dk}': {dt}"
+                        if inv not in pos_invs:
+                            pos_invs.append(inv)
+                        if len(pos_invs) >= 6:
+                            break
+                if decision == "pass" and task.get("title"):
+                    inv_self = f"Preserve passing behavior of '{task_ref}': {str(task.get('title'))[:80]}"
+                    if inv_self not in pos_invs:
+                        pos_invs.append(inv_self)
                 sim.record_attempt(
                     root_cause=root_cause,
                     round_num=int(task.get("attempts") or 1),
@@ -303,6 +321,7 @@ class MissionController:
                     domain="mission_control",
                     benchmark=mission_id,
                     policy=str(outcome.get("model") or ""),
+                    positive_invariants=pos_invs,
                 )
                 if self.sim_path:
                     sim.save(self.sim_path)

@@ -59,7 +59,7 @@ REMOTE_NODES: Dict[str, RemoteNode] = {
     ),
 }
 
-ALLOWED_PROBE_KINDS = ("gpu", "router", "disk", "git")
+ALLOWED_PROBE_KINDS = ("gpu", "router", "disk", "git", "lop3")
 
 LOCAL_CP_URL = "http://127.0.0.1:8085"
 LOCAL_OLLAMA_URL = "http://127.0.0.1:11434"
@@ -143,6 +143,8 @@ def build_probe_command(node_name: str, kind: str) -> Tuple[RemoteNode, str]:
         cmd = "powershell -NoProfile -Command \"(Invoke-WebRequest -UseBasicParsing -TimeoutSec 3 http://127.0.0.1:8889/health).Content\""
     elif pkey == "disk":
         cmd = "powershell -NoProfile -Command \"Get-PSDrive C | Select-Object Name,@{N='UsedGB';E={[math]::Round($_.Used/1GB,1)}},@{N='FreeGB';E={[math]::Round($_.Free/1GB,1)}} | ConvertTo-Json -Compress\""
+    elif pkey == "lop3":
+        cmd = "powershell -NoProfile -Command \"(Invoke-WebRequest -UseBasicParsing -TimeoutSec 3 http://127.0.0.1:8889/v1/lop3/health).Content\""
     else:  # git
         cmd = f'git -C "{node.win_repo}" rev-parse --short HEAD'
     return node, cmd
@@ -166,7 +168,7 @@ def probe_remote_node(node_name: str, kind: str) -> Dict[str, Any]:
     if kind == "gpu":
         result["gpu"] = parse_nvidia_smi_csv(out)
         result["ok"] = bool(result["gpu"].get("ok"))
-    elif kind in ("router", "disk"):
+    elif kind in ("router", "disk", "lop3"):
         try:
             parsed = json.loads(out)
             # Redigi eventuali chiavi sensibili in modo difensivo.
@@ -211,6 +213,7 @@ def collect_remote_status(node: RemoteNode) -> Dict[str, Any]:
         for up in router_data.get("upstreams") or []:
             if isinstance(up, dict):
                 models.extend(str(m) for m in (up.get("models") or []))
+    lop3_ok, lop3_data = _http_get_json(f"{node.router_url}/v1/lop3/health", timeout=1.5)
     gpu_probe = probe_remote_node(node.name, "gpu")
     git_probe = probe_remote_node(node.name, "git")
     return {
@@ -221,6 +224,7 @@ def collect_remote_status(node: RemoteNode) -> Dict[str, Any]:
         "router_url": node.router_url,
         "upstream_count": upstream_count,
         "models": sorted(set(models)),
+        "lop3_guard": lop3_data if (lop3_ok and isinstance(lop3_data, dict)) else None,
         "ssh_ok": bool(gpu_probe.get("ok") or git_probe.get("ok")),
         "gpu": gpu_probe.get("gpu") if gpu_probe.get("ok") else None,
         "git_head": git_probe.get("git_head") if git_probe.get("ok") else None,
@@ -241,11 +245,33 @@ def collect_cluster_status() -> Dict[str, Any]:
     }
 
 
+def _run_scp(local_path: Path, remote_spec: str, *, timeout: float = 20.0) -> Tuple[int, str, str]:
+    cmd = [
+        "scp",
+        "-o", "BatchMode=yes",
+        "-o", "ConnectTimeout=5",
+        str(local_path),
+        remote_spec,
+    ]
+    try:
+        proc = subprocess.run(cmd, capture_output=True, timeout=timeout, check=False)
+        return (
+            int(proc.returncode),
+            (proc.stdout or b"").decode("utf-8", errors="replace").strip(),
+            (proc.stderr or b"").decode("utf-8", errors="replace").strip(),
+        )
+    except subprocess.TimeoutExpired:
+        return 124, "", f"scp timeout after {timeout}s"
+    except Exception as exc:
+        return 1, "", str(exc)
+
+
 def restart_router(
     node_arg: str,
     *,
     apply: bool = False,
     ssh_runner: Optional[Callable[..., Tuple[int, str, str]]] = None,
+    scp_runner: Optional[Callable[..., Tuple[int, str, str]]] = None,
     http_getter: Optional[Callable[..., Tuple[bool, Any]]] = None,
 ) -> Dict[str, Any]:
     """Riavvia `node_v1_router.py` sui nodi Windows (dry-run senza `--apply`)."""
@@ -279,38 +305,29 @@ def restart_router(
         return {"ok": False, "mutated": False, "error": f"Missing {router_src}"}
 
     run_ssh = ssh_runner or _run_ssh
+    run_scp = scp_runner or _run_scp
     get_json = http_getter or _http_get_json
-    raw_router = router_src.read_bytes()
     results = []
     all_ok = True
 
     for node in targets:
-        dest_win = f"{node.win_repo}\\scripts\\node_v1_router.py"
-        # Scrive il file via stdin base64/raw PowerShell senza interpolare contenuti.
-        upload_cmd = (
-            f"powershell -NoProfile -Command \"$bytes = [System.IO.StreamReader]::new([Console]::OpenStandardInput()).ReadToEnd(); "
-            f"[System.IO.File]::WriteAllBytes('{dest_win}', [System.Convert]::FromBase64String($bytes.Trim()))\""
-        )
-        import base64
-
-        rc_up, out_up, err_up = run_ssh(
-            node.ssh_target,
-            upload_cmd,
-            stdin_bytes=base64.b64encode(raw_router),
-            timeout=15.0,
-        )
+        remote_spec = f"{node.ssh_target}:hyperspace-agi-1.05/scripts/node_v1_router.py"
+        rc_up, out_up, err_up = run_scp(router_src, remote_spec, timeout=20.0)
         if rc_up != 0:
             all_ok = False
             results.append({"node": node.name, "ok": False, "stage": "upload", "error": err_up or out_up})
             continue
 
+        # Termina eventuale listener su :8889 e riavvia WMI-detached (sopravvive alla chiusura SSH).
         restart_cmd = (
             f"powershell -NoProfile -Command \""
             f"$c = Get-NetTCPConnection -LocalPort 8889 -State Listen -ErrorAction SilentlyContinue; "
             f"if ($c) {{ Stop-Process -Id $c.OwningProcess -Force -ErrorAction SilentlyContinue }}; "
             f"Start-Sleep -Seconds 1; "
-            f"Start-Process python -WorkingDirectory '{node.win_repo}' "
-            f"-ArgumentList 'scripts\\node_v1_router.py --host 0.0.0.0 --port 8889' -WindowStyle Hidden\""
+            f"$py = (Get-Command python).Source; "
+            f"Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{{ "
+            f"CommandLine = \\\"$py {node.win_repo}\\scripts\\node_v1_router.py --host 0.0.0.0 --port 8889\\\"; "
+            f"CurrentDirectory = '{node.win_repo}' }} | Out-Null\""
         )
         rc_rs, out_rs, err_rs = run_ssh(node.ssh_target, restart_cmd, timeout=15.0)
         if rc_rs != 0:
@@ -354,7 +371,8 @@ def _print_status_table(report: Dict[str, Any]) -> None:
                 else "n/a"
             )
             models = ", ".join(n.get("models") or []) or "-"
-            print(f"[{name}] SSH={s_s} Router={r_s} git={n.get('git_head') or '-'} | {gpu_s} | models=[{models}]")
+            lop3_tag = " [LOP3=OK 0B]" if (n.get("lop3_guard") or {}).get("ok") else ""
+            print(f"[{name}] SSH={s_s} Router={r_s}{lop3_tag} git={n.get('git_head') or '-'} | {gpu_s} | models=[{models}]")
 
 
 def main(argv: Optional[List[str]] = None) -> int:

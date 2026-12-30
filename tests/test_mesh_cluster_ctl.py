@@ -38,6 +38,10 @@ def test_build_probe_command_allowlist_and_injection_guard():
     assert node.name == "hpomen"
     assert "nvidia-smi" in cmd
 
+    node_l, cmd_l = ctl.build_probe_command("hpomen", "lop3")
+    assert node_l.name == "hpomen"
+    assert "/v1/lop3/health" in cmd_l
+
     with pytest.raises(ValueError):
         ctl.build_probe_command("hpomen; whoami", "gpu")
     with pytest.raises(ValueError):
@@ -63,18 +67,31 @@ def test_restart_router_dry_run_never_mutates():
 
 def test_restart_router_apply_runs_upload_restart_health():
     calls = []
+    scp_calls = []
+
+    def fake_scp(local_path, remote_spec, timeout=20.0):
+        scp_calls.append((str(local_path), remote_spec))
+        return 0, "ok", ""
 
     def fake_ssh(target, cmd, stdin_bytes=None, timeout=15.0):
-        calls.append((target, bool(stdin_bytes), "Stop-Process" in cmd))
+        calls.append((target, "Stop-Process" in cmd, "Win32_Process" in cmd))
         return 0, "ok", ""
 
     def fake_get(url, timeout=4.0):
         return True, {"ok": True, "upstream_count": 1}
 
-    res = ctl.restart_router("hpomen", apply=True, ssh_runner=fake_ssh, http_getter=fake_get)
+    res = ctl.restart_router(
+        "hpomen",
+        apply=True,
+        scp_runner=fake_scp,
+        ssh_runner=fake_ssh,
+        http_getter=fake_get,
+    )
     assert res["ok"] is True
     assert res["mutated"] is True
-    assert len(calls) == 2
-    assert calls[0][1] is True   # upload via stdin
-    assert calls[1][2] is True   # restart command
+    assert len(scp_calls) == 1
+    assert "node_v1_router.py" in scp_calls[0][1]
+    assert len(calls) == 1
+    assert calls[0][1] is True   # Stop-Process
+    assert calls[0][2] is True   # WMI Win32_Process detached create
     assert res["results"][0]["upstream_count"] == 1

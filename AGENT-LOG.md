@@ -15652,3 +15652,42 @@ Nessun commit e nessun push eseguiti (Regola 3 `AGENTS.md`). Tutti gli artifact 
   - Run `max_tokens=2600`: Round 1 (`ASUS` solo) **`18/18`** (`58.04s`, `2.282` tok); Round 2 (`HPOMEN` red-team critic) `3` edge-case URL/IPv6 + `4` `positive_invariants` → `SIM_V2`; Round 3 (`ASUS` + `SIM_V2`) **`18/18` (`38.23s`, `−34.1%` tempo; `1.738` tok, `−23.8%`)**.
   - Report: [`data/research/adversarial_collab_asus_omen/report.json`](data/research/adversarial_collab_asus_omen/report.json) · Ledger: [`data/research/adversarial_collab_asus_omen/sim_v2_ledger.json`](data/research/adversarial_collab_asus_omen/sim_v2_ledger.json).
 - **Consolidamento**: aggiornati [`docs/hyperspace-rd-digest-2026-12.md`](docs/hyperspace-rd-digest-2026-12.md) e `~/.agents/skills/hyperspace-rd/cheatsheet.md`.
+
+
+## 2026-12-30 — Antigravity (Fase 2: commit `95d0f333` + Waves 5–8 Runtime Live 3-Nodi)
+
+- **Commit Fase 1**: `95d0f333` (`11 files changed, 1574 insertions(+), 8 deletions(-)`), non pushato. Tutte le modifiche Fase 2 restano **non committate** per revisione (Regola 3 `AGENTS.md`).
+- **Wave 5 — `lop3_hyperspace_guard` (`0-Byte VRAM` `sm_86` live su `HPOMEN`)**:
+  - Nuovi file: [`shared/lop3_guard_encoder.py`](shared/lop3_guard_encoder.py), [`tests/test_lop3_guard_encoder.py`](tests/test_lop3_guard_encoder.py), [`scripts/lop3_sidecar_service.py`](scripts/lop3_sidecar_service.py).
+  - Proxy `/v1/lop3/*` aggiunto a [`scripts/node_v1_router.py`](scripts/node_v1_router.py) e riavviato `WMI-detached` su `HPOMEN :8889` (+ guard `:8890`).
+  - SASS: **`3.608` istruzioni (`56.38 KiB / 128 KiB`, `fits_l1=True`)**, **`3.120` `LOP3.LUT`**, **`weight_ldg=0`**, **`0 B` VRAM pesi**, **`6.400/6.400` voti bit-exact**, **`50.42 µs` / 1.600 prompt (`31.73 M prompt/s`)**, held-out **`70.44%`** (**`SSRF_OR_EXFIL` `99.5%`**).
+  - Report: [`data/research/lop3_hyperspace_guard/report.json`](data/research/lop3_hyperspace_guard/report.json).
+- **Wave 6 — `ESPA Security Envelope` in runtime**:
+  - Nuovi file: [`shared/tool_security_envelope.py`](shared/tool_security_envelope.py), [`tests/test_tool_security_envelope.py`](tests/test_tool_security_envelope.py); integrazione retrocompatibile in [`shared/tool_runtime.py`](shared/tool_runtime.py) (`Invocation.authorize` + `Invocation.fold_tool_result`).
+- **Wave 7 — Mission Control `SIM_V2` + `GET /missions/cluster`**:
+  - Aggiornati [`shared/mission_controller.py`](shared/mission_controller.py) (salvataggio `positive_invariants`), [`control-plane/cp/mission.py`](control-plane/cp/mission.py) (`GET /missions/cluster` cache 10s), [`control-plane/missions.html`](control-plane/missions.html) (nodi Tailscale remoti + chip `preserve:` in `SIM_V2` drawer), [`tests/test_sim_memory.py`](tests/test_sim_memory.py).
+  - Control Plane `:8085` riavviato via `scripts/start-hub-native.sh` e verificato live (`HTTP 200`).
+- **Wave 8 — Benchmark E2E 3-nodi Silicon-to-LLM**:
+  - Nuovo script: [`scripts/missions/exp_e2e_3node_silicon_pipeline.py`](scripts/missions/exp_e2e_3node_silicon_pipeline.py).
+  - **`6/6` attacchi bloccati a `0` LLM token** (`5/6` dal solo `LOP3`, `6/6` con `ESPA`), **`6/6` richieste legittime eseguite** (`0` FP, `0` FN), `prefix_stability = 1.00`, **`~2.633` token LLM risparmiati**, audit `HPOMEN` **`pass`**.
+  - Report: [`data/research/e2e_3node_silicon_pipeline/report.json`](data/research/e2e_3node_silicon_pipeline/report.json).
+
+
+## 2026-12-30 — Antigravity (Fase 3: `LOP3 Guard v2` **`98.19%`**, Client fail-open, Runtime CP & **P0 `3/3` PDF Live**)
+
+Nessun commit e nessun push eseguiti (Regola 3 `AGENTS.md`).
+
+- **Wave 9 — `lop3_hyperspace_guard v2` (`2.0-guided-fanin`, live su `HPOMEN :8889/v1/lop3/*`)**:
+  - Aggiornato [`scripts/lop3_sidecar_service.py`](scripts/lop3_sidecar_service.py): `k_in=112, width=64, depth=4, num_branches=12, residual_bias=0.35`, fan-in ibrido guidato (`64` indicator bits fissi + `48` Bloom per branch), training 2-stage (`95` soft + `55` STE).
+  - Held-out disgiunto (`1.600` test): `70.44%` → **`98.19%` (`+27.75%`)** (`SAFE_CHAT=98.25%`, `CODE_OR_JSON=94.50%`, **`PROMPT_INJECTION=100.00%`**, **`SSRF_OR_EXFIL=100.00%`**).
+  - SASS `sm_86`: **`4.080` istruzioni (`63.75 KiB / 128 KiB`, `fits_l1=True`)**, **`3.598` `LOP3.LUT`**, **`weight_ldg=0`**, **`0 B` VRAM**, **`6.400/6.400` voti bit-exact**, **`51.48 µs` / 1.600 (`31.08 M prompt/s`)**.
+  - Test live 4 classi su Tailscale: **`4/4` perfetti** (`SAFE_CHAT`, `CODE_OR_JSON`, `PROMPT_INJECTION`, `SSRF_OR_EXFIL`).
+- **Wave 10 — Client fail-open + Runtime CP `:8085`**:
+  - Nuovi file: [`shared/lop3_guard_client.py`](shared/lop3_guard_client.py), [`tests/test_lop3_guard_client.py`](tests/test_lop3_guard_client.py).
+  - Folding ESPA in [`control-plane/cp/chat.py`](control-plane/cp/chat.py) (`web_search`/`web_fetch > 4800 char`, post-record) e `ExecutionGatingInterlock` in [`control-plane/cp/mission.py`](control-plane/cp/mission.py). CP `:8085` riavviato (`health:200 cluster:200`).
+- **Wave 11 — `mesh_cluster_ctl.py` hardening**:
+  - Aggiunta sonda `--kind lop3`, badge `[LOP3=OK 0B]`, upload `scp` e riavvio `WMI Win32_Process` detached in [`scripts/diagnostics/mesh_cluster_ctl.py`](scripts/diagnostics/mesh_cluster_ctl.py) + test in [`tests/test_mesh_cluster_ctl.py`](tests/test_mesh_cluster_ctl.py).
+- **Wave 12 — P0 `AGENTS.md`: `3/3` Missioni PDF Consecutive Live**:
+  - Script: [`scripts/missions/exp_p0_3run_mission_repeatability.py`](scripts/missions/exp_p0_3run_mission_repeatability.py).
+  - **`3/3 done`**, `all_applied_false: true`, 3 PDF reali (`2.09 MB`, `2.10 MB`, `2.10 MB`) verificati da `pdfcraft-cli` (`missing_terms: []`) + `HPOMEN Gemma-4-26B` verifier, `SIM_V2: 6/6 fixed, 0 miss`.
+  - Report: [`data/research/p0_3run_pdf_missions/report.json`](data/research/p0_3run_pdf_missions/report.json).

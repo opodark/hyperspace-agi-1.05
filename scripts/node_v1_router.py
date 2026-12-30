@@ -326,6 +326,33 @@ def _make_handler(state: RouterState):
             except Exception as exc:
                 self._send_json(502, {"error": f"Upstream {upstream['url']} error: {exc}"})
 
+        def _proxy_lop3(self, method: str) -> None:
+            content_len = int(self.headers.get("Content-Length") or "0")
+            body = self.rfile.read(content_len) if content_len > 0 else None
+            target_url = f"http://127.0.0.1:8890{self.path}"
+            headers = {"Host": "127.0.0.1:8890"}
+            ct = self.headers.get("Content-Type")
+            if ct:
+                headers["Content-Type"] = ct
+            req = urllib.request.Request(target_url, data=body, headers=headers, method=method)
+            try:
+                with urllib.request.urlopen(req, timeout=10.0) as resp:
+                    data = resp.read()
+                    self.send_response(resp.status)
+                    self.send_header("Content-Type", resp.headers.get("Content-Type", "application/json"))
+                    self.send_header("Content-Length", str(len(data)))
+                    self.end_headers()
+                    self.wfile.write(data)
+            except urllib.error.HTTPError as exc:
+                err_body = exc.read()
+                self.send_response(exc.code)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(err_body)))
+                self.end_headers()
+                self.wfile.write(err_body)
+            except Exception as exc:
+                self._send_json(503, {"ok": False, "error": f"LOP3 sidecar offline on :8890: {exc}"})
+
         def do_GET(self) -> None:
             if self.path in ("/health", "/router/status"):
                 self._send_json(200, state.snapshot())
@@ -333,9 +360,15 @@ def _make_handler(state: RouterState):
             if self.path.rstrip("/") == "/v1/models":
                 self._send_json(200, {"object": "list", "data": state.merged_models()})
                 return
+            if self.path.startswith("/v1/lop3/"):
+                self._proxy_lop3("GET")
+                return
             self._proxy("GET")
 
         def do_POST(self) -> None:
+            if self.path.startswith("/v1/lop3/"):
+                self._proxy_lop3("POST")
+                return
             self._proxy("POST")
 
     return ProxyHandler

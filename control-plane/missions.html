@@ -1109,10 +1109,26 @@ function renderNodes(nodes) {
 
 async function loadNodes() {
   try {
-    const res = await fetch("/nodes/active");
-    if (!res.ok) return;
-    const nodes = await res.json();
-    renderNodes(nodes);
+    const [activeRes, clusterRes] = await Promise.allSettled([
+      fetch("/nodes/active"),
+      fetch("/missions/cluster")
+    ]);
+    const localNodes = (activeRes.status === "fulfilled" && activeRes.value.ok)
+      ? await activeRes.value.json()
+      : [];
+    const clusterData = (clusterRes.status === "fulfilled" && clusterRes.value.ok)
+      ? await clusterRes.value.json()
+      : { nodes: [] };
+    const merged = Array.isArray(localNodes) ? localNodes.slice() : [];
+    const known = new Set(merged.map(n => String(n.alias || n.node_id || "").toLowerCase()));
+    for (const rn of (clusterData.nodes || [])) {
+      const k = String(rn.alias || rn.node_id || "").toLowerCase();
+      if (!known.has(k)) {
+        merged.push(rn);
+        known.add(k);
+      }
+    }
+    renderNodes(merged);
   } catch (_) {}
 }
 
@@ -1152,15 +1168,20 @@ async function loadSimDrawer() {
       const atts = Array.isArray(p.attempts) ? p.attempts : [];
       return `
         <div class="sim-item">
-          <div class="sim-rc">${esc(p.root_cause || p.id || "Problema")}</div>
+          <div class="sim-rc">${esc(p.name || p.root_cause || p.id || "Problema")}</div>
           ${atts.map(a => {
             const out = a.outcome || {};
-            const fixed = Array.isArray(out.fixed) ? out.fixed.length : 0;
-            const missed = Array.isArray(out.missed) ? out.missed.length : 0;
-            const src = (a.provenance && a.provenance.source) ? ` · fonte: ${a.provenance.source}` : "";
+            const fixedArr = Array.isArray(a.fixed) ? a.fixed : (Array.isArray(out.fixed) ? out.fixed : []);
+            const missedArr = Array.isArray(a.missed) ? a.missed : (Array.isArray(out.missed) ? out.missed : []);
+            const posArr = Array.isArray(a.positive_invariants) ? a.positive_invariants : [];
+            const src = a.policy || a.domain || ((a.provenance && a.provenance.source) ? a.provenance.source : "");
+            const posHtml = posArr.length
+              ? `<div class="gate-row" style="margin-top:4px;">${posArr.slice(0, 4).map(inv => `<span class="g-chip ok">preserve: ${esc(String(inv).slice(0, 72))}</span>`).join("")}</div>`
+              : "";
             return `<div class="sim-att">
               <div>${esc(a.what || "(senza descrizione)")}</div>
-              <div class="sim-att-meta">${a.accepted ? "✓ accettata" : "· scartata"} · fixed: ${fixed} · missed: ${missed}${esc(src)}</div>
+              <div class="sim-att-meta">${a.accepted ? "✓ accettata" : "· scartata"} · fixed: ${fixedArr.length} · missed: ${missedArr.length}${src ? " · " + esc(src) : ""}</div>
+              ${posHtml}
             </div>`;
           }).join("")}
         </div>`;

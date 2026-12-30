@@ -298,3 +298,47 @@ def test_sim_v2_positive_invariants_and_v1_compat(tmp_path: Path):
     v1_loaded = SelfImprovementMemory.from_dict(v1_data)
     assert v1_loaded.problems[0].attempts[0].positive_invariants == []
 
+
+def test_mission_controller_records_sim_v2_positive_invariants(tmp_path: Path):
+    from shared.mission import MissionStore
+    from shared.mission_controller import MissionController
+
+    store = MissionStore(tmp_path / "missions_v2")
+    mission = store.create("Build guarded fetch", ["pass"])
+    sim_path = tmp_path / "mission_sim_v2.json"
+
+    def planner(_m, _r):
+        return [{"key": "step-a", "role": "coder", "title": "Implement guard", "instruction": "do it"}]
+
+    def worker(task, _m):
+        return {"ok": True, "output": "done", "model": "qwen4"}
+
+    def verifier(_scope, mission=None, task=None, outcome=None):
+        return {
+            "verdict": "pass",
+            "reason": "verified",
+            "positive_invariants": ["Allow public https://example.com:8443"],
+        }
+
+    ctrl = MissionController(
+        store,
+        planner=planner,
+        worker=worker,
+        verifier=verifier,
+        budget={
+            "max_steps": 4,
+            "max_task_attempts": 1,
+            "max_tokens_per_task": 1000,
+            "max_tokens_per_mission": 5000,
+            "max_wall_s": 60,
+            "max_concurrency": 1,
+            "max_replans": 0,
+        },
+        sim_path=sim_path,
+    )
+    ctrl.run(mission["id"])
+    loaded = SelfImprovementMemory.load(sim_path)
+    invs = loaded.problems[0].attempts[0].positive_invariants
+    assert "Allow public https://example.com:8443" in invs
+    assert any("step-a" in x for x in invs)
+

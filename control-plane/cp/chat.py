@@ -1016,6 +1016,19 @@ def _run_tool_loop(data: dict, ollama_base: str, max_iterations: int = 5, sign: 
                      status='success' if succeeded else 'warn')
             if not succeeded:
                 failed_calls[signature] = 1
+            if (
+                tool_name in ("web_search", "web_fetch")
+                and isinstance(result, str)
+                and len(result) > 4800
+                and os.getenv("HYPERSPACE_ESPA_FOLD_TOOLS", "true").lower() in ("true", "1", "yes")
+            ):
+                result = execution.fold_tool_result(
+                    tool_name,
+                    result,
+                    focus_query=user_prompt,
+                    threshold_chars=4800,
+                    target_chars=1600,
+                )
             messages.append({"role": "tool", "tool_call_id": tool_id, "content": result})
             # I builder producono un artefatto terminale: non serve richiamare
             # il modello soltanto per parafrasare URL già definitivi. Gemma 4

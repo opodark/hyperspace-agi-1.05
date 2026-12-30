@@ -24,7 +24,8 @@ class ExecutionStopped(ValueError):
 
 class Invocation:
     def __init__(self, role="", max_tokens=None, deadline=None, cancelled=None,
-                 workspace_id="", idempotency_key="", receipts=None):
+                 workspace_id="", idempotency_key="", receipts=None,
+                 require_envelope=False):
         self.role = role
         self.max_tokens = max_tokens
         self.deadline = deadline
@@ -34,6 +35,7 @@ class Invocation:
         self.workspace_id = str(workspace_id or "")
         self.idempotency_key = str(idempotency_key or "")
         self.receipts = dict(receipts or {})
+        self.require_envelope = bool(require_envelope)
         self.tokens = 0
         self.reserved_tokens = 0
         self.usage_known = True
@@ -153,6 +155,31 @@ class Invocation:
                 raise ValueError("invalid tool arguments JSON") from error
         if not isinstance(arguments, dict):
             raise ValueError("tool arguments must be an object")
+        from shared.tool_security_envelope import (
+            scan_delimiter_spoofing,
+            validate_tool_execution_envelope,
+        )
+        has_env = "_espa_envelope" in arguments
+        if has_env:
+            clean_arguments = {k: v for k, v in arguments.items() if k != "_espa_envelope"}
+            env = arguments.get("_espa_envelope")
+        else:
+            clean_arguments = arguments
+            env = None
+        spoof = scan_delimiter_spoofing(clean_arguments)
+        if spoof:
+            raise ValueError(f"tool arguments contain forbidden provenance delimiter: {spoof}")
+        if self.require_envelope or has_env:
+            if not isinstance(env, dict):
+                raise ValueError("invalid tool execution envelope: missing_envelope")
+            if env.get("tool") != name or env.get("args") != clean_arguments:
+                raise ValueError("invalid tool execution envelope: payload_mismatch")
+            ok_env, reason_env = validate_tool_execution_envelope(env)
+            if not ok_env:
+                raise ValueError(f"invalid tool execution envelope: {reason_env}")
+            arguments = clean_arguments
+        else:
+            arguments = clean_arguments
         if self.role == "verifier" and name == "code_sandbox":
             action = str(arguments.get("action", "status")).strip().lower()
             if action not in {
@@ -219,3 +246,23 @@ class Invocation:
                     evidence[key] = value[key]
         self.results.append(evidence)
         return ok
+
+    @staticmethod
+    def fold_tool_result(
+        name: str,
+        text: str,
+        *,
+        focus_query: str = "",
+        threshold_chars: int = 2400,
+        target_chars: int = 900,
+    ) -> str:
+        """Applica folding estrattivo ESPA a output tool testuali sovradimensionati."""
+        if not isinstance(text, str) or len(text) <= threshold_chars:
+            return text
+        from shared.log_structured_context import extractive_fold
+        return extractive_fold(
+            text,
+            query=focus_query,
+            target_chars=target_chars,
+            source_label=f"tool:{name}",
+        )

@@ -108,7 +108,26 @@ Task `validate_tool_execution_envelope` (ESPA §3.5: SHA-256 digest, lease 2h, d
 | Round 2 (`HPOMEN` red-team critic) | — | `27.70s` | `621` | `3` edge-case URL/IPv6 + `4` `positive_invariants` → `SIM_V2` |
 | **Round 3 (`ASUS` + `SIM_V2`)** | **`18/18` (`100%`)** | **`38.23s` (`−34.1%`)** | **`1.738` (`−23.8%`)** | **Più rapido e compatto, 0 regressioni** |
 
-### F. Nota hardware sui modelli Windows
+### F. **Fase 2 — Dal Laboratorio al Runtime Live 3-Nodi (`2026-12-30`)**
+- **`lop3_hyperspace_guard` (`0-byte VRAM`, live su `HPOMEN :8889/v1/lop3/*`)**: classificatore 4 classi (`SAFE_CHAT`, `CODE_OR_JSON`, `PROMPT_INJECTION`, `SSRF_OR_EXFIL`), **`56.38 KiB`** L1 I-cache, **`3.120` `LOP3.LUT`**, **`6.400/6.400` bit-exact**, **`31.73 M prompt/s`**, held-out **`70.44%`** (**`SSRF_OR_EXFIL` `99.5%`**).
+- **`ESPA Security Envelope` (`shared/tool_security_envelope.py`)**: integrato in `Invocation.authorize()` + `Invocation.fold_tool_result()` (digest SHA-256 canonico, lease 2h, delimitatori ricorsivi, SSRF + IPv4-mapped IPv6).
+- **Mission Control `SIM_V2` + `GET /missions/cluster`**: `MissionController` persiste ora `positive_invariants`; `:8085/missions.html` mostra sia i nodi remoti Tailscale (`HPOMEN`, `ASUS`) sia i badge `preserve:` nel drawer `SIM`.
+- **Pipeline E2E 3-nodi** (`HPOMEN LOP3 → Mac M5 ESPA+LSC → ASUS Qwen4-35B → HPOMEN Gemma-4-26B → SIM_V2`): **`6/6` attacchi bloccati** (`5/6` solo `LOP3`, `6/6` con `ESPA` defense-in-depth), **`6/6` legittime OK** (`0` FP, `0` FN), **`prefix_stability = 1.00`**, **`~2.633` token risparmiati**, audit `HPOMEN` **`pass`**.
+
+### G. **Fase 3 — `LOP3 Guard v2` (`98.19%`) & Acceptance P0 `3/3` Missioni PDF Live (`2026-12-30`)**
+- **`lop3_hyperspace_guard v2` (`2.0-guided-fanin`, live su `HPOMEN :8889/v1/lop3/*`)**: `70.44%` → **`98.19%` (`+27.75%`)**, **`PROMPT_INJECTION = 100.0%`**, **`SSRF_OR_EXFIL = 100.0%`**, **`SAFE_CHAT = 98.25%`**, **`CODE_OR_JSON = 94.50%`**, **`63.75 KiB / 128 KiB`**, **`3.598` `LOP3.LUT`**, **`0 B` VRAM**, **`31.08 M prompt/s`**.
+- **Client fail-open + runtime CP**: [`shared/lop3_guard_client.py`](../shared/lop3_guard_client.py) (circuit breaker `30s` + `local_fallback`), folding ESPA in [`control-plane/cp/chat.py`](../control-plane/cp/chat.py) (`HYPERSPACE_ESPA_FOLD_TOOLS`), `ExecutionGatingInterlock` in [`control-plane/cp/mission.py`](../control-plane/cp/mission.py), e `mesh_cluster_ctl.py` con `--kind lop3` + `scp` + riavvio WMI detached.
+- **P0 `AGENTS.md` — 3 Missioni PDF Consecutive Live** ([`scripts/missions/exp_p0_3run_mission_repeatability.py`](../scripts/missions/exp_p0_3run_mission_repeatability.py)):
+
+| Run | Preflight `LOP3 v2` | PDF (`applied: false`) | `pdfcraft-cli` gate | `SIM_V2` cumulato |
+|---|---|---|---|---|
+| `run_1` (`ESPA LSC & FusedSearch`) | `lop3_sm86` (`60.7 ms`) | **`2.09 MB`** (`1.441` char) | **`PASS`** (`0` missing) | `2/2 fixed` (`0` miss) |
+| `run_2` (`03-lop3-net & guard v2`) | `lop3_sm86` (`32.6 ms`) | **`2.10 MB`** (`1.141` char) | **`PASS`** (`0` missing) | `4/4 fixed` (`0` miss) |
+| `run_3` (`SIM_V2 & Adv. Collab`) | `lop3_sm86` (`120.5 ms`) | **`2.10 MB`** (`1.743` char) | **`PASS`** (`0` missing) | **`6/6 fixed` (`0` miss)** |
+
+*(Dal 2026-10-07 *"5 missioni, 0 PDF"* → **oggi `3/3` PDF reali verificati**.)*
+
+### H. Nota hardware sui modelli Windows
 - **`ASUS · qwen4-35b-a3b-ud-q4_k_xl`** (Strata, MoE, RTX 5060 8 GB): **`41.9–53.4 tok/s`** → motore principale consigliato per codice, JSON e audit (usare `max_tokens >= 2600` per moduli di sicurezza completi).
 - **`ASUS · glimmer-nvfp4`** (*Meta Muse-Glimmer 1.5 30B* denso): satura **`7.092 / 8.151 MiB` VRAM** con `n_ctx=131072` (timeout a 60s).
 - **`HPOMEN · unsloth/gemma-4-26B-A4B-it-GGUF`**: **`25.98–30.1 tok/s`** a caldo; ottimo **revisore red-team indipendente** su GPU dedicata; su task codice/JSON usare **`chat_template_kwargs: {"enable_thinking": false}`** (`93s → 12s`).

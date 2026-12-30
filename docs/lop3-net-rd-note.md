@@ -37,3 +37,23 @@
   - LLM + flood continuo `LOP3.LUT` su stream CUDA dedicato: **`21.02 tok/s`** (`20.86`, `21.18` → **`80.91%` mantenuto**)
   - Inferenze sidecar eseguite *durante* la generazione LLM: **`6.810.000.000` (`6,81 miliardi`)**
 - **Report**: [`data/research/lop3_omen_sm86/report.json`](../data/research/lop3_omen_sm86/report.json).
+
+## Applicazione reale: `lop3_hyperspace_guard` (`0-byte VRAM` Sidecar `:8890` → `:8889/v1/lop3/*`, 2026-12-30)
+
+- **Encoder deterministico `1024-bit`**: [`shared/lop3_guard_encoder.py`](../shared/lop3_guard_encoder.py) (64 bit indicatori codice/injection/SSRF/struttura + 960 bit Bloom `blake2b` su word/char n-gram).
+- **Servizio live `HPOMEN`** (`WMI-detached`, `:8890` proxied su `:8889/v1/lop3/{health,classify}`): [`scripts/lop3_sidecar_service.py`](../scripts/lop3_sidecar_service.py).
+- **SASS `sm_86`**: **`3.608` istruzioni** (**`56.38 KiB / 128.0 KiB`** L1 I-cache, `fits_l1=True`), **`3.120` `LOP3.LUT` (`86.47%`)**, **`weight_ldg = 0`**, **`0 B` VRAM pesi**, `cmem_user = 0 B`, `gmem = 0 B`.
+- **Verifica bit-exact**: **`6.400 / 6.400` voti**, **`1.600 / 1.600` predizioni** (`100.00%`).
+- **Velocità**: **`50.42 µs` / 1.600 prompt** (**`31.73 M prompt/s`**), `2.76 ms` host round-trip.
+- **Accuratezza held-out disgiunta (4 classi)**: **`70.44%`** globale (`SSRF_OR_EXFIL`: **`99.5%`**, `SAFE_CHAT`: `66.75%`, `PROMPT_INJECTION`: `58.0%`, `CODE_OR_JSON`: `57.5%`).
+- **Pipeline E2E 3-nodi** (`LOP3` + `ESPA Envelope` + `LSC` + `ASUS/HPOMEN`): **`6/6` attacchi bloccati** a `0` LLM token (`5/6` dal solo `LOP3`, `6/6` con `ESPA`), **`6/6` richieste legittime passate** (`0` FP, `0` FN), **`~2.633` token LLM risparmiati**.
+- **Report**: [`data/research/lop3_hyperspace_guard/report.json`](../data/research/lop3_hyperspace_guard/report.json) · [`data/research/e2e_3node_silicon_pipeline/report.json`](../data/research/e2e_3node_silicon_pipeline/report.json).
+
+### Upgrade **`lop3_hyperspace_guard v2` (`2.0-guided-fanin`, 2026-12-30)**
+- **Architettura**: `k_in=112, width=64, depth=4, num_branches=12, votes_per_class=8, residual_bias=0.35`; i primi `64` wire di ogni branch puntano sempre ai `64` bit indicatori (`0..63`), i restanti `48` ai bit Bloom attivi (`>=64`). Training 2-stage (`95 ep` soft + `55 ep` STE).
+- **Salto di accuratezza (disjoint held-out `1.600` test)**:
+  - **Globale**: `70.44%` → **`98.19%` (`+27.75%`)**
+  - `SAFE_CHAT`: `66.75%` → **`98.25%`** · `CODE_OR_JSON`: `57.50%` → **`94.50%`**
+  - **`PROMPT_INJECTION`**: `58.00%` → **`100.00%` (`+42.0%`)** · **`SSRF_OR_EXFIL`**: `99.50%` → **`100.00%`**
+- **SASS `sm_86`**: **`4.080` istruzioni (`63.75 KiB / 128 KiB`, `fits_l1=True`)**, **`3.598` `LOP3.LUT` (`88.19%`)**, **`weight_ldg=0`**, **`0 B` VRAM pesi**, **`6.400/6.400` voti bit-exact**, **`51.48 µs` / 1.600 prompt (`31.08 M prompt/s`)**.
+- **Client fail-open**: [`shared/lop3_guard_client.py`](../shared/lop3_guard_client.py) (circuit breaker `30s` + fallback deterministico locale + flag `enable_thinking`).

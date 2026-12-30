@@ -725,11 +725,40 @@ def _mission_worker(task, mission):
     artifacts = (_mission_sandbox_artifacts(workspaces_before, chain_workspace)
                  if (cs and cs.enabled) else [])
     artifacts += _mission_website_artifacts(websites_before)
-    return {"ok": bool(output.strip()), "output": output, "artifacts": artifacts,
-            "model": model, "target": "local", "tokens": execution.tokens, "role": role,
-            "tool_evidence": execution.results, "usage_known": execution.usage_known,
+    from shared.sim_memory import ExecutionGatingInterlock
+    feasibility_notice = ExecutionGatingInterlock.detect_optimization_feasibility_notice(output)
+    has_passed_check = any(
+        ev.get("ok") and ev.get("passed") is True
+        for ev in (execution.results or [])
+        if isinstance(ev, dict)
+    )
+    if (
+        role == "coder"
+        and output.strip()
+        and ExecutionGatingInterlock.detect_terminal_error(output)
+        and not artifacts
+        and not has_passed_check
+    ):
+        return {
+            "ok": False,
+            "error": "coder output contains unhandled terminal error without verified artifact",
+            "error_code": "terminal_error_in_output",
+            "role": role,
+            "tokens": execution.tokens,
             "charged_tokens": execution.reserved_tokens,
-            "error": "" if output.strip() else "worker produced no output"}
+            "tool_evidence": execution.results,
+            "usage_known": execution.usage_known,
+        }
+    outcome = {
+        "ok": bool(output.strip()), "output": output, "artifacts": artifacts,
+        "model": model, "target": "local", "tokens": execution.tokens, "role": role,
+        "tool_evidence": execution.results, "usage_known": execution.usage_known,
+        "charged_tokens": execution.reserved_tokens,
+        "error": "" if output.strip() else "worker produced no output",
+    }
+    if feasibility_notice:
+        outcome["feasibility_notice"] = feasibility_notice
+    return outcome
 
 
 def _mission_task_digest(mission):
@@ -983,6 +1012,69 @@ def missions_status():
     payload = _mission_controller.status()
     payload["loop"] = MISSION_LOOP_ENABLED
     return jsonify(payload)
+
+
+_cluster_cache = {"ts": 0.0, "nodes": []}
+
+
+def _probe_router_card(spec):
+    import urllib.request as _ureq
+    alias, url, vram_gb, lop3_url = spec
+    try:
+        with _ureq.urlopen(f"{url}/health", timeout=1.8) as resp:
+            if resp.status != 200:
+                return None
+            data = json.loads(resp.read().decode("utf-8", errors="replace"))
+    except Exception:
+        return None
+    models = []
+    for up in (data.get("upstreams") or []):
+        if isinstance(up, dict):
+            models.extend(str(m) for m in (up.get("models") or []))
+    caps = sorted(set(models))[:4]
+    lop3_ok = False
+    if lop3_url:
+        try:
+            with _ureq.urlopen(lop3_url, timeout=1.2) as r2:
+                if r2.status == 200:
+                    d2 = json.loads(r2.read().decode("utf-8", errors="replace"))
+                    lop3_ok = bool(d2.get("ok"))
+        except Exception:
+            lop3_ok = False
+    if lop3_ok:
+        caps.append("lop3-guard:0B-VRAM")
+    return {
+        "node_id": f"router-{alias.lower().replace(' ', '-')}",
+        "alias": alias,
+        "tier": "gpu-worker",
+        "vram_gb": vram_gb,
+        "capabilities": caps,
+        "degraded": int(data.get("upstream_count") or 0) == 0,
+        "active_requests": 0,
+        "queued_requests": 0,
+        "saturation": 0.0,
+        "version": str(data.get("version") or "2.0"),
+        "is_local": False,
+        "lop3_guard": lop3_ok,
+    }
+
+
+@_bp.route('/missions/cluster')
+def missions_cluster():
+    """Ritorna in sola lettura lo stato dei router GPU Tailscale (cache 10s)."""
+    now = time.time()
+    if (now - _cluster_cache["ts"]) < 10.0 and _cluster_cache["nodes"]:
+        return jsonify({"ok": True, "cached": True, "nodes": _cluster_cache["nodes"]})
+    from concurrent.futures import ThreadPoolExecutor
+    specs = [
+        ("HPOMEN · RTX 3070", "http://100.104.238.125:8889", 8, "http://100.104.238.125:8889/v1/lop3/health"),
+        ("ASUS · RTX 5060", "http://100.64.31.18:8889", 8, ""),
+    ]
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        found = [item for item in pool.map(_probe_router_card, specs) if item is not None]
+    _cluster_cache["ts"] = now
+    _cluster_cache["nodes"] = found
+    return jsonify({"ok": True, "cached": False, "nodes": found})
 
 
 @_bp.route('/missions/sim')
