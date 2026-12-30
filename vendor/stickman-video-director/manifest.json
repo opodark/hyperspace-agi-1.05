@@ -1,0 +1,14 @@
+{
+  "name": "stickman-video-director",
+  "repo": "https://github.com/doorlessai/stickman-video-director",
+  "license": "MIT",
+  "commit": "38a870f9e5b47f910f53dd003bc267ed19f7fa90",
+  "sparse_paths": ["LICENSE", "llms.txt", "skills/directing-stickman-videos"],
+  "skills": [
+    {
+      "name": "directing-stickman-videos",
+      "path": "skills/directing-stickman-videos/SKILL.md",
+      "sha256": "baca556af14cfbdafdf933e9cb3bcb5d0f612dd3e44c17b920dff257cb9e3f4f"
+    }
+  ]
+}

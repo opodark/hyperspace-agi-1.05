@@ -251,6 +251,196 @@
     margin-top: 8px; font-size: 0.74rem; font-family: var(--mono); color: var(--muted);
     background: rgba(0,0,0,0.4); border-radius: 8px; padding: 10px; overflow-x: auto; max-height: 220px;
   }
+
+  /* Regia-inspired read-only control room strip */
+  .regia-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  @media (max-width: 720px) { .regia-grid { grid-template-columns: repeat(2, 1fr); } }
+  .r-tile {
+    text-align: left;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px;
+    cursor: pointer;
+    color: var(--text);
+    transition: border-color 0.15s, transform 0.12s;
+  }
+  .r-tile:hover { transform: translateY(-1px); border-color: rgba(255,255,255,0.22); }
+  .r-tile.active { box-shadow: 0 0 0 1px currentColor inset; }
+  .r-tile .r-num { font-size: 1.55rem; font-weight: 850; font-family: var(--mono); line-height: 1.1; }
+  .r-tile .r-lbl { font-size: 0.78rem; color: var(--muted); margin-top: 2px; display: block; }
+  .r-tile.wait { color: var(--amber); border-color: rgba(255,176,32,0.35); background: rgba(255,176,32,0.06); }
+  .r-tile.work { color: var(--cyan); border-color: rgba(0,229,255,0.35); background: rgba(0,229,255,0.06); }
+  .r-tile.queue { color: var(--text); }
+  .r-tile.fail { color: var(--red); border-color: rgba(255,92,114,0.35); background: rgba(255,92,114,0.05); }
+
+  .regia-flow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    background: rgba(6,8,14,0.55);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 14px;
+    font-size: 0.78rem;
+  }
+  .rf-node {
+    padding: 5px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: rgba(255,255,255,0.04);
+    font-weight: 650;
+    color: var(--muted);
+  }
+  .rf-node.amber { color: var(--amber); border-color: rgba(255,176,32,0.45); background: rgba(255,176,32,0.1); }
+  .rf-node.blue { color: var(--cyan); border-color: rgba(0,229,255,0.45); background: rgba(0,229,255,0.1); }
+  .rf-node.ok { color: var(--green); border-color: rgba(0,230,138,0.4); background: rgba(0,230,138,0.08); }
+  .rf-arrow { color: var(--muted); font-family: var(--mono); opacity: 0.7; }
+
+  .q-tabs {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+  .q-tab {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 999px;
+    padding: 5px 12px;
+    font-size: 0.78rem;
+    font-weight: 650;
+    cursor: pointer;
+  }
+  .q-tab.active { color: var(--text); border-color: var(--cyan); background: rgba(0,229,255,0.1); }
+  .m-card.is-wait { border-left: 4px solid var(--amber); }
+  .m-card.is-work { border-left: 4px solid var(--cyan); }
+  .m-card.is-fail { border-left: 4px solid var(--red); }
+  .m-card.is-ok { border-left: 4px solid var(--green); }
+  .age-tag {
+    font-size: 0.7rem; font-family: var(--mono); color: var(--muted);
+    background: rgba(255,255,255,0.05); border-radius: 6px; padding: 2px 6px;
+  }
+
+  /* P0: Budget bar with 60% / 80% ticks */
+  .budget-wrap { margin: 8px 0 10px; }
+  .budget-head {
+    display: flex; justify-content: space-between; font-size: 0.72rem;
+    color: var(--muted); font-family: var(--mono); margin-bottom: 4px;
+  }
+  .budget-track {
+    position: relative; height: 7px; border-radius: 999px;
+    background: rgba(255,255,255,0.07); overflow: hidden;
+  }
+  .budget-fill { height: 100%; border-radius: 999px; background: var(--cyan); transition: width 0.25s; }
+  .budget-fill.warn { background: var(--amber); }
+  .budget-fill.crit { background: var(--red); }
+  .budget-tick {
+    position: absolute; top: 0; bottom: 0; width: 1px;
+    background: rgba(255,255,255,0.38); pointer-events: none;
+  }
+
+  /* P0: Gate checklist & artifact chips */
+  .gate-row {
+    display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 10px;
+  }
+  .g-chip {
+    font-size: 0.72rem; font-family: var(--mono);
+    padding: 3px 9px; border-radius: 8px;
+    border: 1px solid var(--border); background: rgba(255,255,255,0.04); color: var(--muted);
+  }
+  .g-chip.ok { color: var(--green); border-color: rgba(0,230,138,0.35); background: rgba(0,230,138,0.08); }
+  .g-chip.warn { color: var(--amber); border-color: rgba(255,176,32,0.35); background: rgba(255,176,32,0.08); }
+  .g-chip.fail { color: var(--red); border-color: rgba(255,92,114,0.35); background: rgba(255,92,114,0.08); }
+
+  /* P0: Compact vertical timeline */
+  .tl {
+    margin: 8px 0 10px;
+    padding-left: 14px;
+    border-left: 2px solid rgba(255,255,255,0.1);
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .tl-item {
+    position: relative;
+    font-size: 0.79rem;
+    background: rgba(6,8,14,0.48);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 11px;
+  }
+  .tl-item::before {
+    content: ""; position: absolute; left: -21px; top: 12px;
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--muted); border: 2px solid var(--bg);
+  }
+  .tl-item.done::before { background: var(--green); }
+  .tl-item.running::before { background: var(--cyan); }
+  .tl-item.failed::before { background: var(--red); }
+  .tl-item.blocked::before { background: var(--amber); }
+  .tl-top { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .tl-title { font-weight: 700; color: var(--text); }
+  .tl-meta { font-size: 0.7rem; font-family: var(--mono); color: var(--muted); }
+  .tl-err { font-size: 0.75rem; color: var(--red); margin-top: 4px; }
+  .tl-arts { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+  .art-chip {
+    font-size: 0.69rem; font-family: var(--mono);
+    color: var(--cyan); border: 1px solid rgba(0,229,255,0.3);
+    background: rgba(0,229,255,0.06); border-radius: 6px; padding: 2px 7px;
+    text-decoration: none;
+  }
+  .art-chip:hover { background: rgba(0,229,255,0.14); }
+
+  /* P1: Live Nodes strip */
+  .nodes-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .n-card {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 13px;
+  }
+  .n-card.online { border-color: rgba(0,230,138,0.3); }
+  .n-card.degraded { border-color: rgba(255,176,32,0.4); }
+  .n-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .n-name { font-size: 0.86rem; font-weight: 750; display: flex; align-items: center; gap: 7px; }
+  .n-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
+  .n-dot.warn { background: var(--amber); }
+  .n-dot.off { background: var(--muted); }
+  .n-meta { font-size: 0.71rem; font-family: var(--mono); color: var(--muted); margin-top: 4px; }
+  .n-caps { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .n-cap {
+    font-size: 0.67rem; font-family: var(--mono);
+    padding: 2px 6px; border-radius: 5px;
+    background: rgba(255,255,255,0.05); color: var(--muted);
+  }
+
+  /* P2: SIM lessons drawer */
+  .sim-item {
+    background: rgba(6,8,14,0.55);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+  }
+  .sim-rc { font-size: 0.88rem; font-weight: 750; color: var(--text); margin-bottom: 6px; }
+  .sim-att {
+    border-top: 1px solid var(--border);
+    padding-top: 7px; margin-top: 7px;
+    font-size: 0.78rem; color: #d6deeb;
+  }
+  .sim-att-meta { font-size: 0.7rem; font-family: var(--mono); color: var(--muted); margin-top: 3px; }
 </style>
 </head>
 <body>
@@ -264,7 +454,7 @@
       </div>
     </div>
     <div class="hdr-right">
-      <span class="pill" id="simBadge" title="Memoria di auto-miglioramento (SIM)">SIM: —</span>
+      <button class="pill" id="simBadge" onclick="toggleSimDrawer()" title="Apri lezioni apprese (SIM)">SIM: —</button>
       <span class="pill warn" id="tokenBadge" onclick="toggleTokenPanel()"><span class="dot"></span>Token</span>
       <a class="nav-link" href="/dashboard">Dashboard</a>
       <a class="nav-link" href="/workspace">Workspace</a>
@@ -280,7 +470,59 @@
     </div>
   </div>
 
+  <div id="simDrawer" class="card" style="display:none;">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px; flex-wrap:wrap;">
+      <div>
+        <h2>SIM — Lezioni apprese</h2>
+        <p class="sub" style="margin-bottom:0;">Storico in sola lettura di problemi ricorrenti, tentativi ed esiti verificati (inclusi import da <code>harness2</code>).</p>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn btn-sm" onclick="loadSimDrawer()">↻ Aggiorna</button>
+        <button class="btn btn-sm" onclick="toggleSimDrawer()">Chiudi</button>
+      </div>
+    </div>
+    <div id="simDrawerBody"><div class="empty">Caricamento…</div></div>
+  </div>
+
   <div id="banner" class="banner"></div>
+
+  <section class="card" aria-label="Stato rapido in stile Regia">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px; flex-wrap:wrap;">
+      <div>
+        <h2>Control Room (a colpo d'occhio)</h2>
+        <p class="sub" style="margin-bottom:0;">Solo lettura finché non clicchi un'azione: ambra = aspetta te, blu = sta lavorando.</p>
+      </div>
+      <span id="regiaHint" class="age-tag">aggiornamento vivo</span>
+    </div>
+    <div class="regia-grid">
+      <button class="r-tile wait" data-filter="wait" onclick="setFilter('wait')">
+        <span class="r-num" id="cntWait">0</span>
+        <span class="r-lbl">Aspetta te</span>
+      </button>
+      <button class="r-tile work" data-filter="running" onclick="setFilter('running')">
+        <span class="r-num" id="cntWork">0</span>
+        <span class="r-lbl">In corso</span>
+      </button>
+      <button class="r-tile queue" data-filter="planned" onclick="setFilter('planned')">
+        <span class="r-num" id="cntQueue">0</span>
+        <span class="r-lbl">In coda</span>
+      </button>
+      <button class="r-tile fail" data-filter="failed" onclick="setFilter('failed')">
+        <span class="r-num" id="cntFail">0</span>
+        <span class="r-lbl">Bloccate</span>
+      </button>
+    </div>
+    <div class="regia-flow" id="regiaFlow">
+      <span class="rf-node" id="rfHuman">Tu (decisione)</span>
+      <span class="rf-arrow">──▸</span>
+      <span class="rf-node" id="rfHub">Hub [00] · :8085</span>
+      <span class="rf-arrow">──▸</span>
+      <span class="rf-node" id="rfWorker">Worker / Verifier</span>
+      <span class="rf-arrow">──▸</span>
+      <span class="rf-node ok" id="rfSandbox">Sandbox (applied: false)</span>
+    </div>
+    <div id="nodesStrip" class="nodes-grid"></div>
+  </section>
 
   <section class="card">
     <h2>1. Nuova missione</h2>
@@ -346,6 +588,14 @@
       </div>
       <button class="btn btn-sm" onclick="loadAll()">↻ Aggiorna</button>
     </div>
+    <div class="q-tabs" id="queueTabs">
+      <button class="q-tab active" data-filter="all" onclick="setFilter('all')">Tutte (<span id="tabAll">0</span>)</button>
+      <button class="q-tab" data-filter="wait" onclick="setFilter('wait')">Aspetta te (<span id="tabWait">0</span>)</button>
+      <button class="q-tab" data-filter="running" onclick="setFilter('running')">In corso (<span id="tabWork">0</span>)</button>
+      <button class="q-tab" data-filter="planned" onclick="setFilter('planned')">In coda (<span id="tabQueue">0</span>)</button>
+      <button class="q-tab" data-filter="failed" onclick="setFilter('failed')">Bloccate (<span id="tabFail">0</span>)</button>
+      <button class="q-tab" data-filter="closed" onclick="setFilter('closed')">Chiuse (<span id="tabClosed">0</span>)</button>
+    </div>
     <div id="missionsList" class="missions-list">
       <div class="empty">Caricamento…</div>
     </div>
@@ -410,6 +660,169 @@ const ERROR_TRANSLATIONS = [
 ];
 
 let activePreset = "pdf";
+let activeFilter = "all";
+let lastMissions = [];
+
+function isWaitingOnUser(m) {
+  const st = m.status || "planned";
+  if (Array.isArray(m.pending_review) && m.pending_review.length > 0) return true;
+  if (st === "blocked") return true;
+  if (st === "done") {
+    const hasReviews = Array.isArray(m.reviews) && m.reviews.length > 0;
+    const rev = m.review || {};
+    return !hasReviews && !rev.decision;
+  }
+  return false;
+}
+
+function missionAge(m) {
+  const raw = m.finished_at || m.started_at || m.updated_at || m.created_at || m.ts || "";
+  const ms = Date.parse(raw);
+  if (!Number.isFinite(ms)) return "";
+  const diffS = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+  if (diffS < 60) return diffS + "s fa";
+  if (diffS < 3600) return Math.floor(diffS / 60) + "m fa";
+  if (diffS < 86400) return Math.floor(diffS / 3600) + "h fa";
+  return Math.floor(diffS / 86400) + "g fa";
+}
+
+function taskDurationLabel(t) {
+  const s = Date.parse(t.started_at || "");
+  const e = Date.parse(t.finished_at || "");
+  if (!Number.isFinite(s) || !Number.isFinite(e) || e < s) return "";
+  const sec = (e - s) / 1000;
+  return sec < 60 ? `${sec.toFixed(1)}s` : `${Math.floor(sec / 60)}m ${Math.round(sec % 60)}s`;
+}
+
+function collectArtifacts(tasks) {
+  const files = new Set();
+  const sites = new Set();
+  for (const t of tasks || []) {
+    for (const art of (t.artifacts || [])) {
+      if (!art || typeof art !== "object") continue;
+      for (const f of (art.changed_files || [])) files.add(String(f));
+      if (art.project_id) sites.add(String(art.project_id));
+    }
+  }
+  return { files: Array.from(files), sites: Array.from(sites) };
+}
+
+function renderBudgetBar(m, tasks) {
+  const b = m.budget || {};
+  const c = m.counters || {};
+  const maxSteps = Number(b.max_steps || 0) || Math.max(tasks.length, 1);
+  const usedSteps = Number(c.steps || c.total_steps || tasks.filter(t => t.status === "done" || t.status === "failed").length);
+  const pct = Math.max(0, Math.min(100, Math.round((usedSteps / maxSteps) * 100)));
+  const cls = pct >= 80 ? "crit" : pct >= 60 ? "warn" : "";
+  const tokUsed = Number(c.tokens || tasks.reduce((acc, t) => acc + Number(t.tokens || 0), 0));
+  const tokMax = Number(b.max_tokens || 0);
+  const tokLabel = tokMax > 0
+    ? ` · token ${tokUsed}/${tokMax}`
+    : (tokUsed > 0 ? ` · ${tokUsed} tok` : "");
+  return `
+    <div class="budget-wrap" title="Tacche al 60% (ambra) e 80% (rosso)">
+      <div class="budget-head">
+        <span>Budget step: ${usedSteps}/${maxSteps} (${pct}%)${tokLabel}</span>
+        <span>${pct >= 80 ? "Quasi al limite" : pct >= 60 ? "Attenzione" : "OK"}</span>
+      </div>
+      <div class="budget-track">
+        <div class="budget-fill ${cls}" style="width:${pct}%"></div>
+        <div class="budget-tick" style="left:60%"></div>
+        <div class="budget-tick" style="left:80%"></div>
+      </div>
+    </div>`;
+}
+
+function renderGateChips(m, tasks, arts) {
+  const chips = [];
+  const hasFailed = tasks.some(t => t.status === "failed");
+  const verObjs = tasks.map(t => t.verification).filter(v => v && typeof v === "object" && Object.keys(v).length > 0);
+  const verPassed = verObjs.some(v => v.ok === true || v.verified === true || v.status === "passed");
+  const verFailed = verObjs.some(v => v.ok === false || v.verified === false || v.status === "failed");
+  if (verPassed) chips.push('<span class="g-chip ok">✓ Gate verificato</span>');
+  else if (verFailed || hasFailed) chips.push('<span class="g-chip fail">✕ Verifica fallita</span>');
+  else if (m.status === "done") chips.push('<span class="g-chip ok">✓ Task completati</span>');
+  else chips.push('<span class="g-chip warn">⏳ Verifica in attesa</span>');
+
+  if (arts.files.length > 0) chips.push(`<span class="g-chip ok">📄 ${arts.files.length} file in sandbox</span>`);
+  if (arts.sites.length > 0) chips.push(`<span class="g-chip ok">🌐 ${arts.sites.length} anteprima web</span>`);
+  chips.push('<span class="g-chip ok">🔒 applied: false</span>');
+  return `<div class="gate-row">${chips.join("")}</div>`;
+}
+
+function renderTimeline(tasks, defaultOpen) {
+  if (!tasks || !tasks.length) return "";
+  const items = tasks.map(t => {
+    const tst = t.status || "planned";
+    const dur = taskDurationLabel(t);
+    const meta = [
+      t.role ? esc(t.role) : "",
+      t.model ? esc(t.model) : "",
+      t.target ? esc(t.target) : "",
+      t.attempts ? `tent. ${t.attempts}/${t.max_attempts || t.attempts}` : "",
+      dur ? esc(dur) : "",
+      t.tokens ? `${t.tokens} tok` : ""
+    ].filter(Boolean).join(" · ");
+    const fileChips = [];
+    for (const art of (t.artifacts || [])) {
+      if (!art || typeof art !== "object") continue;
+      for (const f of (art.changed_files || [])) {
+        fileChips.push(`<span class="art-chip">📄 ${esc(f)}</span>`);
+      }
+      if (art.project_id) {
+        fileChips.push(`<a class="art-chip" href="/workspace?project=${encodeURIComponent(art.project_id)}" target="_blank" rel="noopener">🌐 Apri ${esc(art.project_id)}</a>`);
+      }
+    }
+    const errHtml = t.error ? `<div class="tl-err">${esc(humanError(t.error))}</div>` : "";
+    return `
+      <div class="tl-item ${esc(tst)}">
+        <div class="tl-top">
+          <span class="tl-title">${esc(t.title || t.task_id || "Step")}</span>
+          <span class="tl-meta">${esc(statusLabel(tst))}${meta ? " · " + meta : ""}</span>
+        </div>
+        ${errHtml}
+        ${fileChips.length ? `<div class="tl-arts">${fileChips.join("")}</div>` : ""}
+      </div>`;
+  }).join("");
+  return `
+    <details ${defaultOpen ? "open" : ""} style="margin:6px 0 10px;">
+      <summary style="cursor:pointer; font-size:0.77rem; color:var(--muted); font-weight:650; margin-bottom:6px;">Timeline esecuzione (${tasks.length} step)</summary>
+      <div class="tl">${items}</div>
+    </details>`;
+}
+
+function setFilter(key) {
+  activeFilter = key || "all";
+  document.querySelectorAll(".q-tab, .r-tile").forEach(el => {
+    el.classList.toggle("active", el.dataset.filter === activeFilter);
+  });
+  renderMissions(lastMissions);
+}
+
+function updateRegiaSummary(list) {
+  const wait = list.filter(isWaitingOnUser).length;
+  const work = list.filter(m => m.status === "running").length;
+  const queue = list.filter(m => (m.status || "planned") === "planned").length;
+  const fail = list.filter(m => m.status === "failed").length;
+  const closed = list.filter(m => m.status === "cancelled" || (m.status === "done" && !isWaitingOnUser(m))).length;
+
+  document.getElementById("cntWait").textContent = String(wait);
+  document.getElementById("cntWork").textContent = String(work);
+  document.getElementById("cntQueue").textContent = String(queue);
+  document.getElementById("cntFail").textContent = String(fail);
+  document.getElementById("tabAll").textContent = String(list.length);
+  document.getElementById("tabWait").textContent = String(wait);
+  document.getElementById("tabWork").textContent = String(work);
+  document.getElementById("tabQueue").textContent = String(queue);
+  document.getElementById("tabFail").textContent = String(fail);
+  document.getElementById("tabClosed").textContent = String(closed);
+
+  document.getElementById("rfHuman").className = "rf-node" + (wait > 0 ? " amber" : "");
+  document.getElementById("rfHub").className = "rf-node" + (work > 0 ? " blue" : (wait > 0 ? " amber" : ""));
+  document.getElementById("rfWorker").className = "rf-node" + (work > 0 ? " blue" : "");
+  document.getElementById("regiaHint").textContent =
+    (work > 0 ? `${work} in corso · ` : "") + (wait > 0 ? `${wait} in attesa di te` : "nessuna decisione in sospeso");
+}
 
 function getToken() {
   try {
@@ -584,13 +997,32 @@ function esc(str) {
 }
 
 function renderMissions(list) {
+  lastMissions = Array.isArray(list) ? list : [];
+  updateRegiaSummary(lastMissions);
   const root = document.getElementById("missionsList");
-  if (!list || !list.length) {
-    root.innerHTML = '<div class="empty">Nessuna missione ancora. Scegli un preset qui sopra per iniziare.</div>';
+  const filtered = lastMissions.filter(m => {
+    const st = m.status || "planned";
+    if (activeFilter === "wait") return isWaitingOnUser(m);
+    if (activeFilter === "running") return st === "running";
+    if (activeFilter === "planned") return st === "planned";
+    if (activeFilter === "failed") return st === "failed";
+    if (activeFilter === "closed") return st === "cancelled" || (st === "done" && !isWaitingOnUser(m));
+    return true;
+  });
+  if (!filtered.length) {
+    root.innerHTML = lastMissions.length
+      ? '<div class="empty">Nessuna missione in questo filtro. Premi "Tutte" per vederle tutte.</div>'
+      : '<div class="empty">Nessuna missione ancora. Scegli un preset qui sopra per iniziare.</div>';
     return;
   }
-  root.innerHTML = list.map(m => {
+  // Order: waiting on user first, then running, failed, planned, closed
+  const rank = m => (isWaitingOnUser(m) ? 0 : m.status === "running" ? 1 : m.status === "failed" ? 2 : (m.status || "planned") === "planned" ? 3 : 4);
+  const ordered = filtered.slice().sort((a, b) => rank(a) - rank(b));
+  root.innerHTML = ordered.map(m => {
     const st = m.status || "planned";
+    const waiting = isWaitingOnUser(m);
+    const cardTone = waiting ? "is-wait" : st === "running" ? "is-work" : st === "failed" ? "is-fail" : st === "done" ? "is-ok" : "";
+    const age = missionAge(m);
     const cls = stepClasses(st);
     const reason = m.reason || m.error || "";
     const msgHtml = reason
@@ -598,6 +1030,10 @@ function renderMissions(list) {
       : (st === "done" ? `<div class="m-msg">Tutto completato nella sandbox. Controlla e approva quando sei pronto.</div>` : "");
     const tasks = Array.isArray(m.tasks) ? m.tasks : [];
     const doneCount = tasks.filter(t => t.status === "done").length;
+    const arts = collectArtifacts(tasks);
+    const budgetHtml = renderBudgetBar(m, tasks);
+    const gateHtml = renderGateChips(m, tasks, arts);
+    const tlHtml = renderTimeline(tasks, waiting || st === "running" || st === "failed");
 
     const actions = [];
     if (st === "planned" || st === "failed") {
@@ -612,13 +1048,13 @@ function renderMissions(list) {
     }
 
     return `
-      <div class="m-card">
+      <div class="m-card ${cardTone}">
         <div class="m-top">
           <div>
             <div class="m-obj">${esc(m.objective || "(senza titolo)")}</div>
-            <div class="m-meta">ID ${esc(m.id)} · step completati: ${doneCount}/${tasks.length || 0}</div>
+            <div class="m-meta">ID ${esc(m.id)} · step completati: ${doneCount}/${tasks.length || 0}${age ? ' · <span class="age-tag">' + esc(age) + '</span>' : ''}</div>
           </div>
-          <span class="st ${esc(st)}">${esc(statusLabel(st))}</span>
+          <span class="st ${waiting && st === 'done' ? 'blocked' : esc(st)}">${waiting && st === 'done' ? 'Aspetta approvazione' : esc(statusLabel(st))}</span>
         </div>
         <div class="steps">
           <div class="step ${cls[0]}">1. Pianifico</div>
@@ -626,7 +1062,10 @@ function renderMissions(list) {
           <div class="step ${cls[2]}">3. Verifico</div>
           <div class="step ${cls[3]}">4. Pronto</div>
         </div>
+        ${budgetHtml}
+        ${gateHtml}
         ${msgHtml}
+        ${tlHtml}
         <div class="m-actions">${actions.join("")}</div>
         <details style="margin-top:8px;">
           <summary style="cursor:pointer; font-size:0.75rem; color:var(--muted);">Dettagli tecnici</summary>
@@ -636,7 +1075,104 @@ function renderMissions(list) {
   }).join("");
 }
 
+function renderNodes(nodes) {
+  const root = document.getElementById("nodesStrip");
+  if (!Array.isArray(nodes) || !nodes.length) {
+    root.innerHTML = '<div class="n-card"><div class="n-top"><span class="n-name"><span class="n-dot off"></span>Nessun nodo attivo</span></div><div class="n-meta">Accendi OMEN/ASUS o verifica /nodes/active</div></div>';
+    return;
+  }
+  root.innerHTML = nodes.map(n => {
+    const label = n.alias || (n.is_local ? "Hub Locale (Mac)" : String(n.node_id || "nodo").slice(0, 14));
+    const degraded = !!n.degraded;
+    const sat = Math.max(0, Math.min(100, Math.round(Number(n.saturation || 0) * 100)));
+    const satCls = sat >= 80 ? "crit" : sat >= 60 ? "warn" : "";
+    const caps = Array.isArray(n.capabilities) ? n.capabilities : [];
+    const reqs = Number(n.active_requests || 0);
+    const queued = Number(n.queued_requests || 0);
+    const vram = n.vram_gb ? `${Number(n.vram_gb).toFixed(0)} GB` : "—";
+    return `
+      <div class="n-card ${degraded ? "degraded" : "online"}">
+        <div class="n-top">
+          <span class="n-name"><span class="n-dot ${degraded ? "warn" : ""}"></span>${esc(label)}</span>
+          <span class="age-tag">${reqs > 0 ? `working (${reqs})` : "idle"}</span>
+        </div>
+        <div class="n-meta">${esc(n.tier || "node")} · RAM/VRAM ${vram} · coda ${queued} · v${esc(n.version || "?")}</div>
+        <div class="budget-track" style="margin-top:6px;" title="Saturazione nodo (tacche 60% / 80%)">
+          <div class="budget-fill ${satCls}" style="width:${sat}%"></div>
+          <div class="budget-tick" style="left:60%"></div>
+          <div class="budget-tick" style="left:80%"></div>
+        </div>
+        ${caps.length ? `<div class="n-caps">${caps.slice(0, 5).map(c => `<span class="n-cap">${esc(c)}</span>`).join("")}</div>` : ""}
+      </div>`;
+  }).join("");
+}
+
+async function loadNodes() {
+  try {
+    const res = await fetch("/nodes/active");
+    if (!res.ok) return;
+    const nodes = await res.json();
+    renderNodes(nodes);
+  } catch (_) {}
+}
+
+function toggleSimDrawer() {
+  const el = document.getElementById("simDrawer");
+  const open = el.style.display === "none";
+  el.style.display = open ? "block" : "none";
+  if (open) loadSimDrawer();
+}
+
+async function loadSimDrawer() {
+  const body = document.getElementById("simDrawerBody");
+  try {
+    const res = await fetch("/missions/sim", { headers: headers(false) });
+    if (res.status === 401) {
+      body.innerHTML = '<div class="empty">Inserisci prima il <code>DREAM_REVIEW_TOKEN</code> per leggere le lezioni SIM.</div>';
+      return;
+    }
+    if (res.status === 404) {
+      body.innerHTML = '<div class="empty">Endpoint <code>/missions/sim</code> non ancora attivo sul processo in esecuzione. Riavvia il Control Plane per vedere il dettaglio completo.</div>';
+      return;
+    }
+    const data = await res.json();
+    const problems = Array.isArray(data.problems) ? data.problems : [];
+    const st = data.stats || {};
+    if (!problems.length) {
+      body.innerHTML = '<div class="empty">Nessuna lezione SIM registrata ancora. Esegui una missione o importa una libreria <code>harness2</code>.</div>';
+      return;
+    }
+    const summary = `<div class="gate-row" style="margin-bottom:10px;">
+      <span class="g-chip ok">${st.problems || problems.length} problemi</span>
+      <span class="g-chip ok">${st.attempts || 0} tentativi</span>
+      <span class="g-chip ok">${st.fixed_total || 0} fixed</span>
+      <span class="g-chip ${(st.missed_total || 0) > 0 ? "warn" : "ok"}">${st.missed_total || 0} missed</span>
+    </div>`;
+    const rows = problems.map(p => {
+      const atts = Array.isArray(p.attempts) ? p.attempts : [];
+      return `
+        <div class="sim-item">
+          <div class="sim-rc">${esc(p.root_cause || p.id || "Problema")}</div>
+          ${atts.map(a => {
+            const out = a.outcome || {};
+            const fixed = Array.isArray(out.fixed) ? out.fixed.length : 0;
+            const missed = Array.isArray(out.missed) ? out.missed.length : 0;
+            const src = (a.provenance && a.provenance.source) ? ` · fonte: ${a.provenance.source}` : "";
+            return `<div class="sim-att">
+              <div>${esc(a.what || "(senza descrizione)")}</div>
+              <div class="sim-att-meta">${a.accepted ? "✓ accettata" : "· scartata"} · fixed: ${fixed} · missed: ${missed}${esc(src)}</div>
+            </div>`;
+          }).join("")}
+        </div>`;
+    }).join("");
+    body.innerHTML = summary + rows;
+  } catch (err) {
+    body.innerHTML = `<div class="empty">Impossibile caricare SIM (${esc(err.message)}).</div>`;
+  }
+}
+
 async function loadAll() {
+  loadNodes();
   try {
     const [stRes, listRes] = await Promise.all([
       fetch("/missions/status", { headers: headers(false) }),

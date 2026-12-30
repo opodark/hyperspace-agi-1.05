@@ -1,0 +1,13 @@
+{
+  "name": "book-to-skill",
+  "repo": "https://github.com/virgiliojr94/book-to-skill",
+  "license": "MIT",
+  "commit": "ef3421a7a25f858c45e86119afc33eaba158de8e",
+  "skills": [
+    {
+      "name": "book-to-skill",
+      "path": "SKILL.md",
+      "sha256": "8b1c309ec9e79554f3e35ffaa6a6190cee8cbfba36649ca7cdfe4a8e0797119a"
+    }
+  ]
+}

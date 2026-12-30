@@ -105,3 +105,6 @@ integrations/tiktok_editor/motion/reels/youtube-our-world-short-2026-11-01.js
 local.properties
 *.apk
 *.aab
+
+# Asset audio/media bundled di stickman-video-director (~804 MB): installabile come app opzionale via onboarding
+vendor/stickman-video-director/skills/directing-stickman-videos/assets/

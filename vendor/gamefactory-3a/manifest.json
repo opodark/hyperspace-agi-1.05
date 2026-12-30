@@ -1,0 +1,74 @@
+{
+  "name": "gamefactory-3a",
+  "repo": "https://github.com/OpenDCAI/GameFactory-3A",
+  "license": "Apache-2.0",
+  "commit": "b185ac5bc627fb5ebd0d4588a3d39b9c056bd8c5",
+  "purpose": "On-demand 3A asset/VFX/motion/QA kit for Syndicate Wars remake (not globally symlinked)",
+  "skills": [
+    {
+      "name": "3d_object",
+      "path": "agent_skills/asset_qa/3d_object/SKILL.md",
+      "sha256": "c413d9549d8919aea9d8fc0bd01fa469a486e4243387fa8409c6ded9cad849ca"
+    },
+    {
+      "name": "3d_scene",
+      "path": "agent_skills/asset_qa/3d_scene/SKILL.md",
+      "sha256": "d67a5cb5a542ec2dfa789e9380c4fdf744fc6fc3814a4d1e0d70dfb24ea3d4ac"
+    },
+    {
+      "name": "audio",
+      "path": "agent_skills/asset_qa/audio/SKILL.md",
+      "sha256": "643a972ac2894d29cbed17e93f16f2723939eb22a4e3c825a289419efffbf31a"
+    },
+    {
+      "name": "cg_video",
+      "path": "agent_skills/asset_qa/cg_video/SKILL.md",
+      "sha256": "042f2dce473ab0ce9b42c5cfa45e78e19909826161d8c1bf55bcb3a9da38de35"
+    },
+    {
+      "name": "game-cg-director",
+      "path": "agent_skills/asset_qa/cg_video/game-cg-director/SKILL.md",
+      "sha256": "ba0fd6617676e7de3df623b6f6b76128fd53f856f23f4bc52ba7c6cd19bdfb25"
+    },
+    {
+      "name": "image",
+      "path": "agent_skills/asset_qa/image/SKILL.md",
+      "sha256": "75dc2d98968efc18bb5de8fc5a912885a98188122a80e4d3b49f9bdae93fdbfc"
+    },
+    {
+      "name": "motion",
+      "path": "agent_skills/asset_qa/motion/SKILL.md",
+      "sha256": "1fa6881f74c659f4d12328624c985fcf2879f761afd925099b582c818a9b3ae8"
+    },
+    {
+      "name": "vfx",
+      "path": "agent_skills/asset_qa/vfx/SKILL.md",
+      "sha256": "06ce11d986c3aa742fdfb6c9eaecf51f6176246782adffc551f92e6ff18397a3"
+    },
+    {
+      "name": "create-vfx-effects",
+      "path": "agent_skills/engine_context/create-vfx-effects/SKILL.md",
+      "sha256": "14e5b55674450cae0841069d101c5dc3840613d054e7ba2a8e0057334930fd45"
+    },
+    {
+      "name": "exe2code",
+      "path": "agent_skills/extensions/exe2code/SKILL.md",
+      "sha256": "da7cb478e9af472a7d40fb1919f10c63bf9bb879a0fb2b6bbfa5f43e1f2d2477"
+    },
+    {
+      "name": "real2sim",
+      "path": "agent_skills/extensions/real2sim/SKILL.md",
+      "sha256": "651abd14605ba59ec703646d1f9e4728ef1d54d8862b46fb1feea3ca2190e951"
+    },
+    {
+      "name": "game-feel",
+      "path": "agent_skills/game-feel/SKILL.md",
+      "sha256": "2828819ddb90e79db02ecf432bfb4231e5bca3aa0e9ad54a0d0bb9bdf769745c"
+    },
+    {
+      "name": "game_design",
+      "path": "agent_skills/game_design/SKILL.md",
+      "sha256": "b870762548050f112e97ec10e43fc739906b0eb68cf0754db3ba5d738b246d28"
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "name": "explainer-video",
+  "repo": "https://github.com/doorlessai/explainer-video",
+  "license": "MIT",
+  "commit": "59c67820c7d50dedc981f2fb9fe688d1c129d707",
+  "sparse_paths": ["LICENSE", "README.md", "AGENTS.md", "package.json", "package-lock.json", "plugin.json", "mcp_config.json", "core", "styles", "skills/explainer-video"],
+  "skills": [
+    {
+      "name": "explainer-video",
+      "path": "skills/explainer-video/SKILL.md",
+      "sha256": "0a7afeb32de843576d735d7983070328d44781aee23a61ebdee22fd2e2ec31a9"
+    }
+  ]
+}

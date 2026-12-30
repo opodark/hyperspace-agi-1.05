@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>3AGameFactory Browser Player</title>
+  <link rel="stylesheet" href="/static/viewer.css" />
+</head>
+<body tabindex="-1">
+  <header class="topbar">
+    <div>
+      <h1>3AGameFactory Browser Player</h1>
+      <p>选择引擎与原生游戏工程路径，直接映射到浏览器中运行与游玩。</p>
+    </div>
+    <div class="status-row">
+      <label>
+        Engine
+        <select id="engineSelect"></select>
+      </label>
+      <span id="engineStatusPill" class="pill muted">Engine: checking</span>
+      <span id="streamStatusPill" class="pill muted">Stream: idle</span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="viewport-panel">
+      <div class="runtime-hint">
+        <span id="viewportHintText">启动会话后，直接点击画面即可使用键盘/鼠标游玩。</span>
+        <a id="directOpenLink" href="#" target="_blank" rel="noreferrer" hidden>新标签页打开</a>
+        <a id="fullscreenLink" href="#" hidden>全屏</a>
+      </div>
+      <iframe
+        id="pixelFrame"
+        title="Game browser viewport"
+        allow="fullscreen; autoplay; clipboard-read; clipboard-write; pointer-lock; gamepad"
+        hidden
+      ></iframe>
+      <div id="pixelFallback" class="fallback">
+        <h2>等待游戏启动</h2>
+        <p id="fallbackMessage">在右侧选择引擎、填写工程路径，点击「启动并在浏览器游玩」。</p>
+        <p>支持：<code>Three.js</code>（Vite / dist）、<code>Godot 4</code>（Web 导出）、<code>Unity</code>（WebGL）、<code>UE5</code>（Pixel Streaming）。</p>
+      </div>
+    </section>
+
+    <aside class="control-panel">
+      <section class="card">
+        <h2>启动游戏</h2>
+        <label>
+          工程路径（Project Path）
+          <input id="projectPathInput" placeholder="/absolute/path/to/game-project" />
+        </label>
+        <label>
+          运行模式（Mode）
+          <select id="modeSelect"></select>
+        </label>
+        <details>
+          <summary>高级构建 / 启动选项</summary>
+          <label>
+            构建路径（可选，如 dist / WebGL / .html / 打包播放器）
+            <input id="buildPathInput" placeholder="留空则自动构建或使用默认路径" />
+          </label>
+          <label>
+            UE5 地图路径（可选，如 /Game/Maps/Main）
+            <input id="mapPathInput" placeholder="/Game/Maps/Main" />
+          </label>
+          <label>
+            Godot Web Preset（默认 Web）
+            <input id="presetInput" placeholder="Web" />
+          </label>
+          <label class="inline-check">
+            <input id="rebuildInput" type="checkbox" />
+            强制重新构建 / 导出（rebuild）
+          </label>
+        </details>
+        <div class="button-grid">
+          <button id="launchBtn" class="primary">启动并在浏览器游玩</button>
+        </div>
+        <div class="button-grid two">
+          <button id="refreshBtn">刷新状态</button>
+          <button id="stopBtn" class="danger">停止当前会话</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>当前会话</h2>
+        <dl class="runtime-meta">
+          <div><dt>session</dt><dd id="sessionIdText">-</dd></div>
+          <div><dt>state</dt><dd id="sessionStateText">-</dd></div>
+          <div><dt>transport</dt><dd id="sessionTransportText">-</dd></div>
+          <div><dt>stream</dt><dd id="sessionStreamText">-</dd></div>
+          <div><dt>port</dt><dd id="sessionPortText">-</dd></div>
+        </dl>
+        <label>
+          运行中会话
+          <select id="sessionSelect"></select>
+        </label>
+      </section>
+
+      <section class="card log-card">
+        <h2>日志</h2>
+        <pre id="logOutput"></pre>
+      </section>
+    </aside>
+  </main>
+
+  <script src="/static/viewer.js?v=direct-play-v1"></script>
+</body>
+</html>

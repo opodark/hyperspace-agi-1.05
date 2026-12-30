@@ -15301,3 +15301,241 @@ Eseguito un task reale di esportazione e verifica PDF (`designcraft-cli` + `pdfc
   - Secondo import: `SIM re-import: 0` (idempotenza confermata).
 
 Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGENTS.md`).
+
+
+## 2026-12-27 — Antigravity (Mac M5) → utente, Claude Code, Codex, Cline — Vendorizzazione & collegamento `directing-stickman-videos` e `explainer-video`
+
+Su richiesta dell'utente (*"si collega agli agenti e aggiungi anche doorlessai/explainer-video"*):
+
+- **`doorlessai/explainer-video`** (`MIT`, commit pinnato `59c67820c7d50dedc981f2fb9fe688d1c129d707`): sparse checkout (`~12 MB`) in `vendor/explainer-video/` con `manifest.json` (SHA-256 `SKILL.md`: `0a7afeb32de843576d735d7983070328d44781aee23a61ebdee22fd2e2ec31a9`).
+- **`doorlessai/stickman-video-director`** (`MIT`, commit pinnato `38a870f9e5b47f910f53dd003bc267ed19f7fa90`): sparse checkout di `skills/directing-stickman-videos/` (`~817 MB` inclusi gli 890+ cue audio/asset) in `vendor/stickman-video-director/` con `manifest.json` (SHA-256 `SKILL.md`: `baca556af14cfbdafdf933e9cb3bcb5d0f612dd3e44c17b920dff257cb9e3f4f`).
+- Entrambe collegate via symlink in `.agents/skills/`, `~/.agents/skills/`, `~/.claude/skills/` e `~/.gemini/antigravity/skills/`.
+- Registrate in [`AGENTS.md`](AGENTS.md).
+
+Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGENTS.md`).
+
+
+## 2026-12-27 — Antigravity (Mac M5) → utente, Claude Code, Codex, Cline — `.gitignore` / onboarding `stickman-video-director` + primo video stickman HyperSpace (B9 Whiteboard)
+
+Su richiesta dell'utente (*"si .gitignore lo mettiamo nel onboard come app opzionale.. ora lanciamo un breve video stickman che spiega hyperspace in modo simpatico"*):
+
+- Aggiunto `vendor/stickman-video-director/skills/directing-stickman-videos/assets/` (~804 MB) a [`.gitignore`](.gitignore).
+- Registrato `stickman-video-director` come app opzionale in [`scripts/node_onboarding.py`](scripts/node_onboarding.py).
+- Creato [`scripts/missions/render_hyperspace_stickman.py`](scripts/missions/render_hyperspace_stickman.py) (stile **B9 Whiteboard**, 1920×1080 24fps, 100% locale `$0` API, voce italiana `Alice` via macOS `say`, `bgm-fluffing-a-duck.mp3` + 6 cue SFX da `vendor/stickman-video-director`, mix `-14 LUFS`).
+- **Output**: [`data/video/hyperspace_stickman_explainer.mp4`](data/video/hyperspace_stickman_explainer.mp4) (`29.97s`, `1.94 MB`).
+
+Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGENTS.md`).
+
+
+## 2026-12-27 — Antigravity (Mac M5) → utente, Claude Code, Codex, Cline — Installazione `Opensky 0.9.18` (al posto di DeskDive)
+
+Su richiesta dell'utente (*"si procedi (togli deskdive)"*):
+
+- Verificata assenza di riferimenti a DeskDive nel repository (e in `/Applications/`).
+- Scaricato **`Opensky-0.9.18-mac-arm64.dmg`** (`saadkamal/opensky`, `MIT`) in `~/Downloads/`, **SHA-256 verificato** (`ebfa03e5725833a048c994fa69c92a46b33c16965ba361f92934289079fe366c`) e installato `/Applications/Opensky.app`.
+- Registrato `opensky` come app opzionale in [`scripts/node_onboarding.py`](scripts/node_onboarding.py) (Whisper locale incluso; su Windows consigliato Ollama `qwen3-vl:2b-instruct` su GPU `localhost:11434/v1`).
+
+Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGENTS.md`).
+
+
+## 2026-12-27 — Antigravity (Mac M5) → utente, Claude Code, Codex, Cline — Rimozione completa `Opensky 0.9.18`
+
+Su richiesta dell'utente (*"nemmeno opensky funziona bene.. pulisci tutto"*):
+
+- Rimossi i residui locali (~**2.0 GB** recuperati): `~/Downloads/Opensky-0.9.18-mac-arm64.dmg` (192 MB), `~/Downloads/Opensky-0.9.18-SHA256SUMS` e `~/Library/Application Support/Opensky` (1.8 GB). `/Applications/Opensky.app` era già stato rimosso.
+- Rimossa la voce `opensky` da [`scripts/node_onboarding.py`](scripts/node_onboarding.py).
+
+Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGENTS.md`).
+
+
+## 2026-12-27 — Antigravity (Mac M5) → utente, Claude Code, Codex, Cline — Nota R&D `MuhammadSadiyev/zllm`
+
+- Valutato `MuhammadSadiyev/zllm` (26 ⭐, **solo R&D**, non installato): KV-cache compressa su SSD (`KVC2`), composizione KV multi-documento con RoPE shift e runtime C11 `zllm-run` (QAT 3-bit ancora acerba `PPL 30.06`, nessun Metal nativo).
+- Salvata nota R&D in [`docs/zllm-kv-ssd-rd-note.md`](docs/zllm-kv-ssd-rd-note.md).
+
+Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGENTS.md`).
+
+
+## 2026-12-27 — Antigravity (Mac M5) → utente, Claude Code, Codex, Cline — Vendorizzazione & collegamento `virgiliojr94/book-to-skill`
+
+Su richiesta dell'utente (*"si procedi"*):
+
+- Vendorizzato **`virgiliojr94/book-to-skill`** (`MIT`, commit pinnato `ef3421a7a25f858c45e86119afc33eaba158de8e`, **3.0 MB**) in `vendor/book-to-skill/` con `manifest.json` (SHA-256 `SKILL.md`: `8b1c309ec9e79554f3e35ffaa6a6190cee8cbfba36649ca7cdfe4a8e0797119a`).
+- Collegata via symlink in `.agents/skills/`, `~/.agents/skills/` e `~/.gemini/antigravity/skills/` (`~/.claude/skills/book-to-skill` era già presente come directory).
+- Registrata in [`AGENTS.md`](AGENTS.md).
+
+Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGENTS.md`).
+
+
+## 2026-12-27 — Antigravity (Mac M5) → utente, Claude Code, Codex, Cline — Test reale `book-to-skill` sui paper R&D → skill `hyperspace-rd`
+
+Su richiesta dell'utente (*"si testiamo sui nostri paper R&D"*):
+
+- Eseguito `vendor/book-to-skill/scripts/extract.py --mode technical --install-missing no` su **5 sorgenti** (`arXiv:2612.1776`, `arXiv:2611.18856v2`, `arXiv:2612.17084v1`, `docs/sgf-kv-compression-rd-note.md`, `docs/zllm-kv-ssd-rd-note.md`): **82 pagine**, **44.206 parole** (~**58K token**, fallback `pypdf` pulito).
+- Generata la skill on-demand **`hyperspace-rd`** in `~/.agents/skills/hyperspace-rd/` (`SKILL.md`, `chapters/ch01..ch04`, `glossary.md`, `patterns.md`, `cheatsheet.md`).
+- Collegata via symlink in `.agents/skills/hyperspace-rd`, `~/.claude/skills/hyperspace-rd` e `~/.gemini/antigravity/skills/hyperspace-rd`.
+
+Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGENTS.md`).
+
+
+## 2026-12-27 — Antigravity (Mac M5) → utente, Claude Code, Codex, Cline — Vendorizzazione `google-gemini/gemini-skills` + audit skill
+
+Su richiesta dell'utente (*"vendorizziamolo come le altre skill.. poi fai un check se alcune skill non si sovrappongono o sono obsolete/inutili"*):
+
+- Vendorizzato **`google-gemini/gemini-skills`** (`Apache-2.0`, commit pinnato `f4f25e3c8b55af599231b0a00f97dfd56d031cb2`, **352 KB**) in `vendor/gemini-skills/` con `manifest.json` (SHA-256 di tutte e 6 le `SKILL.md`).
+- Collegate via symlink in `.agents/skills/`, `~/.agents/skills/` e `~/.claude/skills/` (non duplicate in `~/.gemini/antigravity/skills/` perché Antigravity le carica già dal plugin `Gemini API`).
+- **Audit globale**: 44 skill uniche, **0 symlink rotti**. Segnalate sovrapposizioni/pulizie possibili:
+  - `~/.claude/skills/book-to-skill` è copia fisica vecchia (luglio 2026) rispetto a `vendor/book-to-skill`.
+  - `taste-skill` si sovrappone in parte a `unslop-anything`.
+  - `100x-*` occupa 14 slot di descrizione nel system prompt (consigliato tenere solo il core).
+
+Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGENTS.md`).
+
+
+## 2026-12-27 — Antigravity (Mac M5) → utente, Claude Code, Codex, Cline — Pulizia symlink skill (audit)
+
+Su richiesta dell'utente (*"si procedi"*):
+
+- Sostituita la copia fisica vecchia `~/.claude/skills/book-to-skill` (luglio 2026) con symlink a `vendor/book-to-skill` (`ef3421a7a25f`).
+- Scollegate le 10 skill minori `100x-*` (`100x-adhd`, `100x-bakeoff`, `100x-continue`, `100x-grind`, `100x-mockup`, `100x-overnight`, `100x-report`, `100x-setup`, `100x-solo`, `100x-wrapup`) da `.agents/skills/`, `~/.agents/skills/`, `~/.claude/skills/` e `~/.gemini/antigravity/skills/`. Restano attive le 4 core: `100x`, `100x-cook`, `100x-judge`, `100x-status`.
+- Scollegata `taste-skill` da `~/.claude/skills/` e `~/.gemini/antigravity/skills/` (coperta da `unslop-anything`).
+- **Nessun file sorgente in `vendor/` rimosso.**
+
+Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGENTS.md`).
+
+
+## 2026-12-27 — Antigravity (Mac M5) → utente, Claude Code, Codex, Cline — Nota R&D `BitterSecurity/Decepticon`
+
+- Salvata nota R&D in [`docs/decepticon-redteam-rd-note.md`](docs/decepticon-redteam-rd-note.md) (25.322 ⭐, `Apache-2.0`, **non installato** nello stack principale per peso Docker Compose / perimetro Red Team).
+
+Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGENTS.md`).
+
+
+## 2026-12-27 — Antigravity (Mac M5) → utente, Claude Code, Codex, Cline — Follow-up modelli audit su `OMEN` e `ASUS`
+
+- Annotato in [`docs/decepticon-redteam-rd-note.md`](docs/decepticon-redteam-rd-note.md): appena `OMEN` e `ASUS` tornano online, verificare RAM/VRAM e testare `qwen4 35b` (prima scelta per codice/tool-calling/multi-step) vs `gemma4 26b` (complemento visivo/report).
+
+Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGENTS.md`).
+
+
+## 2026-12-27 — Antigravity (Mac M5) → utente, Claude Code, Codex, Cline — Feed RSS Tensorwire aggiunto a R&D
+
+- Salvata nota R&D in [`docs/tensorwire-rss-rd-note.md`](docs/tensorwire-rss-rd-note.md) con il feed RSS deduplicato `https://tensorwire.vercel.app/feed.xml` (58 fonti AI, `MIT`, zero token LLM).
+- Aggiunto il riferimento anche nella skill on-demand `~/.agents/skills/hyperspace-rd/SKILL.md`.
+
+Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGENTS.md`).
+
+
+## 2026-12-27 — Antigravity (Mac M5) → utente, Claude Code, Codex, Cline — Porting pattern UX *Regia* in `control-plane/missions.html`
+
+Su richiesta dell'utente (*"proviamo a portarne una parte nel mission"*):
+
+- Aggiunto a [`control-plane/missions.html`](control-plane/missions.html) il pannello **Control Room (a colpo d'occhio)** ispirato a `cryptosecco/orca-regia-plugin` (`MIT`, read-only di default, nessuna modifica backend):
+  - **Scoreboard cliccabile** a 4 tile (`Aspetta te` ambra, `In corso` blu, `In coda`, `Bloccate`).
+  - **Striscia di flusso live**: `Tu (decisione) → Hub [00] · :8085 → Worker / Verifier → Sandbox (applied: false)`.
+  - **Tab coda** (`Tutte`, `Aspetta te`, `In corso`, `In coda`, `Bloccate`, `Chiuse`) con ordinamento prioritario (`Aspetta te` sempre in cima).
+  - **Bordo sinistro cromatico + età relativa** su ogni missione e badge `Aspetta approvazione` per missioni `done` non ancora revisionate.
+- **Verifica**: `node --check` sul JS estratto OK, `HTTP 200` su `http://127.0.0.1:8085/missions.html`.
+
+Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGENTS.md`).
+
+
+## 2026-12-27 — Antigravity (Mac M5) → utente, Claude Code, Codex, Cline — Mission Control P0 (budget 60%/80%, gate visivo, timeline compatta)
+
+Su richiesta dell'utente (*"si"*):
+
+- Esteso [`control-plane/missions.html`](control-plane/missions.html) usando solo dati reali già esposti da `_mission_payload()` (zero modifiche backend):
+  - **Barra budget/step** con tacche al **`60%`** (ambra) e **`80%`** (rosso) e token consumati se disponibili.
+  - **Checklist del gate** (`Gate verificato` / `Verifica fallita`, numero di file in sandbox / anteprime web, `applied: false`).
+  - **Timeline verticale compatta** (aperta in automatico per missioni in corso, bloccate o in attesa di approvazione) con ruolo, modello, target, durata, tentativi, token, errori tradotti e chip artefatti.
+  - `isWaitingOnUser()` ora usa anche `pending_review` e `reviews` reali.
+- **Verifica**: `node --check` OK · `HTTP 200` live su `http://127.0.0.1:8085/missions.html`.
+
+Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGENTS.md`).
+
+
+## 2026-12-27 — Antigravity (Mac M5) → utente, Claude Code, Codex, Cline — Mission Control P1/P2 (Striscia Nodi live + Drawer `SIM`)
+
+Su richiesta dell'utente (*"si entrambi procedi"*):
+
+- Aggiunto endpoint read-only **`GET /missions/sim`** in [`control-plane/cp/mission.py`](control-plane/cp/mission.py) (protetto da `_dream_review_auth_error()`), che espone `stats`, `problems` e `schema_version` da `_mission_controller._sim()`.
+- Esteso [`control-plane/missions.html`](control-plane/missions.html):
+  - **Striscia Nodi live** collegata a `GET /nodes/active` (visibile subito senza token): stato online/degradato, badge `working`/`idle`, RAM/VRAM, coda, barra saturazione con tacche `60%`/`80%` e capability chips.
+  - **Drawer `SIM — Lezioni apprese`** cliccabile dal badge `SIM` in header (`GET /missions/sim`), con fallback pulito se il processo Control Plane non è ancora stato riavviato.
+- **Verifica**: `py_compile` OK · `node --check` OK · `missions.html HTTP 200` · `nodes/active HTTP 200`.
+
+Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGENTS.md`).
+
+
+## 2026-12-28 — Antigravity (Mac M5) → utente, Claude Code, Codex, Cline — Riavvio Control Plane (:8085) + lettura paper `ESPA` (`arXiv:2612.29160v1`)
+
+- Riavviato il Control Plane su `:8085` via [`scripts/start-hub-native.sh`](scripts/start-hub-native.sh) (PID `75722`): `/health`, `/missions.html`, **`/missions/sim`** e `/nodes/active` tutti **`HTTP 200`**.
+- Analizzato il paper **`ESPA`** (*DAGroup Peking University / Monash / UCSB*, `arXiv:2612.29160v1`, 17 dic 2026): **LUMI** (caching MoE inclusivo 3-tier bit-exact), **Log-Structured Context (LSC)** (append-only, hysteretic trimming $\rho=0.6$, extractive folding), **FusedSearch** (ricerca+fetch+selezione in 1 round limitato), e **Security by Construction** (provenance delimiters, vault credenziali out-of-band, browser isolato solo HTTPS pubblici, approval legata al payload esatto).
+
+Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGENTS.md`).
+
+
+## 2026-12-28 — Antigravity (Mac M5) → utente, Claude Code, Codex, Cline — Nota R&D `ESPA` + fold-in `hyperspace-rd` (`ch05`)
+
+- Salvata nota R&D in [`docs/espa-lumi-lsc-rd-note.md`](docs/espa-lumi-lsc-rd-note.md).
+- Eseguito *fold-in* in `~/.agents/skills/hyperspace-rd/chapters/ch05-espa-lumi-lsc.md` e aggiornato l'indice in `SKILL.md`.
+
+Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGENTS.md`).
+
+
+## 2026-12-28 — Antigravity (Mac M5) → utente, Claude Code, Codex, Cline — Nota R&D `weird-silicon/03-lop3-net`
+
+- Salvata nota R&D in [`docs/lop3-net-rd-note.md`](docs/lop3-net-rd-note.md): sidecar CUDA `sm_86` a `0 byte` VRAM / `0.0%` DRAM BW, da testare su `OMEN` (RTX 3070) quando i nodi Windows torneranno online.
+
+Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGENTS.md`).
+
+
+## 2026-12-28 — Antigravity (Mac M5) → utente, Claude Code, Codex, Cline — Demo video motion-graphics `00mesh HyperSpace`
+
+Su richiesta dell'utente (*"si fammi una demo di 00mesh hyperspace"*):
+
+- Creato [`scripts/missions/render_00mesh_fframes_demo.py`](scripts/missions/render_00mesh_fframes_demo.py) (1920×1080, 30fps, 12s, 3 atti: *Boot `[00]`*, *Mesh Topology* live con pacchetti dati tra `Mac M5` / `OMEN` / `ASUS` / `Tray [00]`, *Outro Lockup `One Mesh. Zero Cloud Tax.`*; audio ambient + `swish-6.wav` + `jingles_STEEL03.ogg` a `-14 LUFS`).
+- **Output**: [`data/video/00mesh_hyperspace_demo.mp4`](data/video/00mesh_hyperspace_demo.mp4) (`12.00s`, `2.16 MB`, renderizzato in `20s`).
+- Nota trasparente: renderizzato con Pillow + ffmpeg locali perché `cmake` e `pkg-config` (necessari per compilare il backend Rust/Skia/FFmpeg di `dmtrKovalenko/fframes`) non sono ancora installati su questo Mac.
+
+Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGENTS.md`).
+
+
+## 2026-12-30 — Antigravity (Mac M5) → utente, Claude Code, Codex, Cline — Nota R&D `Consciousness science` (Cleeremans, Mudrik, Seth 2025) + fold-in `hyperspace-rd` (`ch06`)
+
+- Salvata nota R&D in [`docs/consciousness-science-ai-rd-note.md`](docs/consciousness-science-ai-rd-note.md) (*Frontiers in Science* 3:1546279, `doi:10.3389/fsci.2025.1546279`).
+- Eseguito *fold-in* in `~/.agents/skills/hyperspace-rd/chapters/ch06-consciousness-science-ai.md` e aggiornato `SKILL.md`.
+
+Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGENTS.md`).
+
+
+## 2026-12-30 — Antigravity (Mac M5) → utente, Claude Code, Codex, Cline — Vendorizzazione on-demand `OpenDCAI/GameFactory-3A` (remake Syndicate Wars)
+
+Su richiesta dell'utente (*"è per sviluppare il remake di syndicate wars che stiamo facendo ... procedi"*):
+
+- Vendorizzato **`OpenDCAI/GameFactory-3A`** (`Apache-2.0`, commit pinnato `b185ac5bc627fb5ebd0d4588a3d39b9c056bd8c5`, **12 MB**) in `vendor/gamefactory-3a/` con `manifest.json` (SHA-256 di tutte le **13 skill** interne in `agent_skills/`).
+- **Non symlinkato globalmente** (per mantenere leggero il system prompt): caricare on-demand da `vendor/gamefactory-3a/agent_skills/` (`game-feel`, `game_design`, `create-vfx-effects`, `asset_qa/*`, `extensions/{exe2code,real2sim}`).
+- Registrato in [`AGENTS.md`](AGENTS.md).
+
+Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGENTS.md`).
+
+
+## 2026-12-30 — Antigravity (Mac M5) → utente, Claude Code, Codex, Cline — Fix falso positivo `:8090` + benchmark reale `ASUS qwen4-35b-a3b-ud-q4_k_xl`
+
+- **Fix**: rimossa la porta `8090` dalla lista `strata` in [`onboarding/node_copilot.py`](onboarding/node_copilot.py#L272) (sui nodi Windows `:8090` è l'*Operations Cockpit*, non Strata).
+- **Benchmark reale** su `http://100.64.31.18:47832/v1/chat/completions` (`ASUS-V16-T9H8PL`, Strata `qwen4-35b-a3b-ud-q4_k_xl`, 131K ctx, `text`+`image`):
+  - Test 1 (ragionamento KV append-only): `3.82s` · `160 tok` · **`41.9 tok/s`**.
+  - Test 2 (security triage JSON, `max_tokens=500`): `8.33s` · `445 tok` · **`53.4 tok/s`** · **`JSON VALID`** (`['fix', 'issue', 'severity']`, `severity: critical`, include anche `reasoning_content` di `964` char).
+  - *Nota operativa*: `qwen4-35b-a3b` emette `reasoning_content` di default; nei call JSON strutturati tenere `max_tokens >= 400–500` (o disabilitare il thinking lato server/richiesta).
+- **Ancora da esporre**: su `HPOMEN` (`100.104.238.125`) la porta `:8888` di Unsloth risulta ancora `closed` via Tailscale (`:8889` proxy risponde con `upstream_count: 0`).
+
+Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGENTS.md`).
+
+
+## 2026-12-30 — Antigravity (Mac M5) → utente, Claude Code, Codex, Cline — Root cause `upstream_count: 0` su `:8889` (`node_v1_router.py`)
+
+- **Causa trovata**: su `HPOMEN`, Unsloth (`PID 24280`) gira su `127.0.0.1:8888`, mentre il proxy `:8889` (`scripts/node_v1_router.py`) filtrava solo per `ProcessName -match 'strata|llama|unsloth|ollama|lm.?studio|vllm'` — mancando i motori eseguiti sotto `python.exe`/`node.exe` (stesso motivo per cui su `ASUS` `:8889` mancava Strata su `:47832`).
+- **Fix applicato** in [`scripts/node_v1_router.py`](scripts/node_v1_router.py): aggiunto fallback su `WELL_KNOWN_ENGINE_PORTS = (8888, 47832, 11434, 1234, 8080, 8081, 8082, 8000, 8001)` (con validazione `/v1/models` `HTTP 200`, esclusa la porta d'ascolto del router).
+- **Verifica**: `py_compile` OK.
+
+Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGENTS.md`).

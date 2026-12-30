@@ -1,0 +1,613 @@
+{
+  "skeleton": {
+    "name": "synthetic_turning_biped",
+    "names": [
+      "pelvis",
+      "spine",
+      "chest",
+      "neck",
+      "head",
+      "shoulder_a",
+      "elbow_a",
+      "wrist_a",
+      "shoulder_b",
+      "elbow_b",
+      "wrist_b",
+      "hip_a",
+      "knee_a",
+      "ankle_a",
+      "toe_a",
+      "hip_b",
+      "knee_b",
+      "ankle_b",
+      "toe_b"
+    ],
+    "parents": [
+      -1,
+      0,
+      1,
+      2,
+      3,
+      2,
+      5,
+      6,
+      2,
+      8,
+      9,
+      0,
+      11,
+      12,
+      13,
+      0,
+      15,
+      16,
+      17
+    ],
+    "rest": [
+      [
+        0,
+        1,
+        0
+      ],
+      [
+        0,
+        1.25,
+        0
+      ],
+      [
+        0,
+        1.5,
+        0
+      ],
+      [
+        0,
+        1.65,
+        0
+      ],
+      [
+        0,
+        1.85,
+        0
+      ],
+      [
+        0.22,
+        1.5,
+        0
+      ],
+      [
+        0.52,
+        1.45,
+        0
+      ],
+      [
+        0.82,
+        1.4,
+        0
+      ],
+      [
+        -0.22,
+        1.5,
+        0
+      ],
+      [
+        -0.52,
+        1.45,
+        0
+      ],
+      [
+        -0.82,
+        1.4,
+        0
+      ],
+      [
+        0.16,
+        0.95,
+        0
+      ],
+      [
+        0.16,
+        0.5,
+        0.08
+      ],
+      [
+        0.16,
+        0.1,
+        0
+      ],
+      [
+        0.16,
+        0.04,
+        0.13
+      ],
+      [
+        -0.16,
+        0.95,
+        0
+      ],
+      [
+        -0.16,
+        0.5,
+        0.08
+      ],
+      [
+        -0.16,
+        0.1,
+        0
+      ],
+      [
+        -0.16,
+        0.04,
+        0.13
+      ]
+    ]
+  },
+  "rhythm": {
+    "duration": 2.6,
+    "fps": 60,
+    "events": {
+      "begin": 0,
+      "anticipation": 0.21,
+      "release_left": 0.265,
+      "release_right": 0.34,
+      "apex": 0.49535714285714283,
+      "slash_start": 0.53,
+      "slash_end": 0.61,
+      "land_left": 0.66,
+      "land_right": 0.735,
+      "absorb": 0.76,
+      "recover": 0.86,
+      "finish": 1
+    }
+  },
+  "style": {
+    "turn_degrees": 0,
+    "travel_ratio": 0,
+    "jump_ratio": 0,
+    "crouch_ratio": 0,
+    "arm_reach": 0.5,
+    "arm_clearance": 0.1
+  },
+  "program": {
+    "action": "turn_jump_chop",
+    "forward": [
+      0,
+      0,
+      1
+    ],
+    "root": {
+      "operator": "curves",
+      "params": {
+        "x": {
+          "keys": [
+            "begin",
+            "anticipation",
+            "release_right",
+            "slash_start",
+            "land_left",
+            "finish"
+          ],
+          "values": [
+            0.0,
+            -0.040463,
+            -0.057805,
+            0.0,
+            0.02081,
+            0.0
+          ]
+        },
+        "y": {
+          "keys": [
+            "begin",
+            "anticipation",
+            "release_right",
+            "apex",
+            "land_left",
+            "absorb",
+            "recover",
+            "finish"
+          ],
+          "values": [
+            0.0,
+            -0.254342,
+            -0.040463,
+            0.569924,
+            -0.11561,
+            -0.254342,
+            -0.057805,
+            0.0
+          ],
+          "slopes": [
+            0.0,
+            0.0,
+            7.857865,
+            0.0,
+            -8.32753,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "z": {
+          "keys": [
+            "begin",
+            "anticipation",
+            "land_left",
+            "finish"
+          ],
+          "values": [
+            0.0,
+            0.0,
+            -0.751465,
+            -0.751465
+          ],
+          "interp": "smooth"
+        },
+        "yaw": {
+          "keys": [
+            "begin",
+            "anticipation",
+            "release_right",
+            "slash_end",
+            "land_left",
+            "finish"
+          ],
+          "values": [
+            0.0,
+            -12.0,
+            14.4,
+            172.8,
+            180.0,
+            180.0
+          ]
+        }
+      }
+    },
+    "parts": {
+      "body": {
+        "category": "trunk",
+        "joints": [
+          "pelvis",
+          "spine",
+          "chest"
+        ],
+        "operator": "rest",
+        "params": {}
+      },
+      "look": {
+        "category": "head",
+        "joints": [
+          "neck",
+          "head"
+        ],
+        "operator": "rest",
+        "params": {}
+      },
+      "guard": {
+        "category": "upper_limb",
+        "side": "L",
+        "joints": [
+          "shoulder_a",
+          "elbow_a",
+          "wrist_a"
+        ],
+        "operator": "arm_arc",
+        "params": {
+          "angle": {
+            "keys": [
+              "begin",
+              "anticipation",
+              "release_right",
+              "slash_start",
+              "slash_end",
+              "land_right",
+              "recover",
+              "finish"
+            ],
+            "values": [
+              125.0,
+              145.0,
+              150.0,
+              145.0,
+              125.0,
+              120.0,
+              110.0,
+              125.0
+            ]
+          },
+          "radius": {
+            "keys": [
+              "begin",
+              "anticipation",
+              "release_right",
+              "slash_start",
+              "slash_end",
+              "land_right",
+              "recover",
+              "finish"
+            ],
+            "values": [
+              0.6,
+              0.68,
+              0.77,
+              0.82,
+              0.72,
+              0.62,
+              0.59,
+              0.6
+            ]
+          },
+          "lateral": {
+            "keys": [
+              "begin",
+              "anticipation",
+              "release_right",
+              "slash_start",
+              "slash_end",
+              "land_right",
+              "recover",
+              "finish"
+            ],
+            "values": [
+              0.27,
+              0.36,
+              0.43,
+              0.49,
+              0.43,
+              0.32,
+              0.27,
+              0.27
+            ]
+          },
+          "preferred_swivel_degrees": 15,
+          "limits": {
+            "shoulder_flexion": [
+              -20,
+              165
+            ],
+            "shoulder_abduction": [
+              3,
+              80
+            ],
+            "shoulder_swivel": [
+              -40,
+              45
+            ],
+            "elbow_flexion": [
+              8,
+              145
+            ],
+            "target_back_ratio": 0.08,
+            "regularization": 0.005,
+            "max_nfev": 100
+          }
+        }
+      },
+      "strike": {
+        "category": "upper_limb",
+        "side": "R",
+        "joints": [
+          "shoulder_b",
+          "elbow_b",
+          "wrist_b"
+        ],
+        "operator": "arm_arc",
+        "params": {
+          "angle": {
+            "keys": [
+              "begin",
+              "anticipation",
+              "release_right",
+              "slash_start",
+              "slash_end",
+              "land_right",
+              "recover",
+              "finish"
+            ],
+            "values": [
+              132.0,
+              150.0,
+              60.0,
+              5.0,
+              132.0,
+              148.0,
+              135.0,
+              132.0
+            ]
+          },
+          "radius": {
+            "keys": [
+              "begin",
+              "anticipation",
+              "release_right",
+              "slash_start",
+              "slash_end",
+              "land_right",
+              "recover",
+              "finish"
+            ],
+            "values": [
+              0.66,
+              0.6,
+              0.72,
+              0.78,
+              0.9,
+              0.72,
+              0.62,
+              0.64
+            ]
+          },
+          "lateral": {
+            "keys": [
+              "begin",
+              "anticipation",
+              "release_right",
+              "slash_start",
+              "slash_end",
+              "land_right",
+              "recover",
+              "finish"
+            ],
+            "values": [
+              0.25,
+              0.3,
+              0.33,
+              0.32,
+              0.3,
+              0.28,
+              0.23,
+              0.22
+            ]
+          },
+          "preferred_swivel_degrees": 5,
+          "limits": {
+            "shoulder_flexion": [
+              -20,
+              165
+            ],
+            "shoulder_abduction": [
+              3,
+              80
+            ],
+            "shoulder_swivel": [
+              -40,
+              45
+            ],
+            "elbow_flexion": [
+              8,
+              145
+            ],
+            "target_back_ratio": 0.08,
+            "regularization": 0.005,
+            "max_nfev": 100
+          }
+        }
+      },
+      "step_a": {
+        "category": "lower_limb",
+        "side": "L",
+        "joints": [
+          "hip_a",
+          "knee_a",
+          "ankle_a",
+          "toe_a"
+        ],
+        "operator": "effector",
+        "params": {
+          "pole": "rest",
+          "flexion": [
+            -10,
+            150
+          ],
+          "lift": 0.35,
+          "plants": [
+            {
+              "start": "begin",
+              "end": "release_left",
+              "anchor": "start"
+            },
+            {
+              "start": "land_left",
+              "end": "finish",
+              "anchor": "start"
+            }
+          ],
+          "keys": [
+            {
+              "t": 0.34,
+              "frame": "body",
+              "offset": [
+                0,
+                0.125,
+                0
+              ]
+            },
+            {
+              "t": 0.46,
+              "frame": "body",
+              "offset": [
+                0,
+                0.25,
+                0.05
+              ]
+            },
+            {
+              "t": 0.6,
+              "frame": "body",
+              "offset": [
+                0,
+                0.125,
+                0
+              ]
+            }
+          ]
+        }
+      },
+      "step_b": {
+        "category": "lower_limb",
+        "side": "R",
+        "joints": [
+          "hip_b",
+          "knee_b",
+          "ankle_b",
+          "toe_b"
+        ],
+        "operator": "effector",
+        "params": {
+          "pole": "rest",
+          "flexion": [
+            -10,
+            150
+          ],
+          "lift": 0.35,
+          "plants": [
+            {
+              "start": "begin",
+              "end": "release_right",
+              "anchor": "start"
+            },
+            {
+              "start": "land_right",
+              "end": "finish",
+              "anchor": "start"
+            }
+          ],
+          "keys": [
+            {
+              "t": 0.42,
+              "frame": "body",
+              "offset": [
+                0,
+                0.125,
+                0
+              ]
+            },
+            {
+              "t": 0.54,
+              "frame": "body",
+              "offset": [
+                0,
+                0.25,
+                0.05
+              ]
+            },
+            {
+              "t": 0.68,
+              "frame": "body",
+              "offset": [
+                0,
+                0.125,
+                0
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "refine": {
+      "iterations": 0,
+      "foot_margin_ratio": 0,
+      "residual_weight": 1,
+      "ground_weight": 5
+    }
+  }
+}

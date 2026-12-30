@@ -985,6 +985,26 @@ def missions_status():
     return jsonify(payload)
 
 
+@_bp.route('/missions/sim')
+def missions_sim():
+    """Restituisce in sola lettura lo snapshot di Self-Improvement Memory (SIM)."""
+    auth_error = _dream_review_auth_error()
+    if auth_error:
+        return auth_error
+    if not _mission_enabled():
+        return jsonify({"enabled": False, "error": "mission control is not initialized"}), 503
+    sim = _mission_controller._sim() if hasattr(_mission_controller, "_sim") else None
+    if sim is None:
+        return jsonify({"ok": True, "stats": {}, "problems": []})
+    raw = sim.to_dict() if hasattr(sim, "to_dict") else {}
+    return jsonify({
+        "ok": True,
+        "stats": sim.stats() if hasattr(sim, "stats") else {},
+        "problems": raw.get("problems", []),
+        "schema_version": raw.get("schema_version", 1),
+    })
+
+
 @_bp.route('/missions', methods=['GET', 'POST'])
 def missions_collection():
     auth_error = _dream_review_auth_error()

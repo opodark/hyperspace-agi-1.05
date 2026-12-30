@@ -269,7 +269,7 @@ def probe_runtimes(*, scan_ports: bool = True) -> Dict[str, Any]:
         ("ollama", [11434]),
         ("lm_studio", [1234]),
         ("unsloth_studio", [8888, 8889]),
-        ("strata", [47832, 8081, 8082, 8090]),
+        ("strata", [47832, 8081, 8082]),
         ("vllm", [8000, 8001]),
         ("ace_music", [23765, 23766, 8001]),
         ("comfyui", [8188]),

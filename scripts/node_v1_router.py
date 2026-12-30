@@ -38,6 +38,10 @@ ENGINE_PATTERNS = re.compile(
     re.IGNORECASE,
 )
 
+WELL_KNOWN_ENGINE_PORTS: Tuple[int, ...] = (
+    8888, 47832, 11434, 1234, 8080, 8081, 8082, 8000, 8001,
+)
+
 
 def _mask_key(key: str) -> str:
     if not key:
@@ -157,7 +161,15 @@ class RouterState:
         candidates: Optional[List[Dict[str, Any]]] = None,
         probe_fn=None,
     ) -> List[Dict[str, Any]]:
-        cands = candidates if candidates is not None else _scan_engine_ports()
+        cands = list(candidates) if candidates is not None else list(_scan_engine_ports())
+        if candidates is None:
+            # Fallback: probe well-known local OpenAI-compatible ports even when the
+            # engine runs under a generic interpreter name (e.g. python.exe / node.exe).
+            seen_ports = {int(c.get("port") or 0) for c in cands}
+            for wk_port in WELL_KNOWN_ENGINE_PORTS:
+                if wk_port == self.listen_port or wk_port in seen_ports:
+                    continue
+                cands.append({"process": f"well-known:{wk_port}", "port": wk_port, "addr": f"127.0.0.1:{wk_port}"})
         discovered: List[Dict[str, Any]] = []
         for c in cands:
             port = int(c["port"])

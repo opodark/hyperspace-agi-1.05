@@ -1,0 +1,38 @@
+{
+  "name": "gemini-skills",
+  "repo": "https://github.com/google-gemini/gemini-skills",
+  "license": "Apache-2.0",
+  "commit": "f4f25e3c8b55af599231b0a00f97dfd56d031cb2",
+  "skills": [
+    {
+      "name": "gemini-api-cli",
+      "path": "skills/gemini-api-cli/SKILL.md",
+      "sha256": "067cf24da6d26734cf5b2703405e6ce6b1b43201904209728a073601e3baf228"
+    },
+    {
+      "name": "gemini-api-dev",
+      "path": "skills/gemini-api-dev/SKILL.md",
+      "sha256": "dac665258f98635752cef4146352966d397772b62514c577802991cd33954cd6"
+    },
+    {
+      "name": "gemini-embeddings-rag",
+      "path": "skills/gemini-embeddings-rag/SKILL.md",
+      "sha256": "298d7b9de2385b52b868932daa9b461ed6eca343adbb1639b8bcb8599d382002"
+    },
+    {
+      "name": "gemini-live-api-dev",
+      "path": "skills/gemini-live-api-dev/SKILL.md",
+      "sha256": "4f5d360ba04ca219f666d0d97f95ef3878048a60ecca4e4d7b7ea8192f478950"
+    },
+    {
+      "name": "gemini-omni-flash-api",
+      "path": "skills/gemini-omni-flash-api/SKILL.md",
+      "sha256": "17cb9a31b39125400126e2771269eda84bb7389419ea712f2d38fea93e7dabdd"
+    },
+    {
+      "name": "genie-4-live-world",
+      "path": "skills/genie-4-live-world/SKILL.md",
+      "sha256": "6c382bb2c51a981c642425de00f653df7353d06cb714b3602d1939ff8231db11"
+    }
+  ]
+}

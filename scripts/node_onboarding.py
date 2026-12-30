@@ -242,6 +242,17 @@ EXTRA_MODULES: Dict[str, Dict[str, Any]] = {
         },
         "note": "Utile per Audio/Radio/Video Studio (vocal chop, beatbox articolatorio, FX sci-fi, export clip 9:16).",
     },
+    "stickman-video-director": {
+        "label": "Stickman Video Director — Video animati 2D/whiteboard locali (doorlessai/stickman-video-director, MIT)",
+        "status": "disponibile (opzionale, ~804 MB di asset audio/SFX esclusi da git)",
+        "requires": "Python 3.10+, Node.js, ffmpeg",
+        "env": {"STICKMAN_VIDEO_ENABLED": "false"},
+        "install": {
+            "posix": "npx skills add doorlessai/stickman-video-director --skill directing-stickman-videos",
+            "windows": "npx skills add doorlessai/stickman-video-director --skill directing-stickman-videos",
+        },
+        "note": "20 stili (B3 Retro CRT, B7 Pixel Theater e B9 Whiteboard a costo $0 API) + 890+ cue audio bundled per Shorts/TikTok/YouTube.",
+    },
 }
 
 # Pacchetti: cosa farai con il nodo -> quali moduli. È la mini-guida alla scelta.
