@@ -15626,3 +15626,29 @@ Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGE
 - **`shared/web_search.py` + `control-plane/cp/tool.py`**: aggiunti `FUSED_SEARCH_MAX_CHARS = 900`, `fuse_passages()` e `wrap_untrusted_source()` (ESPA §3.4); integrati in `_tool_web_search` dietro flag opt-in `fused=True`.
 - **Docs**: aggiornata tabella decisionale in `docs/hyperspace-rd-digest-2026-12.md`.
 - **Prossimo passo**: appena l'utente carica la passphrase SSH nel keychain macOS, lanciare la compilazione `nvcc -O3 -arch=sm_86 --ptxas-options=-v` e il censimento `cuobjdump -sass` di `03-lop3-net` su `HPOMEN`.
+
+
+## 2026-12-30 — Antigravity (4 Wave autonome 3-nodi: `03-lop3-net` SASS+coex, `ESPA LSC`, `mesh_cluster_ctl.py` + Forge draft, `ASUS × HPOMEN` Adversarial Collab)
+
+Nessun commit e nessun push eseguiti (Regola 3 `AGENTS.md`). Tutti gli artifact e test sono pronti su disco per revisione.
+
+- **Wave 1 — `03-lop3-net` su `HPOMEN` RTX 3070 (`sm_86`, CUDA `12.8`)**:
+  - Patchata cross-platform `lop3_net/compiler.py` (MSVC `vcvars64.bat` via temp `.bat`, `LOP3_EXPORT` `__declspec(dllexport)`, `.dll` + `os.add_dll_directory`, no `-fPIC`).
+  - SASS: **`7.312` istruzioni** (`114.25 KiB / 128 KiB` L1 I-cache, `fits_l1=True`), **`6.494` `LOP3.LUT` (`88.81%`)**, **`weight_ldg=0`**, **`0 B` VRAM pesi**.
+  - Bit-exact: **`100.000/100.000` voti**, **`10.000/10.000` predizioni**, accuratezza **`85.19%`**.
+  - Velocità standalone: **`22.27 µs / 10k` (`449.04 M inf/s`)**.
+  - Co-esecuzione live con `gemma-4-26B-A4B`: **`25.98 → 21.02 tok/s` (`80.91%` mantenuto)** con **`6.810.000.000` inferenze sidecar**.
+  - Report: [`data/research/lop3_omen_sm86/report.json`](data/research/lop3_omen_sm86/report.json) · Nota: [`docs/lop3-net-rd-note.md`](docs/lop3-net-rd-note.md).
+- **Wave 2 — `ESPA Log-Structured Context` (`rho=0.6`)**:
+  - Nuovi file: [`shared/log_structured_context.py`](shared/log_structured_context.py), [`tests/test_log_structured_context.py`](tests/test_log_structured_context.py), [`scripts/missions/exp_espa_lsc_hysteretic_asus.py`](scripts/missions/exp_espa_lsc_hysteretic_asus.py).
+  - Benchmark 8 turni live su `ASUS qwen4-35b-a3b` (budget `3.600` tok): `SLIDING_WINDOW_RAW` `4` trim / `18.772` prompt tok / recall `2/5` vs **`ESPA_LSC_RHO_06`** **`0` trim (`prefix_stability=1.00`) / `9.414` prompt tok (`−49.9%`) / recall `5/5` (`100%`)**.
+  - Report: [`data/research/espa_lsc_asus/report.json`](data/research/espa_lsc_asus/report.json) · Nota: [`docs/espa-lumi-lsc-rd-note.md`](docs/espa-lumi-lsc-rd-note.md).
+- **Wave 3 — Diagnostica cluster 3-nodi CLI + Forge Draft (Regola 6)**:
+  - Nuovi file: [`scripts/diagnostics/mesh_cluster_ctl.py`](scripts/diagnostics/mesh_cluster_ctl.py), [`tests/test_mesh_cluster_ctl.py`](tests/test_mesh_cluster_ctl.py), [`docs/mesh-ssh-cluster-ops.md`](docs/mesh-ssh-cluster-ops.md).
+  - Snapshot live: [`data/research/mesh_cluster_status_2026-12-30.json`](data/research/mesh_cluster_status_2026-12-30.json) (`mac-m5`, `hpomen`, `asus` tutti `OK` via HTTP + SSH ED25519).
+  - Skill Forge registrata come **draft inerte**: **`mesh-cluster-diagnostics-ccabd6`** (`status: "draft"`, `valid: true`).
+- **Wave 4 — Adversarial Collaboration `ASUS × HPOMEN` su `SIM_V2`**:
+  - Nuovo script: [`scripts/missions/exp_adversarial_collab_asus_omen.py`](scripts/missions/exp_adversarial_collab_asus_omen.py).
+  - Run `max_tokens=2600`: Round 1 (`ASUS` solo) **`18/18`** (`58.04s`, `2.282` tok); Round 2 (`HPOMEN` red-team critic) `3` edge-case URL/IPv6 + `4` `positive_invariants` → `SIM_V2`; Round 3 (`ASUS` + `SIM_V2`) **`18/18` (`38.23s`, `−34.1%` tempo; `1.738` tok, `−23.8%`)**.
+  - Report: [`data/research/adversarial_collab_asus_omen/report.json`](data/research/adversarial_collab_asus_omen/report.json) · Ledger: [`data/research/adversarial_collab_asus_omen/sim_v2_ledger.json`](data/research/adversarial_collab_asus_omen/sim_v2_ledger.json).
+- **Consolidamento**: aggiornati [`docs/hyperspace-rd-digest-2026-12.md`](docs/hyperspace-rd-digest-2026-12.md) e `~/.agents/skills/hyperspace-rd/cheatsheet.md`.

@@ -79,10 +79,39 @@ Confronto sugli stessi 3 documenti del repo:
 | Baseline (`search-then-fetch`) | `4` | `20.312` | `6.705` | `24.72s` | `1/5` (`0.6`) |
 | **`ESPA FusedSearch`** | **`1`** | **`3.140` (`−84.5%`)** | **`1.016` (`−84.8%`)** | **`14.12s` (`1.75×`)** | **`2/5` (`0.6`, `KVC2`)** |
 
-### C. Nota hardware sui modelli Windows
-- **`ASUS · qwen4-35b-a3b-ud-q4_k_xl`** (Strata, MoE, RTX 5060 8 GB): **`41.9–53.4 tok/s`** → motore principale consigliato per codice, JSON e audit.
+### C. Esperimento **`03-lop3-net`** su `HPOMEN · RTX 3070 (sm_86, CUDA 12.8)`
+Compilazione reale Windows (`MSVC BuildTools 2019` + `vcvars64.bat` + `nvcc` + `cuobjdump -sass` + `LOP3_EXPORT`):
+
+| Metrica | Valore reale misurato |
+|---|---|
+| Accuratezza `fashion_mnist` (180 epoche) | **`85.19%`** discrete (`+0.56%` vs `84.63%` autore) |
+| Istruzioni SASS `sm_86` | **`7.312`** (`114.25 KiB / 128.0 KiB` L1 I-cache → **`fits_l1=True`**) |
+| `LOP3.LUT` / `weight_ldg` / VRAM pesi | **`6.494` (`88.81%`)** · **`0`** · **`0 byte`** |
+| Verifica bit-exact (10.000 test) | **`100.000 / 100.000` voti** · **`10.000 / 10.000` predizioni** |
+| Velocità standalone (`10k` immagini) | **`22.27 µs`** (**`449.04 M inf/s`**) |
+| Co-esecuzione con `gemma-4-26B-A4B` | `25.98 → 21.02 tok/s` (**`80.91%` mantenuto**) · **`6,81 miliardi` inf sidecar** |
+
+### D. Esperimento **`ESPA Log-Structured Context` (`rho=0.6`)** su `ASUS · qwen4-35b-a3b`
+8 turni multi-documento con budget `3.600` token ([`shared/log_structured_context.py`](../shared/log_structured_context.py)):
+
+| Modalità | Trim events | `prefix_stability` | Prompt tokens | Latenza | Recall 5 fatti |
+|---|---:|---:|---:|---:|---:|
+| `SLIDING_WINDOW_RAW` | `4` | `0.50` | `18.772` | `32.13s` | `2/5` (`40%`) |
+| **`ESPA_LSC_RHO_06`** | **`0`** | **`1.00`** | **`9.414` (`−49.9%`)** | `34.38s` | **`5/5` (`100%`)** |
+
+### E. **Adversarial Collaboration** (`ASUS qwen4-35b-a3b` × `HPOMEN gemma-4-26B-A4B` + `SIM_V2`)
+Task `validate_tool_execution_envelope` (ESPA §3.5: SHA-256 digest, lease 2h, delimitatori ricorsivi, SSRF + IPv4-mapped IPv6), 18 test deterministici (`12` attacchi + `6` flussi legittimi):
+
+| Round | Score | Tempo | Output token | Nota |
+|---|---:|---:|---:|---|
+| Round 1 (`ASUS` solo, `max_tokens=2600`) | **`18/18` (`100%`)** | `58.04s` | `2.282` | 0 buchi, 0 regressioni *(a `1300` tok troncava → `SyntaxError`)* |
+| Round 2 (`HPOMEN` red-team critic) | — | `27.70s` | `621` | `3` edge-case URL/IPv6 + `4` `positive_invariants` → `SIM_V2` |
+| **Round 3 (`ASUS` + `SIM_V2`)** | **`18/18` (`100%`)** | **`38.23s` (`−34.1%`)** | **`1.738` (`−23.8%`)** | **Più rapido e compatto, 0 regressioni** |
+
+### F. Nota hardware sui modelli Windows
+- **`ASUS · qwen4-35b-a3b-ud-q4_k_xl`** (Strata, MoE, RTX 5060 8 GB): **`41.9–53.4 tok/s`** → motore principale consigliato per codice, JSON e audit (usare `max_tokens >= 2600` per moduli di sicurezza completi).
 - **`ASUS · glimmer-nvfp4`** (*Meta Muse-Glimmer 1.5 30B* denso): satura **`7.092 / 8.151 MiB` VRAM** con `n_ctx=131072` (timeout a 60s).
-- **`HPOMEN · unsloth/gemma-4-26B-A4B-it-GGUF`**: **`29.3–30.1 tok/s`** a caldo; su task codice/JSON usare **`chat_template_kwargs: {"enable_thinking": false}`** (`93s → 12s`).
+- **`HPOMEN · unsloth/gemma-4-26B-A4B-it-GGUF`**: **`25.98–30.1 tok/s`** a caldo; ottimo **revisore red-team indipendente** su GPU dedicata; su task codice/JSON usare **`chat_template_kwargs: {"enable_thinking": false}`** (`93s → 12s`).
 
 ---
 
@@ -92,7 +121,9 @@ Confronto sugli stessi 3 documenti del repo:
 |---|---|---|
 | **`SIM_V2` (negativi + positivi)** | Adottato come formato standard in `shared/sim_memory.py` (`SCHEMA_VERSION = 2`) | **Implementato** |
 | **`FusedSearch` + `[UNTRUSTED SOURCE]`** | Integrato in `shared/web_search.py` e `control-plane/cp/tool.py` (`fused=true`) | **Implementato** (`−84.8%` tok) |
+| **`ESPA LSC` (`rho=0.6`)** | Implementato in `shared/log_structured_context.py` + benchmark `ASUS` | **Implementato** (`−49.9%` tok, `5/5` recall) |
 | **`enable_thinking: false` automatico** | Attivo in `control-plane/cp/inferenza.py` (`think=False` / `reasoning_effort=none` / JSON) | **Implementato** (`7.6×` su `HPOMEN`) |
-| **`03-lop3-net` sidecar CUDA** | Training `85.19%` ok su `HPOMEN` (RTX 3070 `sm_86`); manca compilazione `nvcc`/`cuobjdump` | In attesa di `ssh-add` |
-| **Accesso CLI OpenSSH Mac ↔ Windows** | Chiave pubblica accettata da entrambi i nodi (`Server accepts key`); caricare passphrase su Mac | Quasi pronto |
+| **`03-lop3-net` sidecar CUDA** | Compilato `sm_86` su `HPOMEN`: `100k/100k` bit-exact, `449 M inf/s`, `80.91%` LLM retention | **Verificato su silicon reale** |
+| **Accesso CLI OpenSSH Mac ↔ Windows** | `scripts/diagnostics/mesh_cluster_ctl.py` + `docs/mesh-ssh-cluster-ops.md` + Forge draft `mesh-cluster-diagnostics-ccabd6` | **Operativo (sola lettura default)** |
+| **Adversarial Collaboration (`ASUS × HPOMEN`)** | Pipeline chiusa su `SIM_V2` (`scripts/missions/exp_adversarial_collab_asus_omen.py`) | **Verificato (`18/18`, `−34.1%` tempo)** |
 | **`SGF` / `zLLM`** | Tenere solo in osservazione (vincoli IP / QAT acerba) | Parcheggiato |

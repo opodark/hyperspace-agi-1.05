@@ -27,6 +27,15 @@
 - **Approval legata al payload esatto** + **receipt obbligatoria** prima di dichiarare successo.
 - **Browser isolato SSRF-safe**: solo HTTPS pubblici con DNS pinning (blocca `localhost` e LAN).
 
+## Implementazione & misura reale in HyperSpace (`ASUS · qwen4-35b-a3b`, 2026-12-30)
+
+- **Modulo locale**: [`shared/log_structured_context.py`](../shared/log_structured_context.py) (`LogStructuredContext`, `rho = 0.6`, `extractive_fold`, `prefix_digest` SHA-256).
+- **Test unitari**: [`tests/test_log_structured_context.py`](../tests/test_log_structured_context.py).
+- **Benchmark live 8 turni** ([`scripts/missions/exp_espa_lsc_hysteretic_asus.py`](../scripts/missions/exp_espa_lsc_hysteretic_asus.py), budget `3.600` token):
+  - `SLIDING_WINDOW_RAW`: `4` trim (`prefix_preserved = 0.50`) · `18.772` prompt tok · `32.13s` · recall **`2/5` (`40%`)**
+  - **`ESPA_LSC_RHO_06`**: **`0` trim (`prefix_preserved = 1.00`)** · `7` fold estrattivi · **`9.414` prompt tok (`−49.9%`)** · `34.38s` · recall **`5/5` (`100%`)**
+- **Report**: [`data/research/espa_lsc_asus/report.json`](../data/research/espa_lsc_asus/report.json).
+
 ## Limiti da ricordare
 
 - *"1.6T su laptop"* richiede **192 GB RAM host + NVMe Gen5** (`1.22–2.07 tok/s` lossless).
