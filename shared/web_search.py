@@ -199,3 +199,46 @@ def pertinenti(testi, query: str) -> bool:
     return bool(filtra(testi, query))
 
 
+FUSED_SEARCH_MAX_CHARS = 900
+
+
+def fuse_passages(text: str, query: str, *, max_chars: int = FUSED_SEARCH_MAX_CHARS) -> str:
+    """ESPA §3.4: seleziona lessicalmente i paragrafi più rilevanti per `query`,
+    limitati a `max_chars` (default 900 char/pagina)."""
+    raw = str(text or "").strip()
+    if not raw or max_chars <= 0:
+        return ""
+    if len(raw) <= max_chars:
+        return raw
+    q_terms = {w.lower() for w in re.findall(r"[a-zA-Z0-9_]+", str(query or "")) if len(w) > 2}
+    paragraphs = [p.strip() for p in re.split(r"\n\s*\n", raw) if len(p.strip()) > 20]
+    if not paragraphs:
+        return raw[:max_chars]
+    scored = []
+    for idx, p in enumerate(paragraphs):
+        words = set(re.findall(r"[a-zA-Z0-9_]+", p.lower()))
+        overlap = len(q_terms & words)
+        has_num = 1 if re.search(r"\d", p) else 0
+        scored.append((overlap * 2 + has_num, -idx, idx, p))
+    scored.sort(reverse=True)
+    picked_idx: list[int] = []
+    used = 0
+    for _sc, _nidx, idx, p in scored:
+        if used + len(p) + 2 > max_chars and picked_idx:
+            continue
+        picked_idx.append(idx)
+        used += len(p) + 2
+        if used >= max_chars:
+            break
+    picked_idx.sort()
+    excerpt = "\n\n".join(paragraphs[i] for i in picked_idx)
+    return excerpt[:max_chars]
+
+
+def wrap_untrusted_source(source: str, content: str) -> str:
+    """Delimitatore di provenienza ESPA per dati esterni non fidati."""
+    label = str(source or "web").replace("\n", " ").strip()[:120]
+    body = str(content or "").strip()
+    return f"[UNTRUSTED SOURCE: {label}]\n{body}\n[/UNTRUSTED SOURCE]"
+
+

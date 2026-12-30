@@ -258,3 +258,43 @@ def test_import_harness2_library_and_idempotency(tmp_path: Path):
     assert second == []
     assert len(sim.problems[0].attempts) == 1
 
+
+def test_sim_v2_positive_invariants_and_v1_compat(tmp_path: Path):
+    sim = SelfImprovementMemory()
+    _entry, att = sim.record_attempt(
+        root_cause="ssrf validation gap",
+        round_num=1,
+        sample="s1",
+        accepted=True,
+        what="Reject http and CGNAT 100.64.0.0/10",
+        files=["url_guard.py"],
+        predicted=["reject_http", "reject_cgnat"],
+        observed_outcomes={"reject_http": True, "reject_cgnat": True},
+        passed=15,
+        total=15,
+        domain="security",
+        benchmark="ssrf-15",
+        policy="qwen4-35b-a3b",
+        positive_invariants=[
+            "Allow public https URLs on port 443 and 8443",
+            "Allow valid IPv4/IPv6 public addresses",
+        ],
+    )
+    assert att.positive_invariants == [
+        "Allow public https URLs on port 443 and 8443",
+        "Allow valid IPv4/IPv6 public addresses",
+    ]
+    dest = tmp_path / "sim_v2.json"
+    sim.save(dest)
+    loaded = SelfImprovementMemory.load(dest)
+    assert loaded.problems[0].attempts[0].positive_invariants == att.positive_invariants
+    rendered = loaded.render_for_prompt()
+    assert "preserve: Allow public https URLs on port 443 and 8443" in rendered
+
+    # Retrocompatibilità: carica un payload v1 senza positive_invariants
+    v1_data = loaded.to_dict()
+    v1_data["schema_version"] = 1
+    v1_data["problems"][0]["attempts"][0].pop("positive_invariants", None)
+    v1_loaded = SelfImprovementMemory.from_dict(v1_data)
+    assert v1_loaded.problems[0].attempts[0].positive_invariants == []
+

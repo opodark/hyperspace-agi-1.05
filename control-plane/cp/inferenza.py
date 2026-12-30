@@ -121,11 +121,39 @@ def _direct_headers(endpoint: str = "") -> dict:
     return {}
 
 
-def _prepare_direct_payload(payload: dict) -> dict:
-    """Adatta il payload per inferenza diretta non-Ollama (es. Strata)."""
-    if not isinstance(payload, dict) or _direct_backend() != "strata":
+def _apply_thinking_defaults(payload: dict) -> dict:
+    """Imposta `chat_template_kwargs.enable_thinking = False` per chiamate
+    non-thinking (es. `think=False`, `reasoning_effort='none'` o output JSON
+    strutturato), preservando sempre una scelta esplicita del chiamante."""
+    if not isinstance(payload, dict):
+        return payload
+    rf = payload.get("response_format")
+    rf_type = rf.get("type", "") if isinstance(rf, dict) else ""
+    wants_no_think = (
+        payload.get("think") is False
+        or str(payload.get("reasoning_effort", "")).strip().lower() == "none"
+        or rf_type in {"json_object", "json_schema"}
+    )
+    if not wants_no_think:
+        return payload
+    kwargs = payload.get("chat_template_kwargs")
+    if isinstance(kwargs, dict) and "enable_thinking" in kwargs:
         return payload
     out = dict(payload)
+    merged = dict(kwargs) if isinstance(kwargs, dict) else {}
+    merged["enable_thinking"] = False
+    out["chat_template_kwargs"] = merged
+    return out
+
+
+def _prepare_direct_payload(payload: dict) -> dict:
+    """Adatta il payload per inferenza diretta non-Ollama (es. Strata)."""
+    if not isinstance(payload, dict):
+        return payload
+    out = _apply_thinking_defaults(payload)
+    if _direct_backend() != "strata":
+        return out
+    out = dict(out)
     if out.get("think") is False and "reasoning_effort" not in out:
         out["reasoning_effort"] = "none"
     return out
@@ -160,11 +188,12 @@ def _call_ollama_one(ollama_base: str, payload: dict, sign: bool = False, node_i
     track_bio = bool(sign and node_id)
     try:
         if sign:
-            body = json.dumps(payload, sort_keys=True).encode()
+            signed_payload = _apply_thinking_defaults(payload)
+            body = json.dumps(signed_payload, sort_keys=True).encode()
             headers = make_request_headers(_node_id, _pubkey, _chiave_privata, body)
             headers["Content-Type"] = "application/json"
             r = requests.post(f"{ollama_base}/v1/chat/completions", data=body, headers=headers,
-                              timeout=_inference_timeout(payload.get("model", "")))
+                              timeout=_inference_timeout(signed_payload.get("model", "")))
         else:
             direct_payload = _prepare_direct_payload(payload)
             direct_headers = _direct_headers(ollama_base)

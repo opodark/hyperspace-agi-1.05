@@ -15539,3 +15539,90 @@ Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGE
 - **Verifica**: `py_compile` OK.
 
 Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGENTS.md`).
+
+
+## 2026-12-30 — Antigravity (Mac M5) → utente, Claude Code, Codex, Cline — Benchmark live testa a testa `HPOMEN` vs `ASUS` via Node Router `:8889`
+
+- **Entrambi i router `:8889` live e agganciati** grazie al fix in `scripts/node_v1_router.py` (`a546cb0`):
+  - `HPOMEN` (`100.104.238.125:8889`): `upstream_count: 1` → `well-known:8888` (`unsloth/gemma-4-26B-A4B-it-GGUF`, `ollama/huihui_ai/qwen3.5-abliterated:9b`).
+  - `ASUS` (`100.64.31.18:8889`): `upstream_count: 1` → `well-known:47832` (`qwen4-35b-a3b-ud-q4_k_xl`).
+- **Risultati benchmark** (dal Mac M5 via Tailscale):
+  - **`HPOMEN · unsloth/gemma-4-26B-A4B-it-GGUF`** (via `:8889`):
+    - Test 1 (`max_tokens=160`): `16.54s` · `160 tok` · **`9.7 tok/s`** (cold + `reasoning_chars=632`).
+    - Test 2 (Security JSON, `max_tokens=500`): `15.75s` · `461 tok` · **`29.3 tok/s`** · **`json_valid=True`** (`severity: High`, `reasoning_chars=1360`).
+  - **`ASUS · qwen4-35b-a3b-ud-q4_k_xl`** (misurato su `:47832`):
+    - Test 1 (`max_tokens=160`): `3.82s` · `160 tok` · **`41.9 tok/s`**.
+    - Test 2 (Security JSON, `max_tokens=500`): `8.33s` · `445 tok` · **`53.4 tok/s`** · **`json_valid=True`** (`severity: critical`, `reasoning_chars=964`).
+    - Nota: sul secondo giro via `:8889`, `ASUS` ha risposto `HTTP 409 Conflict` (da controllare se Strata rifiuta header/richieste concorrenti o modello occupato).
+
+Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGENTS.md`).
+
+
+## 2026-12-30 — Antigravity (Mac M5) → utente, Claude Code, Codex, Cline — Risultati reali esperimento `CRSI / SIM` *cross-model* (`Mac M5` + `HPOMEN`)
+
+Script creato: [`scripts/missions/exp_crsi_cross_model_3nodes.py`](scripts/missions/exp_crsi_cross_model_3nodes.py) (`15` test SSRF deterministici, zero judge LLM).
+
+- **Source (`Mac M5 · qwen3.5:4b` cold)**: **`4/15` (`26.7%`)**, `42.25s`, `9.8 tok/s` (`gemma4:12b` thinking ON in timeout a `120s`).
+- **`ASUS · qwen4-35b-a3b`**: Strata `:47832` ha risposto `HTTP 409 {"error":"That model ID is not loaded"}` (`/v1/models` vuoto — da ricaricare in Strata).
+- **`HPOMEN · unsloth/gemma-4-26B-A4B-it-GGUF` (via `:8889`)**:
+  - Thinking ON (`max_tokens=1100`): `0/15` (`36.89s`, troncato in `reasoning_content`).
+  - Thinking ON (`max_tokens=2800`): `0/15` (`93.09s`, `9.758` char in `reasoning_content` → `SyntaxError`/`missing_function`).
+  - **`chat_template_kwargs: {"enable_thinking": false}` (`max_tokens=900`)**:
+    - **`NO_SIM`**: **`13/15` (`86.7%`)**, **`12.16s`**, `29.3 tok/s` — persi: `reject_http`, `reject_cgnat_tailscale`.
+    - **`WITH_SIM`**: **`12/15` (`80.0%`)**, `20.47s`, `29.7 tok/s` — **riparati `reject_http` e `reject_cgnat_tailscale`**, ma *regressione* sui 3 casi positivi (`public_https`, `public_ip_https`, `allow_public_https_port`).
+- **Lezioni concrete**:
+  1. Su **`HPOMEN` (`gemma-4-26B-A4B`)**, passare **`enable_thinking: false`** sui task di codice/JSON taglia la latenza da **`93s` a `12s` (`7.6×`)** ed evita troncamenti.
+  2. Le lezioni `SIM` devono includere **anche invarianti positivi** (*cosa continuare ad accettare*), non solo la lista dei blocchi, per evitare fix iper-restrittivi.
+
+Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGENTS.md`).
+
+
+## 2026-12-30 — Antigravity (Mac M5) → utente, Claude Code, Codex, Cline — Completato esperimento `CRSI / SIM` *cross-model* sui 3 nodi (`ASUS 15/15`, **`−29%` tempo/token**)
+
+Completata la tabella a 3 nodi dopo il reload di **`qwen4-35b-a3b-ud-q4_k_xl`** su `ASUS:47832` (`glimmer-nvfp4` scartato per saturazione VRAM `7092/8151 MiB` su RTX 5060 8 GB con `n_ctx=131072`):
+
+- **`ASUS · qwen4-35b-a3b-ud-q4_k_xl` (`enable_thinking: false`, `max_tokens=1100`)**:
+  - `NO_SIM`: **`13/15` (`86.7%`)** · `20.96s` · `842 tok` · `40.2 tok/s` — persi: `reject_http`, `allow_public_https_port`.
+  - **`WITH_SIM_V1`**: **`15/15` (`100.0%`)** · `17.74s` · `698 tok` · `39.4 tok/s` — **0 errori**.
+  - **`WITH_SIM_V2`** *(reject + invarianti positivi di non-regressione)*: **`15/15` (`100.0%`)** · **`14.96s` (`−29%`)** · **`595 tok` (`−29%`)** · `39.8 tok/s` — **0 errori**.
+- Report salvati in `data/research/crsi_cross_model_3nodes/{report,hpomen_report,asus_report}.json`.
+- Follow-up annotato: configurare **accesso CLI autenticato** ai nodi Windows (chiavi OpenSSH su `hpomen` / `asus-v16` oppure endpoint allowlisted con HITL).
+
+Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGENTS.md`).
+
+
+## 2026-12-30 — Antigravity (Mac M5) → utente, Claude Code, Codex, Cline — Esperimento reale **#2 `ESPA FusedSearch`** su `ASUS qwen4-35b-a3b` (**`−84.8%` prompt token, `1.75×` più veloce**)
+
+Script creato: [`scripts/missions/exp_espa_fused_search_asus.py`](scripts/missions/exp_espa_fused_search_asus.py) (stessi 3 doc reali del repo per entrambi i bracci).
+
+- **Baseline (`SEARCH_THEN_FETCH`, 4 round)**: `20.312` char · `6.705` prompt tok · `629` completion tok · **`24.72s`** · fatti `1/5` (`0.6`).
+- **`ESPA FusedSearch` (1 round, `≤900` char/pag + `[UNTRUSTED SOURCE]`)**: **`3.140` char (`−84.5%`)** · **`1.016` prompt tok (`−84.8%`)** · `450` completion tok · **`14.12s` (`1.75×` più veloce)** · fatti **`2/5`** (`0.6`, `KVC2`).
+- Risultato praticamente identico al paper (`−84%` caratteri, `1.82×` mediana). Report salvato in `data/research/espa_fused_search_asus/report.json`.
+
+Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGENTS.md`).
+
+
+## 2026-12-30 — Antigravity (Mac M5) → utente, Claude Code, Codex, Cline — Mini-paper riassuntivo R&D (`hyperspace-rd-digest-2026-12.md`)
+
+- Scritto [`docs/hyperspace-rd-digest-2026-12.md`](docs/hyperspace-rd-digest-2026-12.md): sintesi unica di `SIM/CRSI`, `Harness²`, `ESPA`, `03-lop3-net`, `SGF`/`zLLM`, `Consciousness Science` + **tutti i numeri reali misurati** su `Mac M5`, `HPOMEN` (`gemma-4-26B-A4B`) e `ASUS` (`qwen4-35b-a3b`).
+
+Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGENTS.md`).
+
+
+## 2026-12-30 — Antigravity (Mac M5) → utente, Claude Code, Codex, Cline — Risultato training **`03-lop3-net`** su `HPOMEN` RTX 3070 (`85.19%`, **`+0.56%`** vs autore)
+
+- Training `fashion_mnist` (180 epoche, `279.4s`) completato su `HPOMEN` (RTX 3070 `sm_86`, CUDA `12.8`, `torch 2.4.0+cu121`, in co-presenza con `gemma-4-26B-A4B`): **`soft=85.31%` · `discrete=85.19%` · `gap=+0.12%`** (sopra `84.63%` del README ufficiale).
+- `compiler.py:815` ha incontrato `WinError 2` (chiamata `subprocess` Windows); sorgente `.cu` già salvato in `runs\fashion_mnist_omen\compiled\`.
+- Aggiornato [`docs/lop3-net-rd-note.md`](docs/lop3-net-rd-note.md).
+
+Nessun commit né push senza autorizzazione esplicita dell'utente (Regola 3 `AGENTS.md`).
+
+
+## 2026-12-30 — Antigravity (`SIM_V2`, `enable_thinking: false`, `ESPA FusedSearch`, verifica SSH)
+
+- **SSH Mac ↔ Windows**: entrambi i nodi (`HPOMEN` `100.104.238.125`, `ASUS` `100.64.31.18`) ora **accettano** la chiave pubblica ED25519 del Mac M5 (`Server accepts key` in `ssh -v`). Il login non interattivo è ancora bloccato solo lato Mac perché `~/.ssh/id_ed25519` ha una passphrase non caricata in `ssh-agent` (`ssh-add --apple-use-keychain ~/.ssh/id_ed25519`).
+- **`shared/sim_memory.py` (`SIM_V2`, `SCHEMA_VERSION = 2`)**: aggiunto campo opzionale `positive_invariants: List[str]` su `AttemptRecord`, `record_attempt()`, `digest_source` e `render_for_prompt()` (`preserve: ...`), mantenendo piena retrocompatibilità in lettura con file `v1`. Nuovo test `test_sim_v2_positive_invariants_and_v1_compat` in `tests/test_sim_memory.py`.
+- **`control-plane/cp/inferenza.py`**: introdotto helper `_apply_thinking_defaults(payload)` applicato sia ai nodi mesh firmati (`sign=True`) sia alle chiamate dirette (`sign=False`): imposta `chat_template_kwargs.enable_thinking = False` per `think=False`, `reasoning_effort='none'` o `response_format` JSON (`json_object`/`json_schema`), rispettando sempre un valore esplicito passato dal chiamante.
+- **`shared/web_search.py` + `control-plane/cp/tool.py`**: aggiunti `FUSED_SEARCH_MAX_CHARS = 900`, `fuse_passages()` e `wrap_untrusted_source()` (ESPA §3.4); integrati in `_tool_web_search` dietro flag opt-in `fused=True`.
+- **Docs**: aggiornata tabella decisionale in `docs/hyperspace-rd-digest-2026-12.md`.
+- **Prossimo passo**: appena l'utente carica la passphrase SSH nel keychain macOS, lanciare la compilazione `nvcc -O3 -arch=sm_86 --ptxas-options=-v` e il censimento `cuobjdump -sass` di `03-lop3-net` su `HPOMEN`.

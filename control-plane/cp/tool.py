@@ -525,6 +525,7 @@ def _tool_web_fetch(args: dict) -> str:
 def _tool_web_search(args: dict) -> str:
     query       = str(args.get("query", "")).strip()
     max_results = min(int(args.get("max_results", 5)), 10)
+    fused       = bool(args.get("fused", False))
     if not query:
         return "Errore: query vuota."
     # Evita che una chiamata sbagliata trasformi una richiesta di lettura URL
@@ -571,8 +572,14 @@ def _tool_web_search(args: dict) -> str:
                 results.append(f"[Infobox] {str(infobox.get('content',''))[:300]}\n"
                                f"Fonte: {(infobox.get('urls') or [{}])[0].get('url','')}")
         for item in utili[:max_results]:
-            results.append(f"- {item.get('title','')}\n"
-                           f"  {str(item.get('content') or '')[:200]}\n  {item.get('url','')}")
+            snippet = str(item.get('content') or '')
+            if fused:
+                snippet = web_search.fuse_passages(snippet, query, max_chars=web_search.FUSED_SEARCH_MAX_CHARS)
+                block = f"{item.get('title','')}\n{snippet}\n{item.get('url','')}"
+                results.append(web_search.wrap_untrusted_source(str(item.get('url') or item.get('title') or 'searxng'), block))
+            else:
+                results.append(f"- {item.get('title','')}\n"
+                               f"  {snippet[:200]}\n  {item.get('url','')}")
         if results:
             push_log('system', f'web_search (searxng): {query[:60]}',
                      detail=(f'results={len(results)}/{len(grezze)} '

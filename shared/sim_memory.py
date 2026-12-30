@@ -29,7 +29,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 _OPTIMIZATION_FEASIBILITY_PATTERNS: Tuple[re.Pattern[str], ...] = (
     re.compile(
@@ -77,6 +77,7 @@ class AttemptRecord:
     domain: str = ""
     benchmark: str = ""
     policy: str = ""
+    positive_invariants: List[str] = field(default_factory=list)
     backfilled: bool = False
     evidence_sha256: str = ""
 
@@ -99,6 +100,7 @@ class AttemptRecord:
             domain=str(data.get("domain", "")),
             benchmark=str(data.get("benchmark", "")),
             policy=str(data.get("policy", "")),
+            positive_invariants=[str(x) for x in data.get("positive_invariants", []) if str(x).strip()],
             backfilled=bool(data.get("backfilled", False)),
             evidence_sha256=str(data.get("evidence_sha256", "")),
         )
@@ -227,6 +229,7 @@ class SelfImprovementMemory:
         domain: str = "",
         benchmark: str = "",
         policy: str = "",
+        positive_invariants: Sequence[str] = (),
         problem_id: Optional[str] = None,
         backfilled: bool = False,
     ) -> Tuple[ProblemEntry, AttemptRecord]:
@@ -239,6 +242,7 @@ class SelfImprovementMemory:
         entry = self.open_or_get_problem(root_cause, opened_round=round_num, problem_id=problem_id)
 
         pred_list = list(dict.fromkeys(str(t) for t in predicted if str(t).strip()))
+        pos_list = list(dict.fromkeys(str(x).strip() for x in positive_invariants if str(x).strip()))
         fixed = [t for t in pred_list if bool(observed_outcomes.get(t, False))]
         missed = [t for t in pred_list if not bool(observed_outcomes.get(t, False))]
 
@@ -258,6 +262,8 @@ class SelfImprovementMemory:
             "benchmark": str(benchmark),
             "policy": str(policy),
         }
+        if pos_list:
+            digest_source["positive_invariants"] = pos_list
 
         attempt = AttemptRecord(
             round=int(round_num),
@@ -273,6 +279,7 @@ class SelfImprovementMemory:
             domain=str(domain),
             benchmark=str(benchmark),
             policy=str(policy),
+            positive_invariants=pos_list,
             backfilled=bool(backfilled),
             evidence_sha256=_canonical_sha256(digest_source),
         )
@@ -334,6 +341,8 @@ class SelfImprovementMemory:
                     lines.append(
                         f"  predicted: {a.predicted} -> fixed: {a.fixed} | missed: {a.missed}"
                     )
+                if a.positive_invariants:
+                    lines.append(f"  preserve: {'; '.join(a.positive_invariants)}")
         return "\n".join(lines)
 
     def to_dict(self) -> Dict[str, Any]:
