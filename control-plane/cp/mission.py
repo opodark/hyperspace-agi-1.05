@@ -1167,6 +1167,72 @@ def missions_collection():
     return jsonify({"ok": True, "mission": _mission_payload(_mission_store.get(mission["id"]))}), 201
 
 
+@_bp.route('/missions/watchdog')
+def missions_watchdog():
+    """Rileva task bloccati in `running` o review umane `blocked` oltre la soglia SLA."""
+    auth_error = _dream_review_auth_error()
+    if auth_error:
+        return auth_error
+    if not _mission_enabled():
+        return jsonify({"ok": False, "error": "mission control is not initialized"}), 503
+    from shared.mission_workflow_md import detect_stalled_missions
+    try:
+        running_s = float(request.args.get("running_stall_s") or 900.0)
+        review_s = float(request.args.get("review_wait_s") or 900.0)
+    except ValueError:
+        return jsonify({"ok": False, "error": "invalid threshold"}), 400
+    active = _mission_store.list(status="running", limit=50) + _mission_store.list(status="blocked", limit=50)
+    alerts = detect_stalled_missions(active, running_stall_s=running_s, review_wait_s=review_s)
+    return jsonify({
+        "ok": True,
+        "count": len(alerts),
+        "running_stall_s": int(running_s),
+        "review_wait_s": int(review_s),
+        "alerts": alerts,
+    })
+
+
+@_bp.route('/missions/from-markdown', methods=['POST'])
+def missions_from_markdown():
+    """Crea una missione e il suo DAG validato partendo da un workflow Markdown leggibile."""
+    auth_error = _dream_review_auth_error()
+    if auth_error:
+        return auth_error
+    if not _mission_enabled():
+        return jsonify({"ok": False, "error": "mission control is not initialized"}), 503
+    from shared.mission_workflow_md import parse_workflow_markdown
+    data = request.get_json(force=True, silent=True) or {}
+    md_text = str(data.get("markdown") or "").strip()
+    if not md_text:
+        return jsonify({"ok": False, "error": "markdown is required"}), 400
+    allowed_roles = [role for role in mission_policy.ROLE_MANIFESTS if _mission_role_allowed(role)]
+    try:
+        parsed = parse_workflow_markdown(md_text, allowed_roles=allowed_roles)
+        budget = mission_policy.parse_budget(overrides=data.get("budget") or {})
+    except (TypeError, ValueError) as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+    objective = str(data.get("objective") or parsed["objective"]).strip()
+    mission = _mission_store.create(
+        objective,
+        parsed["criteria"],
+        budget=budget,
+        policy={"roles": sorted(set(allowed_roles)), "hitl_gates": parsed["hitl_gates"]},
+    )
+    _mission_store.set_plan(
+        mission["id"],
+        parsed["tasks"],
+        plan={"source": "markdown_workflow", "review_loops": parsed["review_loops"]},
+    )
+    _mission_store.record_checkpoint(mission["id"], "plan_committed", {"source": "markdown_workflow", "tasks": len(parsed["tasks"])})
+    if bool(data.get("start")):
+        _mission_launch(mission["id"])
+    return jsonify({
+        "ok": True,
+        "mission": _mission_payload(_mission_store.get(mission["id"])),
+        "workflow_meta": {"hitl_gates": parsed["hitl_gates"], "review_loops": parsed["review_loops"]},
+    }), 201
+
+
 @_bp.route('/missions/<mission_id>')
 def mission_detail(mission_id):
     auth_error = _dream_review_auth_error()

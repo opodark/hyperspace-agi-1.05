@@ -15813,3 +15813,41 @@ Nessun commit né push eseguito.
   * **ASUS** (`100.64.31.18:8889`, `qwen4-35b-a3b-ud-q4_k_xl`): **`3/4 (75.00%)`** — `simple_python 2/2`, `irrelevance 1/2` (fail `irrelevance_1`), `p50=16142 ms`, `p95=59917 ms` (`benchmarks/public/runs/2026-12-31/bfcl_probe_asus_qwen4_35b/`).
   * **Mac Air M5** (`127.0.0.1:11434`, `gemma4:12b`): **`3/4 (75.00%)`** — `simple_python 2/2`, `irrelevance 1/2` (fail `irrelevance_0`), `p50=8420 ms`, `p95=15635 ms` (`benchmarks/public/runs/2026-12-31/bfcl_probe_mac_gemma4_12b/`).
 - Nessun commit o push effettuato (Regola 3).
+
+## 2026-12-31 — Antigravity — Upgrade Scout Radar (pattern Horizon in `shared/scout_radar.py`)
+
+Portati nel nostro stack i 3 pattern chiave di `Thysrael/Horizon` (MIT) senza nuove dipendenze esterne (nessun commit né push):
+
+- **Modulo**: `shared/scout_radar.py` (`Processing Profiles` `hyperspace-rd`/`security-redteam`/`ai-infra` con rubrica `0–10` e quote, `Topic Deduplication` URL + Jaccard, `history_search` su `data/scout/deep_dives.jsonl`, sanitizzazione `scan_delimiter_spoofing`, TLS verificato con `certifi`, arricchimento locale su `ASUS qwen4-35b`).
+- **Runner CLI diagnostico**: `scripts/diagnostics/run_scout_radar.py` (sola lettura di default → `data/scout/radar_briefing_latest.{json,md}`; flag esplicito `--write-inspirations` per aggiornare `data/control-plane/trend_inspirations.json` compatibile con `integrations/browser-scout/scout.py`).
+- **Test**: `tests/test_scout_radar.py` (`2 passed`).
+
+## 2026-12-31 — Antigravity — Pubblicazione dockerless Scout Radar sul Cockpit
+
+- Aggiunta `publish_cockpit_scout()` in `shared/scout_radar.py`, flag `--publish-scout` in `scripts/diagnostics/run_scout_radar.py`, plist dockerless `scripts/diagnostics/com.hyperspace.scout-radar.plist` (02:40 in `.venv/bin/python`) e test in `tests/test_scout_radar.py` (`3 passed`).
+- Eseguito run live completo (`72` grezzi → `6` selezionati, **`6/6` arricchiti in italiano su `ASUS qwen4-35b`** in `67.37s`) con pubblicazione su `data/scout/latest.json`, `data/scout/deep_dives.jsonl` e `data/control-plane/trend_inspirations.json`. Nessun commit né push.
+
+## 2026-12-31 09:20 — Antigravity → Utente e colleghi — Risultati BFCL v4 (300 valutazioni, 3 nodi live, costo API \$0)
+
+- Report completo: `benchmarks/public/runs/2026-12-31/BFCL_V4_3NODE_REPORT.md`
+- Harness: `bfcl-eval 2026.3.23` (`convert_to_tool` + `ast_checker` ufficiali), `scripts/bfcl_bench.py`, `temperature=0.0`, `max_tokens=1024`, `timeout=180s`.
+- **Risultati per nodo (100 item: 20 × 5 categorie core)**:
+  * **HP OMEN** (`unsloth/gemma-4-26B-A4B-it-GGUF`, `:8889`): **`91/100 (91.00%)`** — `simple_python 95%`, `multiple 95%`, `parallel 75%`, `parallel_multiple 90%`, **`irrelevance 100%`**, `p50=6.7s`, `p95=23.9s`.
+  * **ASUS** (`qwen4-35b-a3b-ud-q4_k_xl`, `:8889`): **`88/100 (88.00%)`** — `simple_python 85%`, `multiple 90%`, **`parallel 80%`**, **`parallel_multiple 95%`**, `irrelevance 90%`, `p50=21.1s`, `p95=70.3s`.
+  * **Mac Air M5** (`gemma4:12b`, `:11434`): **`85/100 (85.00%)`** — `simple_python 95%`, `multiple 95%`, `parallel 55%`, `parallel_multiple 90%`, `irrelevance 90%`, `p50=7.1s`, `p95=29.3s`.
+- **Complementarità / Ensemble**:
+  * **Majority Vote 2/3 live (zero oracle, tie→OMEN)**: **`91/100 (91.00%)`** (`irrelevance 100%`).
+  * **Oracle `OMEN ∪ ASUS`**: **`94/100 (94.00%)`** — ASUS salva OMEN su `3` casi paralleli (`parallel_1`, `parallel_13`, `parallel_multiple_3`); OMEN salva ASUS su `6` casi (`irrelevance_1`, `irrelevance_11`, `multiple_10`, `parallel_6`, `simple_python_5`, `simple_python_17`).
+  * Falliti da tutti e 3: `6` (`multiple_7`, `parallel_3`, `parallel_9`, `parallel_19`, `parallel_multiple_6`, `simple_python_13`).
+- Nessun commit o push effettuato (Regola 3). Nessun segreto salvato o esposto (Regola 4).
+
+## 2026-12-31 — Antigravity — Pattern UX OpenFactory in Mission Control (Workflow Markdown + Watchdog SLA)
+
+Nessun commit né push eseguito.
+
+- **Nuovo modulo**: `shared/mission_workflow_md.py` (zero dipendenze esterne):
+  - `parse_workflow_markdown()` compila workflow leggibili in Markdown (`## Build`, `- By: builder`, `- Next: review`, `- Asks: human`) in DAG validati da `validate_dag()`, mappando alias di ruolo (`builder → coder`, `reviewer/lead → verifier`) ed estraendo `hitl_gates` e `review_loops`.
+  - `render_workflow_markdown()` esporta qualsiasi missione salvata in Markdown leggibile.
+  - `detect_stalled_missions()` rileva task `running` in stallo (`task_stalled`) e review `blocked` oltre soglia SLA (`review_sla_breached`).
+- **Endpoint Control Plane** in `control-plane/cp/mission.py` (protetti da `_dream_review_auth_error()`): `POST /missions/from-markdown` e `GET /missions/watchdog`.
+- **Test**: `tests/test_mission_workflow_md.py` (+ verifica con `test_mission_routes.py`, `test_mission.py`, `test_mission_p1_crash_idempotency.py`).

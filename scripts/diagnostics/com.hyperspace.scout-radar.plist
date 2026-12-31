@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.hyperspace.scout-radar</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/Users/opo/hyperspace-agi-1.04/.venv/bin/python</string>
+        <string>/Users/opo/hyperspace-agi-1.04/scripts/diagnostics/run_scout_radar.py</string>
+        <string>--max-items</string>
+        <string>8</string>
+        <string>--publish-scout</string>
+        <string>--write-inspirations</string>
+    </array>
+    <key>WorkingDirectory</key>
+    <string>/Users/opo/hyperspace-agi-1.04</string>
+    <key>StartCalendarInterval</key>
+    <dict>
+        <key>Hour</key>
+        <integer>2</integer>
+        <key>Minute</key>
+        <integer>40</integer>
+    </dict>
+    <key>StandardOutPath</key>
+    <string>/Users/opo/hyperspace-agi-1.04/data/scout/scout-radar.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/opo/hyperspace-agi-1.04/data/scout/scout-radar.err.log</string>
+    <key>RunAtLoad</key>
+    <false/>
+</dict>
+</plist>
