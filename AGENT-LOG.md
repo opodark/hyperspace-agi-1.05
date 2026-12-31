@@ -15933,3 +15933,11 @@ Nessun commit né push eseguito.
   * **Accuratezza dell'Active Judge LIVE sui disaccordi risolubili: `16/16 (100.0%)`** (`16/17` totali; l'unico fail aveva entrambi i candidati A e B errati).
   * **Chiamate medie per richiesta**: **`2.14`** (`ASUS` chiamato come Judge solo nell'`8.0%` dei casi).
 - Nessun commit o push effettuato (Regola 3).
+
+## 2026-12-31 16:22 — Antigravity → Utente e colleghi — Integrazione `/v1/fleet/tool-call` nel Control Plane
+
+- Committato `SmartFleetToolRouter` + report BFCL v4 `91.51%` LIVE (`fe2b8493`).
+- Creato **`control-plane/cp/fleet_router.py`** e montato in `control-plane/main.py` (`monta_fleet_router(app)`):
+  * `POST /v1/fleet/tool-call`: drop-in OpenAI `chat.completion` protetto da `_dream_review_auth_error()` con blocco `fleet_routing` (`strategy`, `chosen_node`, `calls_made`, `schema_violations`, `judge_winner`, `judge_reason`, `total_elapsed_ms`).
+  * `GET /v1/fleet/tool-call/status`: topologia attiva (`hp_omen`, `mac_m5`, `asus_judge`) e metriche cumulative in memoria.
+- Test dedicati: `tests/test_cp_fleet_router.py` + `tests/test_fleet_tool_router.py`. Nessun push eseguito (Regola 3).

@@ -4808,6 +4808,10 @@ monta_forge(app)
 from cp.failover import monta_failover, failover_health_fields
 monta_failover(app, push_log=push_log)
 
+# ── MONTAGGIO SMART FLEET TOOL ROUTER (/v1/fleet/tool-call) ──────────────────
+from cp.fleet_router import monta_fleet_router
+monta_fleet_router(app)
+
 # ── MONTAGGIO DELLA MEMORIA ───────────────────────────────────────────────────
 # Nessuna iniezione: il negozio e' costruito dentro `cp/memoria.py`, che e' anche
 # il modulo che lo possiede. Le sei rotte /memory* sono le sue.
