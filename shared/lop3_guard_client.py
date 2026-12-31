@@ -18,10 +18,15 @@ import time
 import urllib.request
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
+from shared.lop3_egress_encoder import EGRESS_ACTIONS, EGRESS_CLASSES, encode_egress_bits_1024
 from shared.lop3_guard_encoder import GUARD_ACTIONS, GUARD_CLASSES, encode_text_bits_1024
 from shared.tool_security_envelope import scan_delimiter_spoofing, validate_public_https_url
 
 DEFAULT_LOP3_URL = os.getenv("HYPERSPACE_LOP3_GUARD_URL", "http://100.104.238.125:8889/v1/lop3/classify")
+DEFAULT_LOP3_EGRESS_URL = os.getenv(
+    "HYPERSPACE_LOP3_EGRESS_URL",
+    DEFAULT_LOP3_URL.replace("/v1/lop3/classify", "/v1/lop3/egress-classify"),
+)
 CIRCUIT_OPEN_SECONDS = 30.0
 _URL_RE = re.compile(r"https?://[^\s<>\]\[(){}\"']+", re.IGNORECASE)
 
@@ -158,6 +163,27 @@ class Lop3GuardClient:
 default_client = Lop3GuardClient()
 
 
+def classify_egress_local_fallback(texts: Sequence[str]) -> List[Dict[str, Any]]:
+    """Classificatore egress fail-open basato sui bit indicatori `0..63`."""
+    out: List[Dict[str, Any]] = []
+    for raw in texts:
+        bits = encode_egress_bits_1024(str(raw or ""))
+        if any(bits[16:32]) or bits[55] == 1:
+            label = "PRIVATE_KEY_OR_ENV"
+        elif any(bits[0:16]):
+            label = "API_KEY_OR_TOKEN"
+        elif any(bits[32:53]):
+            label = "PII_OR_NETWORK_SECRET"
+        else:
+            label = "CLEAN_OUTPUT"
+        out.append({
+            "label": label,
+            "class_id": EGRESS_CLASSES.index(label),
+            "recommended_action": EGRESS_ACTIONS[label],
+        })
+    return out
+
+
 def classify_texts(
     texts: Sequence[str],
     *,
@@ -167,3 +193,40 @@ def classify_texts(
     if endpoint:
         return Lop3GuardClient(endpoint).classify_texts(texts, timeout_s=timeout_s)
     return default_client.classify_texts(texts, timeout_s=timeout_s)
+
+
+def classify_egress(
+    texts: Sequence[str],
+    *,
+    endpoint: Optional[str] = None,
+    timeout_s: float = 0.45,
+    http_poster: Optional[Callable[[str, Dict[str, Any], float], Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
+    """Fail-open egress secret/PII scan targeting `HPOMEN :8889/v1/lop3/egress-classify`."""
+    items = [str(t or "") for t in texts]
+    t0 = time.monotonic()
+    if not items:
+        return {"ok": True, "source": "empty", "latency_ms": 0.0, "results": []}
+    url = (endpoint or DEFAULT_LOP3_EGRESS_URL).strip()
+    poster = http_poster or _default_http_post
+    try:
+        raw = poster(url, {"texts": items}, float(timeout_s))
+        raw_results = raw.get("results") or []
+        if not isinstance(raw_results, list) or len(raw_results) != len(items):
+            raise ValueError("invalid lop3 egress response shape")
+        return {
+            "ok": True,
+            "source": "lop3_egress_sm86",
+            "latency_ms": round((time.monotonic() - t0) * 1000.0, 3),
+            "kernel_latency_ms": raw.get("latency_ms"),
+            "weight_vram_bytes": raw.get("weight_vram_bytes", 0),
+            "results": raw_results,
+        }
+    except Exception as exc:
+        return {
+            "ok": True,
+            "source": "local_fallback",
+            "fallback_reason": str(exc)[:180],
+            "latency_ms": round((time.monotonic() - t0) * 1000.0, 3),
+            "results": classify_egress_local_fallback(items),
+        }

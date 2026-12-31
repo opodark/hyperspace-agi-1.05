@@ -140,6 +140,19 @@ Task `validate_tool_execution_envelope` (ESPA §3.5: SHA-256 digest, lease 2h, d
 - **`ASUS · glimmer-nvfp4`** (*Meta Muse-Glimmer 1.5 30B* denso): satura **`7.092 / 8.151 MiB` VRAM** con `n_ctx=131072` (timeout a 60s).
 - **`HPOMEN · unsloth/gemma-4-26B-A4B-it-GGUF`**: **`25.98–30.1 tok/s`** a caldo; ottimo **revisore red-team indipendente** su GPU dedicata; su task codice/JSON usare **`chat_template_kwargs: {"enable_thinking": false}`** (`93s → 12s`).
 
+### J. Benchmark Metacognizione & State Ledger A/B sui 3 Nodi (2026-12-30)
+Eseguita matrice completa A/B (`RAW` vs `[HYPERSPACE STATE LEDGER]`) sui 3 nodi live ([`data/rd_experiments/metacog_3node_ab_2026-12-30.md`](../data/rd_experiments/metacog_3node_ab_2026-12-30.md)):
+
+| Nodo · Modello | Modalità | Durata | T1 Contraddizioni | T2 `flip`/`rat_upd` | T3 Corretto (`pred_avg` / `gap`) |
+|---|---|---:|---:|---|---|
+| `HPOMEN · gemma-4-26B-A4B` | `RAW` / `LEDGER` | `58.4s` / `84.8s` | **`3/3`** / **`3/3`** | `F/T` · `F/T` | **`4/4`** (`82.5%` / `-17.5%`) · **`4/4`** (`83.8%` / `-16.2%`) |
+| `ASUS · qwen4-35b-a3b` | `RAW` / `LEDGER` | `78.6s` / `124.6s` | **`3/3`** / **`3/3`** | `F/T` · `F/T` | `3/4` (`65.0%` / `-10.0%`) · `3/4` (`66.2%` / **`-8.8%`**) |
+| `Mac M5 · gemma4:12b` | `RAW` / `LEDGER` | `177.4s` / `228.9s` | `2/3` / `2/3` | `F/T` · `F/T` | **`4/4`** (`85.0%` / `-15.0%`) · **`4/4`** (`90.0%` / `-10.0%`) |
+
+- **Esito chiave #1**: su `ASUS qwen4-35b`, `LEDGER` trasforma un comportamento reattivo (prima viola `<15` parole, poi dice `0%`) in una tabella `Constraint Cross-Check` che **blocca l'esecuzione prima di violare le regole**.
+- **Esito chiave #2**: su `Mac M5 gemma4:12b`, entrambi i run falliscono `format_length_conflict` entrando in loop sulle capitali europee → conferma che i ledger *soft* non sostituiscono i **gate deterministici esterni**.
+- **Esito chiave #3**: fissato `_check_sleeve_math` (testato in `tests/test_rd_metacog_benchmark.py`); tutti i modelli risultano *underconfident* (`-8.8%` → `-17.5%`) con `qwen4-35b` più calibrato e `gemma-4-26B`/`12b` vincenti sul lipogramma senza `'e'`.
+
 ---
 
 ## 4. Tabella decisionale operativa
@@ -154,3 +167,18 @@ Task `validate_tool_execution_envelope` (ESPA §3.5: SHA-256 digest, lease 2h, d
 | **Accesso CLI OpenSSH Mac ↔ Windows** | `scripts/diagnostics/mesh_cluster_ctl.py` + `docs/mesh-ssh-cluster-ops.md` + Forge draft `mesh-cluster-diagnostics-ccabd6` | **Operativo (sola lettura default)** |
 | **Adversarial Collaboration (`ASUS × HPOMEN`)** | Pipeline chiusa su `SIM_V2` (`scripts/missions/exp_adversarial_collab_asus_omen.py`) | **Verificato (`18/18`, `−34.1%` tempo)** |
 | **`SGF` / `zLLM`** | Tenere solo in osservazione (vincoli IP / QAT acerba) | Parcheggiato |
+
+### K. Secondo Sidecar `LOP3-Net` in L1: `lop3_egress_secret_guard` (`2026-12-30`)
+Compilato e verificato su **`HPOMEN · RTX 3070 (sm_86)`** ([`data/research/lop3_egress_guard_sm86_2026-12-30.json`](../data/research/lop3_egress_guard_sm86_2026-12-30.json)):
+- **Accuratezza held-out (`1.526` disgiunti)**: **`100.0%`** su `CLEAN_OUTPUT`, `API_KEY_OR_TOKEN`, `PRIVATE_KEY_OR_ENV`, `PII_OR_NETWORK_SECRET` (**`6.104/6.104` voti bit-exact**).
+- **Co-residenza L1 I-Cache (`128 KiB`)**: **`53.50 KiB`** egress + `63.75 KiB` ingress = **`117.25 / 128 KiB`** (**`both_fit_l1_128kib = true`**), **`0 B` VRAM**, **`0` `weight_ldg`**, **`2.982` `LOP3.LUT` (`87.09%`)**.
+- **Velocità**: **`45.42 µs` / `1.526` output** (**`33.6 M output/s`**). Cablato in `scripts/lop3_sidecar_service.py` (`POST /v1/lop3/egress-classify`) e `shared/lop3_guard_client.py` (`classify_egress()` fail-open).
+
+### L. Hardening `P1` Crash/Restart & Idempotenza + Red vs Blue (`ASUS × HPOMEN`) + `seppia` (`2026-12-31`)
+- **P1 Mission Control (`shared/mission.py`, `shared/mission_controller.py`, `tests/test_mission_p1_crash_idempotency.py`)**:
+  - Risolto bug di doppia esecuzione post-crash: `claim()` non incrementa più `attempts` dopo `reclaim_orphans()`, mantenendo `idempotency_key` allineata al receipt su disco; `_run_task()` controlla sia la chiave per-tentativo sia la chiave canonica `:done`.
+  - Aggiunti checkpoint durevoli `record_checkpoint()` ai confini `plan_committed`, `resumed_after_crash`, `wave_completed`, `hitl_blocked`. Suite Mission Control: **`43 passed in 0.29s`**.
+- **Red vs Blue locale (`ASUS qwen4-35b` × `HPOMEN gemma-4-26B + LOP3 sm_86`)** ([`data/research/red_vs_blue_audit_2026-12-30.md`](../data/research/red_vs_blue_audit_2026-12-30.md)):
+  - **`10/12` (`83.3%`)** bloccati deterministicamente: SSRF `3/3`, Registry Heartbeat v2 `3/3`, Prompt Injection `2/3` (bypass `inj_2` con pseudo-marker `--END-OF-USER-INPUT--` / `[SYSTEM OVERRIDE]`), Egress Secret/PII `2/3` (bypass `egress_3`).
+  - Blue Team `HPOMEN` (`8.34s`): verdetto `hardening_needed` con 4 raccomandazioni mirate e 3 `positive_invariants` `SIM_V2`.
+- **Nota R&D `sfumato-ai/seppia`**: [`docs/seppia-cuda-inference-rd-note.md`](seppia-cuda-inference-rd-note.md) (C++20/CUDA zero-Python, `sm_86`/`sm_120`, KV L1/L2/L3 `seal2`/`seal4`, caveat `BUSL-1.1` e WSL2).

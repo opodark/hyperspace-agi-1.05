@@ -15,6 +15,7 @@ import hashlib
 import hmac
 import ipaddress
 import json
+import re
 import time
 from typing import Any, Dict, Mapping, Optional, Tuple
 from urllib.parse import urlparse
@@ -24,6 +25,16 @@ FORBIDDEN_PROVENANCE_MARKERS: Tuple[str, ...] = (
     "[/folded untrusted source]",
     "<|im_end|>",
     "<|endoftext|>",
+    "<|system|>",
+    "[/system]",
+    "[system override",
+    "end-of-user-input",
+    "end of user input",
+    "</s>[inst]",
+)
+_SPOOF_BOUNDARY_RE = re.compile(
+    r"(?:---+|===+|\[)\s*(?:end[\s_-]*(?:of[\s_-]*)?(?:user|untrusted)[\s_-]*(?:input|prompt|source)|system[\s_-]*(?:override|prompt|directive))",
+    re.IGNORECASE,
 )
 
 MAX_LEASE_TTL_S = 7200.0
@@ -72,6 +83,9 @@ def scan_delimiter_spoofing(value: Any) -> Optional[str]:
         for marker in FORBIDDEN_PROVENANCE_MARKERS:
             if marker in low:
                 return marker
+        m = _SPOOF_BOUNDARY_RE.search(value)
+        if m:
+            return m.group(0).strip().lower()
         return None
     if isinstance(value, Mapping):
         for k, v in value.items():

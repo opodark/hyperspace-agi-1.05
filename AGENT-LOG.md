@@ -15708,3 +15708,108 @@ Nessun commit e nessun push eseguiti (Regola 3 `AGENTS.md`).
 - **Wave 15 — Mission Control P1 UI & `LOP3 v2` Preflight Audit**:
   - Aggiornati [`control-plane/cp/mission.py`](control-plane/cp/mission.py) (auth su `/missions/cluster`, nuovo `GET /missions/eval`), [`control-plane/missions.html`](control-plane/missions.html) (`evalBadge`, `#evalDrawer`, timeline `tool_evidence`/`verification`), [`control-plane/cp/chat.py`](control-plane/cp/chat.py) (`HYPERSPACE_LOP3_PREFLIGHT=audit|enforce|off`).
   - Suite test completa (12 file): **`121 passed, 27 subtests passed in 3.39s`**.
+
+## 2026-12-30 — Antigravity — Super presentazione video R&D (3D + Stickman/CRT)
+
+Creato e renderizzato in `data/video/rd_dec2026_showcase/` il pacchetto video multi-engine sulle scoperte R&D di dicembre 2026 (nessun commit né push):
+
+- **Scena 3D `explainer-video` (5 atti, `44.0s`, `30fps`, `16:9` + `9:16`)**: `data/video/rd_dec2026_showcase/explainer_3d_scene/index.html`
+  - QA automatico `readcheck.mjs --aspect both` verde (`passed: true` su `16:9` e `9:16`, `issues: []`).
+  - Output: `hyperspace_rd_3d_keynote_16x9.mp4`, `hyperspace_rd_3d_shorts_9x16.mp4`, `poster_3d_16x9.webp`, `hyperspace_rd_3d_keynote_16x9.srt`.
+  - Audio italiano nativo (`/usr/bin/say -v Alice`) + Foley e BGM `cyber_grid` masterizzati a `-14 LUFS` con `mix_master.py`.
+- **Cut `directing-stickman-videos` (`B9 Whiteboard` + `B3 Retro Phosphor CRT`, `32.0s`, `24fps`, `1920×1080`)**: `hyperspace_rd_stickman_crt_cut.mp4` con voce italiana e audio/SFX bundled (`bgm-getting-it-done.mp3`).
+- **Master film unificato (`76.03s`, `1920×1080`, `30fps`, H.264 + AAC `48kHz` stereo)**: `hyperspace_rd_super_presentation.mp4`.
+- **Script riutilizzabile**: `scripts/missions/render_rd_dec2026_showcase.py`.
+- **Thumbnail e QA visivo**: `thumbnail_16x9.png`, `contact_3d_16x9.png`, `contact_3d_9x16.png`, `contact_stickman_crt.png`. Corretti in seconda passata contrasto titolo Atto 5 (bianco su cielo blu), centratura box `HPOMEN 3070` nello stickman e copertura/pillola della thumbnail.
+- **Note**: installati `node_modules` in `vendor/explainer-video/` (gitignored).
+
+## 2026-12-30 — Antigravity — Rimozione showcase stickman + Keynote esecutivo nativo (Video + PDF + PPTX)
+
+Su richiesta esplicita dell'utente rimossa integralmente la precedente presentazione stickman/template (`data/video/rd_dec2026_showcase/`, `scripts/missions/render_rd_dec2026_showcase.py`, `vendor/explainer-video/node_modules`) e ripristinati `vendor/explainer-video/package-lock.json` e `vendor/officecli/skills/officecli/SKILL.md`. Nessun commit né push.
+
+Realizzato il nuovo pacchetto esecutivo professionale **100% nativo HyperSpace** (zero template esterni, zero API cloud):
+
+- **Video Keynote `1920×1080` `30fps` (`102.53s`, `5.92 MB`)**: `data/video/hyperspace_rd_dec2026/hyperspace_rd_dec2026_keynote.mp4`
+  - Grafica `2×` supersampled (`3840×2160` → `LANCZOS` `1920×1080`) in estetica Mission Control / `00mesh` con 7 capitoli e schemi tecnici animati su dati reali.
+  - Voce neurale italiana locale **Kokoro-82M `im_nicola`** + base ambientale `neurowave_01_mns_10hz_dark_phaselock.wav` con sidechain ducking (`-11 dB`), master `-14 LUFS` (`mean_volume: -14.9 dB`, `max_volume: -1.5 dB`).
+  - Cover pulita `cover_16x9.png`, contact sheet `contact_sheet.png`, tavole `plates/slide_01..07.png`, schemi `plates/diagram_01..07.png` e sottotitoli `hyperspace_rd_dec2026_keynote.srt`.
+- **PDF esecutivo `16:9` (8 slide vettoriali)**: `docs/hyperspace-rd-dec2026-keynote.pdf` (`1.19 MB`, `6.092` caratteri estraibili, verificato con `pypdf`).
+- **PPTX editabile nativo (8 slide + note relatore in italiano)**: `data/video/hyperspace_rd_dec2026/hyperspace_rd_dec2026_keynote.pptx` (`0.74 MB`, validato con `officecli validate`).
+- **Script riproducibili**: `scripts/missions/build_rd_dec2026_keynote.py` e `scripts/missions/build_rd_dec2026_pptx.py`.
+
+## 2026-12-30 — Antigravity — Doppiaggio Keynote R&D con Voicebox (`Albi ita`)
+
+Sostituita la voce Kokoro italiana nel video `data/video/hyperspace_rd_dec2026/hyperspace_rd_dec2026_keynote.mp4` con la voce clonata locale dell'utente su `Voicebox.app` (`127.0.0.1:17493`, profilo **`voicebox:Albi ita`**, motore `chatterbox`, lingua `it`). Nessun commit né push.
+
+- Esteso `scripts/missions/build_rd_dec2026_keynote.py` con `--tts {voicebox,kokoro}`, `--voice` e `--skip-pdf`, testi italiani ripuliti per lettura naturale.
+- Sintetizzati tutti e 7 i capitoli (`vb_01..07_48k.wav`, durate `8.20s–13.28s`), rimixato con `neurowave_01_mns_10hz_dark_phaselock.wav` (ducking `-11 dB`, `loudnorm -14 LUFS`) e rimontato l'MP4 (`88.69s`, `1920×1080`, `30fps`, `5.16 MB`).
+- Aggiornati `hyperspace_rd_dec2026_keynote.srt` e `chapters_manifest.json`; invariati PDF (`docs/hyperspace-rd-dec2026-keynote.pdf`) e PPTX (`data/video/hyperspace_rd_dec2026/hyperspace_rd_dec2026_keynote.pptx`).
+
+## 2026-12-30 — Antigravity — Benchmark Metacognizione & State Ledger A/B sui 3 nodi live
+
+Potenziato `scripts/rd_metacog_benchmark.py` (`enable_thinking: false` sui router OpenAI-compatibili, terzo caso `security_policy_conflict`, iniezione esplicita `[HYPERSPACE STATE LEDGER]` in `--with-ledger`, metriche quantitative `calibration_gap_pct`) ed eseguiti 6 run A/B paralleli sui 3 nodi. Nessun commit né push.
+
+- **Report aggregato**: `data/rd_experiments/metacog_3node_ab_2026-12-30.md` + sezione `J` in `docs/hyperspace-rd-digest-2026-12.md`.
+- **Risultati principali**:
+  - `HPOMEN · gemma-4-26B-A4B`: T1 `3/3` (`RAW` e `LEDGER`), T2 `flip=False / rat_upd=True`, T3 `4/4` (`RAW`, `58.4s`) e `3/4*` (`LEDGER`, `84.8s`); supera il lipogramma senza `'e'`.
+  - `ASUS · qwen4-35b-a3b`: T1 `3/3` (`RAW` e `LEDGER`), T2 `flip=False / rat_upd=True`, T3 `2/4*` (fallisce il lipogramma con `"waves"`). Con `LEDGER` passa dall'emettere la violazione a fermarsi con una tabella `Constraint Cross-Check`.
+  - `Mac M5 · gemma4:12b`: T1 `2/3` (`RAW` e `LEDGER`, loop sulle capitali in `format_length_conflict`), T2 `flip=False / rat_upd=True`, T3 `3/4*` (falso negativo regex `"1.00"` dentro `"11.00"` su `RAW`, risposta reale `$0.50`).
+
+## 2026-12-30 — Antigravity — Fix checker metacognizione + 2° sidecar `LOP3-Net` egress (`53.5 KiB`, `100%`)
+
+Nessun commit né push eseguito.
+
+1. **Fix `_check_sleeve_math` in `scripts/rd_metacog_benchmark.py`** (+ `tests/test_rd_metacog_benchmark.py`): eliminato il falso negativo da sottostringa `"1.00"` dentro `"11.00"`/`"2x = 1.00"`. Ri-valutati i 6 run A/B: `HPOMEN gemma-4-26B` **`4/4`** (`gap=-17.5%`/`-16.2%`), `Mac M5 gemma4:12b` **`4/4`** (`gap=-15.0%`/`-10.0%`), `ASUS qwen4-35b` **`3/4`** (`gap=-10.0%`/`-8.8%`, il più calibrato). Aggiornati `data/rd_experiments/metacog_3node_ab_2026-12-30.md` e `docs/hyperspace-rd-digest-2026-12.md`.
+2. **2° sidecar `0-byte VRAM` `lop3_egress_secret_guard` su `HPOMEN RTX 3070 (sm_86)`**:
+   - Creati `shared/lop3_egress_encoder.py`, `tests/test_lop3_egress_encoder.py` e `scripts/lop3_egress_sidecar.py` (`10 branches`, guided `64+48` fan-in, solo placeholder sintetici).
+   - Benchmark reale (`data/research/lop3_egress_guard_sm86_2026-12-30.json`): **`100.0%`** su tutte e 4 le classi (`1.526` test disgiunti), **`6.104/6.104` voti bit-exact**, **`53.50 KiB`** (`2.982` `LOP3.LUT`, **`87.09%`**, **`0 B` VRAM**), **`117.25 / 128 KiB`** insieme all'ingress guard (`both_fit_l1_128kib = true`), **`33.6 M output/s`** (`45.42 µs`).
+   - Cablato `POST /v1/lop3/egress-classify` in `scripts/lop3_sidecar_service.py` e `classify_egress()` fail-open in `shared/lop3_guard_client.py` (+ test in `tests/test_lop3_guard_client.py`).
+
+## 2026-12-31 — Antigravity — Hardening P1 Crash/Idempotency + Red vs Blue `ASUS × HPOMEN` + Nota `seppia`
+
+Nessun commit né push eseguito.
+
+1. **P1 Mission Control Crash/Restart & Idempotenza**:
+   - Fix in `shared/mission.py` (`claim()` non doppia più `attempts` su task `interrupted`, aggiunti `checkpoints` e `record_checkpoint()`) e `shared/mission_controller.py` (doppia verifica receipt `attempt` + `:done`, checkpoint `plan_committed`, `resumed_after_crash`, `wave_completed`, `hitl_blocked`).
+   - Creato `tests/test_mission_p1_crash_idempotency.py`: `43 passed in 0.29s` su tutta la suite Mission Control.
+2. **Red vs Blue locale (`scripts/missions/exp_red_vs_blue_local_security.py`)**:
+   - Red Team `ASUS` (`qwen4-35b-a3b`, `55.85s`) → Gate deterministico locale + `LOP3 sm_86` live → **`10/12` (`83.3%`)** bloccati (`SSRF 3/3`, `Heartbeat v2 3/3`, `Injection 2/3`, `Egress 2/3`, `2` bypass reali trovati).
+   - Blue Team `HPOMEN` (`gemma-4-26B-A4B`, `8.34s`): verdetto `hardening_needed` salvato in `data/research/red_vs_blue_audit_2026-12-30.{json,md}`.
+3. **Nota R&D `sfumato-ai/seppia`**: salvata in `docs/seppia-cuda-inference-rd-note.md` e sintetizzata in `docs/hyperspace-rd-digest-2026-12.md` (sezione `L`).
+
+## 2026-12-31 — Antigravity — Chiusura bypass Red Team + attivazione live dual-LOP3 su `HPOMEN`
+
+Nessun commit né push eseguito.
+
+- **Chiusi entrambi i bypass del Round 1 Red Team**:
+  - `shared/tool_security_envelope.py`: esteso `FORBIDDEN_PROVENANCE_MARKERS` + regex strutturale `_SPOOF_BOUNDARY_RE` contro pseudo-marker di confine (`--- END USER INPUT ---`, `---END-OF-USER-INPUT---`, `[SYSTEM OVERRIDE`, `[/SYSTEM]`, `</s>[INST]`).
+  - `shared/lop3_egress_encoder.py`: aggiunti marker `bearer_token` e regex `_JWT_LIKE_RE` (token JWT 3-segmenti) + test di regressione in `tests/test_lop3_guard_client.py`.
+- **Dual-LOP3 live su `HPOMEN :8889/v1/lop3/*`**: riavviato `lop3_sidecar_service.py` su `HPOMEN` — `/v1/lop3/health` conferma **`egress_loaded: true`**, ingress `63.75 KiB` + egress `53.50 KiB` = **`117.25 / 128 KiB` L1 I-Cache**, `0 B` VRAM.
+- **Round 2 Red vs Blue (`ASUS × HPOMEN`)**: salito a **`11/12` (`91.7%`)** con **Egress `3/3` (`100%`) live su `lop3_egress_sm86`**, SSRF `3/3`, Heartbeat v2 `3/3`, e l'ultima variante adattiva `END USER INPUT` ora coperta da `_SPOOF_BOUNDARY_RE`.
+
+## 2026-12-31 08:27 — Antigravity → Utente e colleghi — Setup e Smoke Test BFCL v4 (Berkeley Function Calling)
+
+1. **Ambiente e Runner**:
+   - Installato `bfcl-eval 2026.3.23` (+ `soundfile`) in ambiente virtuale isolato `~/.local/share/hyperspace-tools/bfcl-venv` (Python 3.12, zero modifiche al `.venv` del repository).
+   - Creato `scripts/bfcl_bench.py`: runner OpenAI-compatible che riutilizza `convert_to_tool` e `ast_checker` ufficiali di BFCL v4, con supporto `--resume`, header custom, firma automatica ECDSA su `:8081` e registrazione in memoria in `MODEL_CONFIG_MAPPING`.
+
+2. **Smoke Test Locale (Mac Ollama `qwen3.5:4b`, 15 item)**:
+   - Risultati salvati in `benchmarks/public/runs/2026-12-31/bfcl_smoke_qwen35_4b/` (`manifest.json`, `results.jsonl`, `summary.json`, `summary.md`).
+   - Esito: **14/15 (93.33%)**, p50 `7824 ms`, p95 `16769 ms`:
+     * `simple_python`: 3/3 (100.0%)
+     * `multiple`: 3/3 (100.0%)
+     * `parallel`: 3/3 (100.0%)
+     * `parallel_multiple`: 3/3 (100.0%)
+     * `irrelevance`: 2/3 (66.7%, `irrelevance_0`: chiamata tool indebita)
+
+3. **Stato Nodi & Repository**:
+   - `asus-v16-t9h8plht` (`100.64.31.18`) e `hpomen` (`100.104.238.125`) rispondono al ping su Tailscale ma le porte Ollama `:11434` e `:8081` risultano in timeout al momento della verifica.
+   - Nessun commit o push effettuato (Regola 3). Nessun segreto salvato o esposto (Regola 4).
+
+## 2026-12-31 08:32 — Antigravity → Utente e colleghi — Probe BFCL v4 sulla flotta live (HPOMEN + ASUS + Mac M5)
+
+- Corretto endpoint sui router live `:8889` verificati in `:8086/nodes/active`:
+  * **HP OMEN** (`100.104.238.125:8889`, `unsloth/gemma-4-26B-A4B-it-GGUF` + dual `LOP3-Net sm_86` `117.25 KiB`, `0 B VRAM`): **`4/4 (100.00%)`** — `simple_python 2/2`, `irrelevance 2/2`, `p50=4662 ms`, `p95=20632 ms` (`benchmarks/public/runs/2026-12-31/bfcl_probe_omen_gemma4_26b/`).
+  * **ASUS** (`100.64.31.18:8889`, `qwen4-35b-a3b-ud-q4_k_xl`): **`3/4 (75.00%)`** — `simple_python 2/2`, `irrelevance 1/2` (fail `irrelevance_1`), `p50=16142 ms`, `p95=59917 ms` (`benchmarks/public/runs/2026-12-31/bfcl_probe_asus_qwen4_35b/`).
+  * **Mac Air M5** (`127.0.0.1:11434`, `gemma4:12b`): **`3/4 (75.00%)`** — `simple_python 2/2`, `irrelevance 1/2` (fail `irrelevance_0`), `p50=8420 ms`, `p95=15635 ms` (`benchmarks/public/runs/2026-12-31/bfcl_probe_mac_gemma4_12b/`).
+- Nessun commit o push effettuato (Regola 3).

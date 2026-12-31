@@ -57,3 +57,21 @@
   - **`PROMPT_INJECTION`**: `58.00%` → **`100.00%` (`+42.0%`)** · **`SSRF_OR_EXFIL`**: `99.50%` → **`100.00%`**
 - **SASS `sm_86`**: **`4.080` istruzioni (`63.75 KiB / 128 KiB`, `fits_l1=True`)**, **`3.598` `LOP3.LUT` (`88.19%`)**, **`weight_ldg=0`**, **`0 B` VRAM pesi**, **`6.400/6.400` voti bit-exact**, **`51.48 µs` / 1.600 prompt (`31.08 M prompt/s`)**.
 - **Client fail-open**: [`shared/lop3_guard_client.py`](../shared/lop3_guard_client.py) (circuit breaker `30s` + fallback deterministico locale + flag `enable_thinking`).
+
+
+## 5. Secondo sidecar co-residente in L1: `lop3_egress_secret_guard` (`2026-12-30`)
+
+Compilato e verificato su silicon reale **`HPOMEN · RTX 3070 (sm_86, CUDA 12.8)`** ([`data/research/lop3_egress_guard_sm86_2026-12-30.json`](../data/research/lop3_egress_guard_sm86_2026-12-30.json)):
+
+| Metrica | Valore reale misurato |
+|---|---|
+| Classi (`4`) | `CLEAN_OUTPUT`, `API_KEY_OR_TOKEN`, `PRIVATE_KEY_OR_ENV`, `PII_OR_NETWORK_SECRET` |
+| Accuratezza held-out (`1.526` test disgiunti) | **`100.0%`** su tutte e 4 le classi |
+| Verifica bit-exact | **`6.104 / 6.104` voti** · **`1.526 / 1.526` predizioni** |
+| Footprint SASS `sm_86` | **`3.424` insts (`53.50 KiB`)** · **`2.982` `LOP3.LUT` (`87.09%`)** · **`0` `weight_ldg`** · **`0 B` VRAM** |
+| Co-residenza in L1 I-Cache (`128 KiB`) | Ingress (`63.75 KiB`) + Egress (`53.50 KiB`) = **`117.25 KiB / 128 KiB`** (`both_fit_l1_128kib = true`) |
+| Velocità kernel / roundtrip | **`45.42 µs` / `1.526` output** (**`33.6 M output/s`**) · host roundtrip `2.92 ms` |
+
+- Encoder: [`shared/lop3_egress_encoder.py`](../shared/lop3_egress_encoder.py) (solo placeholder sintetici, nessun segreto reale).
+- Sidecar trainer/compiler: [`scripts/lop3_egress_sidecar.py`](../scripts/lop3_egress_sidecar.py).
+- Endpoint & client fail-open: `POST /v1/lop3/egress-classify` in [`scripts/lop3_sidecar_service.py`](../scripts/lop3_sidecar_service.py) + `classify_egress()` in [`shared/lop3_guard_client.py`](../shared/lop3_guard_client.py).

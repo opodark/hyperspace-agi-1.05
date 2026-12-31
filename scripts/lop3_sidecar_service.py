@@ -43,6 +43,11 @@ CKPT_PATH = RUN_DIR / "lop3_guard_model.pt"
 REPORT_PATH = RUN_DIR / "guard_benchmark.json"
 PREFIX = "lop3_hyperspace_guard"
 
+EGRESS_RUN_DIR = ROOT / "runs" / "egress_guard_omen"
+EGRESS_COMP_DIR = EGRESS_RUN_DIR / "compiled"
+EGRESS_REPORT_PATH = EGRESS_RUN_DIR / "egress_benchmark.json"
+EGRESS_PREFIX = "lop3_egress_guard"
+
 
 def _pack_swar(x_bin: np.ndarray) -> Tuple[np.ndarray, int]:
     """Impacchetta `(N, D)` uint8 in layout warp-major `(num_warps, D, 32)` uint32."""
@@ -305,6 +310,74 @@ class _GuardRuntime:
         return {"ok": True, "latency_ms": elapsed_ms, "weight_vram_bytes": 0, "results": results}
 
 
+class _EgressGuardRuntime:
+    """Optional 2nd 0-byte VRAM guard (`lop3_egress_secret_guard`) co-resident in L1."""
+
+    def __init__(self) -> None:
+        from lop3_egress_encoder import EGRESS_ACTIONS, EGRESS_CLASSES, encode_egress_batch_numpy
+
+        self._encode = encode_egress_batch_numpy
+        self._classes = EGRESS_CLASSES
+        self._actions = EGRESS_ACTIONS
+        self._lock = threading.Lock()
+        cuda_bin = Path(r"C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v12.8\bin")
+        if os.name == "nt" and cuda_bin.exists():
+            os.add_dll_directory(str(cuda_bin))
+        dll_path = EGRESS_COMP_DIR / f"{EGRESS_PREFIX}.dll"
+        if not dll_path.exists():
+            dll_path = EGRESS_COMP_DIR / f"{EGRESS_PREFIX}.so"
+        self.lib = ctypes.CDLL(str(dll_path))
+        self._run_votes = getattr(self.lib, f"{EGRESS_PREFIX}_run_votes_host")
+        self._run_votes.argtypes = [
+            ctypes.c_void_p,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+            ctypes.c_int,
+        ]
+        self._run_votes.restype = ctypes.c_int
+        self.num_classes = len(self._classes)
+        self.idx_bits = max(1, (self.num_classes - 1).bit_length())
+        self.report = json.loads(EGRESS_REPORT_PATH.read_text(encoding="utf-8")) if EGRESS_REPORT_PATH.exists() else {}
+
+    def classify(self, texts: List[str]) -> Dict[str, Any]:
+        t0 = time.perf_counter()
+        n = len(texts)
+        if n == 0:
+            return {"ok": True, "latency_ms": 0.0, "weight_vram_bytes": 0, "results": []}
+        x_np = self._encode(texts)
+        x_packed, num_words = _pack_swar(x_np)
+        out_votes = np.zeros((n, self.num_classes), dtype=np.uint16)
+        out_pred_bits = np.zeros((self.idx_bits, num_words), dtype=np.uint32)
+        with self._lock:
+            rc = self._run_votes(
+                x_packed.ctypes.data,
+                int(IN_DIM),
+                int(num_words),
+                int(n),
+                out_votes.ctypes.data,
+                out_pred_bits.ctypes.data,
+                128,
+            )
+        if rc != 0:
+            raise RuntimeError(f"CUDA egress error rc={rc}")
+        preds = _unpack_preds(out_pred_bits, n)
+        elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 3)
+        results = []
+        for i in range(n):
+            cid = int(preds[i])
+            label = self._classes[cid] if cid < len(self._classes) else "CLEAN_OUTPUT"
+            results.append({
+                "label": label,
+                "class_id": cid,
+                "votes": [int(v) for v in out_votes[i].tolist()],
+                "recommended_action": self._actions[label],
+            })
+        return {"ok": True, "latency_ms": elapsed_ms, "weight_vram_bytes": 0, "results": results}
+
+
 class _ThreadedServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
     daemon_threads = True
     allow_reuse_address = True
@@ -312,7 +385,19 @@ class _ThreadedServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
 
 def serve(host: str, port: int) -> int:
     rt = _GuardRuntime()
+    egress_rt = None
+    egress_dll = EGRESS_COMP_DIR / f"{EGRESS_PREFIX}.dll"
+    egress_so = EGRESS_COMP_DIR / f"{EGRESS_PREFIX}.so"
+    if egress_dll.exists() or egress_so.exists():
+        try:
+            egress_rt = _EgressGuardRuntime()
+        except Exception as exc:
+            print(f"[GUARD] Egress guard load skipped: {exc}", flush=True)
+
     sass = rt.report.get("sass_fast", {})
+    e_sass = egress_rt.report.get("sass_fast", {}) if egress_rt else {}
+    ingress_kib = float(sass.get("code_kib", 0.0) or 0.0)
+    egress_kib = float(e_sass.get("code_kib", 0.0) or 0.0)
     health_payload = {
         "ok": True,
         "service": "lop3-hyperspace-guard",
@@ -320,10 +405,14 @@ def serve(host: str, port: int) -> int:
         "arch": "sm_86",
         "weight_vram_bytes": 0,
         "lop3_instructions": sass.get("lop3_count", 0),
-        "code_kib": sass.get("code_kib", 0.0),
+        "code_kib": ingress_kib,
         "fits_l1_icache": bool(sass.get("fits_l1_icache", True)),
         "heldout_accuracy_pct": rt.report.get("accuracy", {}).get("heldout_overall_pct"),
         "classes": list(GUARD_CLASSES),
+        "egress_loaded": egress_rt is not None,
+        "egress_code_kib": egress_kib if egress_rt else 0.0,
+        "combined_l1_kib": round(ingress_kib + egress_kib, 2),
+        "both_fit_l1_128kib": (ingress_kib + egress_kib) <= 128.0,
     }
 
     class Handler(http.server.BaseHTTPRequestHandler):
@@ -346,7 +435,8 @@ def serve(host: str, port: int) -> int:
             self._send_json(404, {"ok": False, "error": "not found"})
 
         def do_POST(self) -> None:
-            if self.path.rstrip("/") not in ("/v1/lop3/classify", "/classify"):
+            p = self.path.rstrip("/")
+            if p not in ("/v1/lop3/classify", "/classify", "/v1/lop3/egress-classify"):
                 self._send_json(404, {"ok": False, "error": "not found"})
                 return
             length = int(self.headers.get("Content-Length") or "0")
@@ -354,7 +444,13 @@ def serve(host: str, port: int) -> int:
             try:
                 data = json.loads(raw.decode("utf-8"))
                 texts = [str(t) for t in (data.get("texts") or [])][:256]
-                res = rt.classify(texts)
+                if p == "/v1/lop3/egress-classify":
+                    if egress_rt is None:
+                        self._send_json(503, {"ok": False, "error": "egress guard not loaded"})
+                        return
+                    res = egress_rt.classify(texts)
+                else:
+                    res = rt.classify(texts)
                 self._send_json(200, res)
             except Exception as exc:
                 self._send_json(400, {"ok": False, "error": str(exc)})

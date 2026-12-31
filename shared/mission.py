@@ -171,6 +171,7 @@ class MissionStore:
             "plan_version": 1,
             "capabilities_snapshot": dict(capabilities or {}),
             "receipts": {},
+            "checkpoints": [],
             "tasks": [],
             "plan_log": [],
             "reviews": [],
@@ -302,13 +303,15 @@ class MissionStore:
             now = self.clock()
             was_interrupted = task.pop("interrupted", False)
             task["status"] = "running"
-            task["attempts"] += 1
+            if not was_interrupted:
+                task["attempts"] += 1
+                mission["counters"]["steps"] = mission["counters"].get("steps", 0) + 1
+            else:
+                task["attempts"] = max(1, int(task.get("attempts") or 1))
             task["started_at"] = _iso(now)
             task["updated_at"] = _iso(now)
             mission["status"] = "running"
             mission["started_at"] = mission.get("started_at") or _iso(now)
-            if not was_interrupted:
-                mission["counters"]["steps"] = mission["counters"].get("steps", 0) + 1
             claimed.update(task)
 
         self._mutate(mission_id, mutate)
@@ -435,6 +438,31 @@ class MissionStore:
         if not mission:
             return None
         return (mission.get("receipts") or {}).get(idempotency_key)
+
+    def record_checkpoint(self, mission_id, phase, detail=None):
+        """Persist a durable checkpoint at a costly workflow boundary."""
+        now = self.clock()
+        entry = {}
+
+        def mutate(mission):
+            checkpoints = mission.setdefault("checkpoints", [])
+            cp = {
+                "checkpoint_id": "cp-" + uuid.uuid4().hex[:10],
+                "phase": _clean(phase, 64),
+                "plan_version": int(mission.get("plan_version") or 1),
+                "status": mission.get("status", ""),
+                "at": _iso(now),
+                "counters": dict(mission.get("counters") or {}),
+                "receipt_count": len(mission.get("receipts") or {}),
+                "detail": dict(detail or {}),
+            }
+            checkpoints.append(cp)
+            if len(checkpoints) > 50:
+                del checkpoints[:-50]
+            entry.update(cp)
+
+        self._mutate(mission_id, mutate)
+        return entry
 
     def set_verification(self, mission_id, task_id, verification):
         def mutate(mission):

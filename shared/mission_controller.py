@@ -145,11 +145,14 @@ class MissionController:
         return view
 
     def _run_task(self, mission_id, task):
-        attempt = task.get("attempts", 1)
+        attempt = max(1, int(task.get("attempts") or 1))
         idempotency_key = f"{mission_id}:{task['task_id']}:{attempt}"
-        receipt = getattr(self.store, "get_receipt", lambda mid, ikey: None)(mission_id, idempotency_key)
-        if receipt and isinstance(receipt.get("result"), dict) and receipt["result"].get("ok"):
-            return receipt["result"]
+        canonical_key = f"{mission_id}:{task['task_id']}:done"
+        get_receipt = getattr(self.store, "get_receipt", lambda mid, ikey: None)
+        for key in (idempotency_key, canonical_key):
+            receipt = get_receipt(mission_id, key)
+            if receipt and isinstance(receipt.get("result"), dict) and receipt["result"].get("ok"):
+                return receipt["result"]
 
         task_view = dict(task)
         task_view["idempotency_key"] = idempotency_key
@@ -164,6 +167,7 @@ class MissionController:
             try:
                 if hasattr(self.store, "record_receipt"):
                     self.store.record_receipt(mission_id, idempotency_key, "task_execution", outcome)
+                    self.store.record_receipt(mission_id, canonical_key, "task_execution", outcome)
             except Exception:
                 pass
         return outcome
@@ -375,6 +379,8 @@ class MissionController:
             self._finish_mission(mission_id, "failed", f"invalid plan: {error}")
             return False
         self._emit("plan", mission_id, {"tasks": len(tasks)})
+        if hasattr(self.store, "record_checkpoint"):
+            self.store.record_checkpoint(mission_id, "plan_committed", {"tasks": len(tasks)})
         epi = self._epigenetics()
         if epi is not None:
             try:
@@ -446,6 +452,8 @@ class MissionController:
                 # hanno più un thread — tornano `pending` e ripartono.
                 self.store.reclaim_orphans(mission_id)
                 self.store.finish(mission_id, "running")
+                if hasattr(self.store, "record_checkpoint"):
+                    self.store.record_checkpoint(mission_id, "resumed_after_crash", {})
             with ThreadPoolExecutor(max_workers=budget["max_concurrency"]) as pool:
                 self._loop(mission_id, start, deadline, pool)
             self._emit("mission_end", mission_id, {})
@@ -485,6 +493,8 @@ class MissionController:
                     reason = self._apply_result(mission_id, task, outcome)
                     if reason:
                         replan_reason = reason
+                if hasattr(self.store, "record_checkpoint"):
+                    self.store.record_checkpoint(mission_id, "wave_completed", {"tasks": len(results)})
                 if replan_reason:
                     mission = self.store.get(mission_id)
                     if mission["counters"].get("replans", 0) >= mission_policy.effective_budget(mission, self.budget)["max_replans"]:
@@ -619,6 +629,8 @@ class MissionController:
 
     def _finish_mission(self, mission_id, status, reason=""):
         res = self.store.finish(mission_id, status, reason)
+        if status == "blocked" and hasattr(self.store, "record_checkpoint"):
+            self.store.record_checkpoint(mission_id, "hitl_blocked", {"reason": reason})
         if self.causal_graph:
             self._record_mission_terminal_causality(mission_id, status, reason)
         epi = self._epigenetics()
