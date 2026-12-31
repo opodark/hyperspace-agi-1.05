@@ -1,0 +1,19 @@
+{
+  "model": "hyperspace-smart-fleet-fastpath",
+  "base_url": "http://127.0.0.1:8085/v1/fleet/tool-call",
+  "bfcl_eval_version": "2026.3.23",
+  "total_passed": 13,
+  "total_items": 20,
+  "overall_accuracy_pct": 65.0,
+  "overall_latency_p50_ms": 105426.7,
+  "overall_latency_p95_ms": 263815.7,
+  "categories": {
+    "multi_turn_base": {
+      "passed": 13,
+      "total": 20,
+      "accuracy_pct": 65.0,
+      "latency_p50_ms": 105426.7,
+      "latency_p95_ms": 263815.7
+    }
+  }
+}

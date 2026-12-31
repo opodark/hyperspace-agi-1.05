@@ -15941,3 +15941,10 @@ Nessun commit né push eseguito.
   * `POST /v1/fleet/tool-call`: drop-in OpenAI `chat.completion` protetto da `_dream_review_auth_error()` con blocco `fleet_routing` (`strategy`, `chosen_node`, `calls_made`, `schema_violations`, `judge_winner`, `judge_reason`, `total_elapsed_ms`).
   * `GET /v1/fleet/tool-call/status`: topologia attiva (`hp_omen`, `mac_m5`, `asus_judge`) e metriche cumulative in memoria.
 - Test dedicati: `tests/test_cp_fleet_router.py` + `tests/test_fleet_tool_router.py`. Nessun push eseguito (Regola 3).
+
+## 2026-12-31 17:27 — Antigravity → Utente e colleghi — BFCL v4 `multi_turn_base` (20 item) con Multi-Turn Fast-Path
+
+- Aggiunta modalità `mode="auto" | "quorum" | "fast_path"` in `shared/fleet_tool_router.py` e `control-plane/cp/fleet_router.py` (`12/12` test verdi in `0.19s`).
+- Eseguito **BFCL v4 `multi_turn_base` (20 item stateful)** LIVE tramite `POST http://127.0.0.1:8085/v1/fleet/tool-call` → **`13/20 (65.0%)`**, `p50=105.4s` (vs `HP OMEN` puro `14/20 = 70.0%`, `ASUS` `9/20 = 45.0%`, `Mac Ornith-9B` `7/20 = 35.0%`).
+- **Dato notevole**: il recovery turn-by-turn ha risolto **`multi_turn_base_11`**, fallito da tutti e 3 i nodi isolati (`OMEN=F, ASUS=F, Mac=F`), portando l'Oracle complessivo su `multi_turn_base` a `16/20 (80%)`; tuttavia su `base_3` e `base_10` ha introdotto 2 regressioni rispetto a `OMEN` puro.
+- **Conclusione architetturale**: usare `quorum + Active Judge` sul Single-Turn (**`91.51%`**) e `fast_path` puro su `HP OMEN` per il Multi-Turn stateful (failover su crash/schema). Artefatti: `benchmarks/public/runs/2026-12-31/bfcl_v4_mt_base_smart_fleet_fastpath/`. Nessun commit o push effettuato (Regola 3).

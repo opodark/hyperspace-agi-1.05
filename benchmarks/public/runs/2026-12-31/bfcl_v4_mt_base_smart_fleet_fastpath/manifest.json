@@ -1,0 +1,15 @@
+{
+  "base_url": "http://127.0.0.1:8085/v1/fleet/tool-call",
+  "model": "hyperspace-smart-fleet-fastpath",
+  "categories": [
+    "multi_turn_base"
+  ],
+  "limit": 20,
+  "offset": 0,
+  "temperature": 0.0,
+  "max_tokens": 1024,
+  "timeout": 240,
+  "headers": [],
+  "bfcl_eval_version": "2026.3.23",
+  "timestamp": "2026-12-31T16:43:46+0100"
+}

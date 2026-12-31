@@ -44,6 +44,38 @@ INFRA_ERROR_MARKERS = (
     "connection refused",
 )
 
+TOOL_EXEC_ERROR_MARKERS = (
+    "error",
+    "exception",
+    "traceback",
+    "not found",
+    "does not exist",
+    "invalid",
+    "failed",
+    "cannot ",
+    "no such file",
+    "permission denied",
+    "unauthorized",
+    "missing required",
+)
+
+
+def _detect_multi_turn_state(messages: Sequence[Dict[str, Any]]) -> Tuple[bool, bool]:
+    """Rileva (is_multi_turn, last_tool_had_error) dai messaggi OpenAI."""
+    has_tool_history = False
+    last_tool_err = False
+    for msg in messages or []:
+        if not isinstance(msg, dict):
+            continue
+        if msg.get("role") == "tool":
+            has_tool_history = True
+            content = str(msg.get("content") or "").lower()
+            last_tool_err = any(m in content for m in TOOL_EXEC_ERROR_MARKERS)
+        elif msg.get("role") == "user":
+            # Nuovo turno utente: azzera il flag di errore del turno precedente
+            last_tool_err = False
+    return has_tool_history, last_tool_err
+
 
 @dataclass(frozen=True)
 class FleetNode:
@@ -389,6 +421,7 @@ class SmartFleetToolRouter:
         invoker: Optional[Callable[..., CandidateResponse]] = None,
         use_active_judge: bool = True,
         compare_exact_args: bool = False,
+        mode: str = "auto",  # auto | quorum | fast_path
     ) -> None:
         self.primary = primary
         self.secondary = secondary
@@ -396,6 +429,7 @@ class SmartFleetToolRouter:
         self._invoke = invoker or call_openai_node
         self.use_active_judge = use_active_judge
         self.compare_exact_args = compare_exact_args
+        self.mode = mode if mode in ("auto", "quorum", "fast_path") else "auto"
 
     def _score_candidate(
         self, cand: CandidateResponse, schema_map: Dict[str, Dict[str, Any]]
@@ -418,16 +452,47 @@ class SmartFleetToolRouter:
         t0 = time.perf_counter()
         schema_map = build_tool_schema_map(tools)
 
-        # Stage 1: Primary (A) + Secondary (B) in parallel
-        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
-            fut_a = pool.submit(
-                self._invoke, self.primary, messages, tools, temperature=temperature, max_tokens=max_tokens
+        is_multi_turn, last_tool_err = _detect_multi_turn_state(messages)
+        use_fast_path = (
+            self.mode == "fast_path"
+            or (self.mode == "auto" and is_multi_turn and not last_tool_err)
+        )
+
+        if use_fast_path:
+            # Multi-Turn Fast-Path: interroga solo Primary (1 chiamata).
+            # Scala al quorum solo se Primary crasha o viola lo Schema Gate.
+            cand_a = self._score_candidate(
+                self._invoke(
+                    self.primary, messages, tools, temperature=temperature, max_tokens=max_tokens
+                ),
+                schema_map,
             )
-            fut_b = pool.submit(
-                self._invoke, self.secondary, messages, tools, temperature=temperature, max_tokens=max_tokens
+            if not cand_a.is_infra_error and cand_a.schema_violations == 0:
+                return RoutingDecision(
+                    chosen=cand_a,
+                    strategy="fast_path_primary",
+                    calls_made=1,
+                    candidates={self.primary.name: cand_a},
+                    total_elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+                )
+            # Escalation: Primary ha fallito schema/infra -> chiama Secondary
+            cand_b = self._score_candidate(
+                self._invoke(
+                    self.secondary, messages, tools, temperature=temperature, max_tokens=max_tokens
+                ),
+                schema_map,
             )
-            cand_a = self._score_candidate(fut_a.result(), schema_map)
-            cand_b = self._score_candidate(fut_b.result(), schema_map)
+        else:
+            # Stage 1: Primary (A) + Secondary (B) in parallel
+            with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+                fut_a = pool.submit(
+                    self._invoke, self.primary, messages, tools, temperature=temperature, max_tokens=max_tokens
+                )
+                fut_b = pool.submit(
+                    self._invoke, self.secondary, messages, tools, temperature=temperature, max_tokens=max_tokens
+                )
+                cand_a = self._score_candidate(fut_a.result(), schema_map)
+                cand_b = self._score_candidate(fut_b.result(), schema_map)
 
         candidates: Dict[str, CandidateResponse] = {
             self.primary.name: cand_a,

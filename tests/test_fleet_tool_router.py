@@ -145,3 +145,44 @@ def test_router_infra_failover_replaces_crashed_node():
     assert decision.calls_made == 3
     assert "asus" in decision.candidates
     assert decision.chosen.node_name in ("omen", "asus")
+
+
+def test_router_multi_turn_auto_fast_path_uses_1_call():
+    p, s, j = _make_nodes()
+    called = []
+
+    def fake_invoke(node, messages, tools, **kwargs):
+        called.append(node.name)
+        return CandidateResponse(node_name=node.name, tool_calls=[{"get_weather": {"city": "Milan"}}])
+
+    router = SmartFleetToolRouter(p, s, j, invoker=fake_invoke, mode="auto")
+    msgs = [
+        {"role": "user", "content": "Weather in Rome"},
+        {"role": "assistant", "content": None},
+        {"role": "tool", "tool_call_id": "c1", "content": '{"temp": 22}'},
+        {"role": "user", "content": "Now Milan"},
+    ]
+    decision = router.route(msgs, SAMPLE_TOOLS)
+    assert decision.strategy == "fast_path_primary"
+    assert decision.calls_made == 1
+    assert called == ["omen"]
+
+
+def test_router_multi_turn_escalates_to_quorum_on_tool_error():
+    p, s, j = _make_nodes()
+    called = []
+
+    def fake_invoke(node, messages, tools, **kwargs):
+        called.append(node.name)
+        return CandidateResponse(node_name=node.name, tool_calls=[{"get_weather": {"city": "Rome", "unit": "celsius"}}])
+
+    router = SmartFleetToolRouter(p, s, j, invoker=fake_invoke, mode="auto")
+    msgs = [
+        {"role": "user", "content": "Weather in Rome"},
+        {"role": "assistant", "content": None},
+        {"role": "tool", "tool_call_id": "c1", "content": "Error: invalid unit 'kelvin'"},
+    ]
+    decision = router.route(msgs, SAMPLE_TOOLS)
+    assert decision.strategy == "quorum_agree"
+    assert decision.calls_made == 2
+    assert set(called) == {"omen", "mac"}

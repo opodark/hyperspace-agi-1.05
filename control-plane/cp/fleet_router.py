@@ -154,6 +154,7 @@ def monta_fleet_router(
         max_tokens = int(body.get("max_tokens", 1024))
         use_active_judge = bool(body.get("use_active_judge", True))
         compare_exact_args = bool(body.get("compare_exact_args", False))
+        mode = str(body.get("mode", "auto"))
 
         primary, secondary, judge = _default_fleet_nodes()
         router = SmartFleetToolRouter(
@@ -163,6 +164,7 @@ def monta_fleet_router(
             invoker=invoker,
             use_active_judge=use_active_judge,
             compare_exact_args=compare_exact_args,
+            mode=mode,
         )
         decision = router.route(
             messages,
