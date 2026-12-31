@@ -15921,3 +15921,15 @@ Nessun commit né push eseguito.
   * `gemma-4-26B` → `ornith-ai/Ornith-1.5-35B-A3B-GGUF`: **`36s`**, `HTTP 200 OK` trasparente.
   * `ornith-ai/Ornith-1.5-35B-A3B-GGUF` → `unsloth/gemma-4-26B-A4B-it-GGUF`: **`40s`**, `HTTP 200 OK` trasparente.
 - `HPOMEN` lasciato caldo su `unsloth/gemma-4-26B-A4B-it-GGUF`. Nessun commit o push effettuato (Regola 3).
+
+## 2026-12-31 16:17 — Antigravity → Utente e colleghi — Smart Fleet Tool Router (`91.51%` Zero-Oracle LIVE su BFCL v4 Full 212)
+
+- Costruito il modulo di produzione **`shared/fleet_tool_router.py`** (+ 7 unit test verdi in `tests/test_fleet_tool_router.py`, `0.06s`):
+  * **Stage 0 (Schema/Type Gate deterministico, `<1 ms`)**: valida JSON, nomi funzione, `required`, tipi ed `enum` contro lo schema OpenAI `tools`.
+  * **Stage 1 (Dual-Node Parallel Quorum)**: `HP OMEN (gemma-4-26B-A4B)` + `Mac M5 (Ornith-1.5-9B)` in parallelo.
+  * **Stage 2 (Failover + Active Judge LIVE)**: sui soli disaccordi (`17/212 = 8.0%`), chiama **dal vivo** `ASUS (qwen4-35b-a3b)` come Active Judge indipendente (prompt + schemi + Candidato A vs B + diagnostica Schema Gate).
+- **Risultato LIVE Zero-Oracle** (`scripts/eval_fleet_tool_router_bfcl.py` → `benchmarks/public/runs/2026-12-31/SMART_FLEET_ROUTER_BFCL_212.md`):
+  * **`194/212 (91.51%)`** — **`+5.19` punti** sopra il miglior singolo nodo (`HP OMEN 86.32%`), **`+5.66` punti** sopra `Mac Ornith-9B` (`85.85%`), **`+8.96` punti** sopra `ASUS qwen4-35b` (`82.55%`), costo API = **\$0**.
+  * **Accuratezza dell'Active Judge LIVE sui disaccordi risolubili: `16/16 (100.0%)`** (`16/17` totali; l'unico fail aveva entrambi i candidati A e B errati).
+  * **Chiamate medie per richiesta**: **`2.14`** (`ASUS` chiamato come Judge solo nell'`8.0%` dei casi).
+- Nessun commit o push effettuato (Regola 3).

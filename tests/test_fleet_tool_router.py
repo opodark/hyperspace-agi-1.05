@@ -1,0 +1,147 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Unit tests for shared/fleet_tool_router.py (deterministic, zero network)."""
+from __future__ import annotations
+
+import pytest
+
+from shared.fleet_tool_router import (
+    CandidateResponse,
+    FleetNode,
+    SmartFleetToolRouter,
+    build_tool_schema_map,
+    parse_judge_verdict,
+    parse_openai_tool_calls,
+    validate_tool_calls_against_schema,
+)
+
+
+SAMPLE_TOOLS = [
+    {
+        "type": "function",
+        "function": {
+            "name": "get_weather",
+            "description": "Get weather for a city.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "city": {"type": "string"},
+                    "unit": {"type": "string", "enum": ["celsius", "fahrenheit"]},
+                    "days": {"type": "integer"},
+                },
+                "required": ["city"],
+            },
+        },
+    }
+]
+
+
+def _make_nodes():
+    return (
+        FleetNode("omen", "http://omen/v1/chat/completions", "gemma-4-26b"),
+        FleetNode("mac", "http://mac/v1/chat/completions", "ornith-1.5-9b"),
+        FleetNode("asus", "http://asus/v1/chat/completions", "qwen4-35b"),
+    )
+
+
+def test_schema_gate_catches_missing_required_type_and_enum():
+    smap = build_tool_schema_map(SAMPLE_TOOLS)
+    score_ok, details_ok = validate_tool_calls_against_schema(
+        [{"get_weather": {"city": "Rome", "unit": "celsius", "days": 3}}], smap
+    )
+    assert score_ok == 0
+    assert details_ok == []
+
+    score_bad, details_bad = validate_tool_calls_against_schema(
+        [{"get_weather": {"unit": "kelvin", "days": "three"}}], smap
+    )
+    assert score_bad >= 8  # missing required city (+3), enum (+3), integer (+2)
+    assert any("missing_required:city" in d for d in details_bad)
+    assert any("enum_mismatch" in d for d in details_bad)
+    assert any("expected_integer" in d for d in details_bad)
+
+
+def test_parse_judge_verdict_handles_json_and_thinking_tags():
+    w, r = parse_judge_verdict('<think>Let me compare...</think>{"winner": "B", "reason": "Covers both cities."}')
+    assert w == "B"
+    assert "both cities" in r
+
+    w2, _ = parse_judge_verdict('Winner is A because B missed required city.')
+    assert w2 == "A"
+
+
+def test_parse_openai_tool_calls_detects_truncated_json():
+    calls, err = parse_openai_tool_calls(
+        {"tool_calls": [{"function": {"name": "get_weather", "arguments": '{"city": "Rom'}}]}
+    )
+    assert calls == []
+    assert err is not None and "invalid_json_args" in err
+
+
+def test_router_quorum_agree_uses_only_2_calls():
+    p, s, j = _make_nodes()
+    called = []
+
+    def fake_invoke(node, messages, tools, **kwargs):
+        called.append(node.name)
+        return CandidateResponse(node_name=node.name, tool_calls=[{"get_weather": {"city": "Rome"}}])
+
+    router = SmartFleetToolRouter(p, s, j, invoker=fake_invoke)
+    decision = router.route([{"role": "user", "content": "Weather in Rome"}], SAMPLE_TOOLS)
+    assert decision.strategy == "quorum_agree"
+    assert decision.calls_made == 2
+    assert "asus" not in called
+
+
+def test_router_schema_gate_picks_clean_candidate_without_calling_judge():
+    p, s, j = _make_nodes()
+
+    def fake_invoke(node, messages, tools, **kwargs):
+        if node.name == "omen":
+            return CandidateResponse(node_name="omen", tool_calls=[{"get_weather": {"days": "bad"}}])
+        return CandidateResponse(node_name="mac", tool_calls=[{"get_weather": {"city": "Rome", "days": 2}}])
+
+    router = SmartFleetToolRouter(p, s, j, invoker=fake_invoke)
+    decision = router.route([{"role": "user", "content": "Weather in Rome for 2 days"}], SAMPLE_TOOLS)
+    assert decision.strategy == "schema_gate_win"
+    assert decision.chosen.node_name == "mac"
+    assert decision.calls_made == 2
+
+
+def test_router_active_judge_resolves_disagreement():
+    p, s, j = _make_nodes()
+
+    def fake_invoke(node, messages, tools, **kwargs):
+        if node.name == "omen":
+            return CandidateResponse(node_name="omen", tool_calls=[{"get_weather": {"city": "Rome"}}])
+        if node.name == "mac":
+            return CandidateResponse(
+                node_name="mac",
+                tool_calls=[{"get_weather": {"city": "Rome"}}, {"get_weather": {"city": "Milan"}}],
+            )
+        # Judge node receives tools=None
+        assert tools is None
+        return CandidateResponse(node_name="asus", raw_content='{"winner": "B", "reason": "Both cities requested"}')
+
+    router = SmartFleetToolRouter(p, s, j, invoker=fake_invoke)
+    decision = router.route([{"role": "user", "content": "Weather in Rome and Milan"}], SAMPLE_TOOLS)
+    assert decision.strategy == "active_judge"
+    assert decision.judge_winner == "B"
+    assert decision.chosen.node_name == "mac"
+    assert decision.calls_made == 3
+
+
+def test_router_infra_failover_replaces_crashed_node():
+    p, s, j = _make_nodes()
+
+    def fake_invoke(node, messages, tools, **kwargs):
+        if node.name == "omen":
+            return CandidateResponse(node_name="omen", tool_calls=[])
+        if node.name == "mac":
+            return CandidateResponse(node_name="mac", error="http_500: llama-server crashed")
+        return CandidateResponse(node_name="asus", tool_calls=[{"get_weather": {"city": "Rome"}}])
+
+    router = SmartFleetToolRouter(p, s, j, invoker=fake_invoke)
+    decision = router.route([{"role": "user", "content": "Weather in Rome"}], SAMPLE_TOOLS)
+    assert decision.calls_made == 3
+    assert "asus" in decision.candidates
+    assert decision.chosen.node_name in ("omen", "asus")
