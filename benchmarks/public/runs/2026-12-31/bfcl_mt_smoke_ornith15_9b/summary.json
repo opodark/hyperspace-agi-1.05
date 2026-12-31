@@ -1,0 +1,19 @@
+{
+  "model": "hf.co/ornith-ai/Ornith-1.5-9B-GGUF:Q4_K_M",
+  "base_url": "http://127.0.0.1:11434/v1/chat/completions",
+  "bfcl_eval_version": "2026.3.23",
+  "total_passed": 0,
+  "total_items": 2,
+  "overall_accuracy_pct": 0.0,
+  "overall_latency_p50_ms": 115883.1,
+  "overall_latency_p95_ms": 184132.8,
+  "categories": {
+    "multi_turn_base": {
+      "passed": 0,
+      "total": 2,
+      "accuracy_pct": 0.0,
+      "latency_p50_ms": 115883.1,
+      "latency_p95_ms": 184132.8
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "base_url": "http://100.104.238.125:8889/v1/chat/completions",
+  "model": "unsloth/gemma-4-26B-A4B-it-GGUF",
+  "categories": [
+    "simple_python",
+    "irrelevance"
+  ],
+  "limit": 2,
+  "offset": 0,
+  "temperature": 0.0,
+  "max_tokens": 1024,
+  "timeout": 120,
+  "headers": [],
+  "bfcl_eval_version": "2026.3.23",
+  "timestamp": "2026-12-31T08:30:12+0100"
+}

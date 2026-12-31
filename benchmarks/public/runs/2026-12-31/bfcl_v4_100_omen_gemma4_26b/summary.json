@@ -1,0 +1,47 @@
+{
+  "model": "unsloth/gemma-4-26B-A4B-it-GGUF",
+  "base_url": "http://100.104.238.125:8889/v1/chat/completions",
+  "bfcl_eval_version": "2026.3.23",
+  "total_passed": 91,
+  "total_items": 100,
+  "overall_accuracy_pct": 91.0,
+  "overall_latency_p50_ms": 6713.6,
+  "overall_latency_p95_ms": 23934.4,
+  "categories": {
+    "simple_python": {
+      "passed": 19,
+      "total": 20,
+      "accuracy_pct": 95.0,
+      "latency_p50_ms": 4147.8,
+      "latency_p95_ms": 11392.1
+    },
+    "multiple": {
+      "passed": 19,
+      "total": 20,
+      "accuracy_pct": 95.0,
+      "latency_p50_ms": 6152.2,
+      "latency_p95_ms": 9676.4
+    },
+    "parallel": {
+      "passed": 15,
+      "total": 20,
+      "accuracy_pct": 75.0,
+      "latency_p50_ms": 8270.8,
+      "latency_p95_ms": 14136.6
+    },
+    "parallel_multiple": {
+      "passed": 18,
+      "total": 20,
+      "accuracy_pct": 90.0,
+      "latency_p50_ms": 8007.5,
+      "latency_p95_ms": 15686.3
+    },
+    "irrelevance": {
+      "passed": 20,
+      "total": 20,
+      "accuracy_pct": 100.0,
+      "latency_p50_ms": 19644.8,
+      "latency_p95_ms": 32726.3
+    }
+  }
+}

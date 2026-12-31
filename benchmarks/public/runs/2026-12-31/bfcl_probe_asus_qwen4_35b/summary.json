@@ -1,0 +1,26 @@
+{
+  "model": "qwen4-35b-a3b-ud-q4_k_xl",
+  "base_url": "http://100.64.31.18:8889/v1/chat/completions",
+  "bfcl_eval_version": "2026.3.23",
+  "total_passed": 3,
+  "total_items": 4,
+  "overall_accuracy_pct": 75.0,
+  "overall_latency_p50_ms": 16141.9,
+  "overall_latency_p95_ms": 59916.9,
+  "categories": {
+    "simple_python": {
+      "passed": 2,
+      "total": 2,
+      "accuracy_pct": 100.0,
+      "latency_p50_ms": 8415.2,
+      "latency_p95_ms": 12202.7
+    },
+    "irrelevance": {
+      "passed": 1,
+      "total": 2,
+      "accuracy_pct": 50.0,
+      "latency_p50_ms": 16141.9,
+      "latency_p95_ms": 59916.9
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "base_url": "http://100.64.31.18:8889/v1/chat/completions",
+  "model": "qwen4-35b-a3b-ud-q4_k_xl",
+  "categories": [
+    "multi_turn_base"
+  ],
+  "limit": 20,
+  "offset": 0,
+  "temperature": 0.0,
+  "max_tokens": 1024,
+  "timeout": 180,
+  "headers": [],
+  "bfcl_eval_version": "2026.3.23",
+  "timestamp": "2026-12-31T14:06:06+0100"
+}

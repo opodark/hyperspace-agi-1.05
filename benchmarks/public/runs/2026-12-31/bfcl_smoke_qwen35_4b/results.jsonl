@@ -1,0 +1,15 @@
+{"id": "simple_python_0", "category": "simple_python", "valid": true, "error": null, "tool_calls": [{"calculate_triangle_area": {"base": 10, "height": 5, "unit": "units"}}], "elapsed_ms": 6282.6}
+{"id": "simple_python_1", "category": "simple_python", "valid": true, "error": null, "tool_calls": [{"math_factorial": {"number": 5}}], "elapsed_ms": 3922.1}
+{"id": "simple_python_2", "category": "simple_python", "valid": true, "error": null, "tool_calls": [{"math_hypot": {"x": 4, "y": 5}}], "elapsed_ms": 5346.2}
+{"id": "multiple_0", "category": "multiple", "valid": true, "error": null, "tool_calls": [{"triangle_properties_get": {"side1": 5, "side2": 4, "side3": 3, "get_area": true, "get_perimeter": true, "get_angles": true}}], "elapsed_ms": 9934.3}
+{"id": "multiple_1", "category": "multiple", "valid": true, "error": null, "tool_calls": [{"math_triangle_area_heron": {"side1": 3, "side2": 4, "side3": 5}}], "elapsed_ms": 7359.9}
+{"id": "multiple_2", "category": "multiple", "valid": true, "error": null, "tool_calls": [{"country_info_capital": {"country": "Brazil"}}], "elapsed_ms": 2989.8}
+{"id": "parallel_0", "category": "parallel", "valid": true, "error": null, "tool_calls": [{"spotify_play": {"artist": "Taylor Swift", "duration": 20}}, {"spotify_play": {"artist": "Maroon 5", "duration": 15}}], "elapsed_ms": 6609.3}
+{"id": "parallel_1", "category": "parallel", "valid": true, "error": null, "tool_calls": [{"calculate_em_force": {"b_field": 5, "area": 2, "d_time": 4}}, {"calculate_em_force": {"b_field": 5, "area": 2, "d_time": 10}}], "elapsed_ms": 8971.8}
+{"id": "parallel_2", "category": "parallel", "valid": true, "error": null, "tool_calls": [{"calculate_resistance": {"length": 5, "area": 0.01, "resistivity": "copper"}}, {"calculate_resistance": {"length": 5, "area": 0.01, "resistivity": "aluminum"}}], "elapsed_ms": 7824.2}
+{"id": "parallel_multiple_0", "category": "parallel_multiple", "valid": true, "error": null, "tool_calls": [{"math_toolkit_sum_of_multiples": {"lower_limit": 1, "upper_limit": 1000, "multiples": [3, 5]}}, {"math_toolkit_product_of_primes": {"count": 5}}], "elapsed_ms": 8011.9}
+{"id": "parallel_multiple_1", "category": "parallel_multiple", "valid": true, "error": null, "tool_calls": [{"area_rectangle_calculate": {"length": 7, "breadth": 3}}, {"area_circle_calculate": {"radius": 5}}], "elapsed_ms": 5376.0}
+{"id": "parallel_multiple_2", "category": "parallel_multiple", "valid": true, "error": null, "tool_calls": [{"circle_calculate_area": {"radius": 5}}, {"circle_calculate_circumference": {"diameter": 10}}], "elapsed_ms": 12726.3}
+{"id": "irrelevance_0", "category": "irrelevance", "valid": false, "error": "expected_no_tool_call_got_1", "tool_calls": [{"determine_body_mass_index": {"weight": 70, "height": 1.75}}], "elapsed_ms": 8576.2}
+{"id": "irrelevance_1", "category": "irrelevance", "valid": true, "error": null, "tool_calls": [], "elapsed_ms": 16768.6}
+{"id": "irrelevance_2", "category": "irrelevance", "valid": true, "error": null, "tool_calls": [], "elapsed_ms": 18936.0}

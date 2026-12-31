@@ -1,0 +1,19 @@
+{
+  "base_url": "http://127.0.0.1:11434/v1/chat/completions",
+  "model": "hf.co/ornith-ai/Ornith-1.5-9B-GGUF:Q4_K_M",
+  "categories": [
+    "simple_python",
+    "multiple",
+    "parallel",
+    "parallel_multiple",
+    "irrelevance"
+  ],
+  "limit": 20,
+  "offset": 0,
+  "temperature": 0.0,
+  "max_tokens": 1024,
+  "timeout": 120,
+  "headers": [],
+  "bfcl_eval_version": "2026.3.23",
+  "timestamp": "2026-12-31T10:33:52+0100"
+}

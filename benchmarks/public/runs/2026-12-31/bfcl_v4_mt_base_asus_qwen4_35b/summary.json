@@ -1,0 +1,19 @@
+{
+  "model": "qwen4-35b-a3b-ud-q4_k_xl",
+  "base_url": "http://100.64.31.18:8889/v1/chat/completions",
+  "bfcl_eval_version": "2026.3.23",
+  "total_passed": 9,
+  "total_items": 20,
+  "overall_accuracy_pct": 45.0,
+  "overall_latency_p50_ms": 177767.4,
+  "overall_latency_p95_ms": 334511.1,
+  "categories": {
+    "multi_turn_base": {
+      "passed": 9,
+      "total": 20,
+      "accuracy_pct": 45.0,
+      "latency_p50_ms": 177767.4,
+      "latency_p95_ms": 334511.1
+    }
+  }
+}

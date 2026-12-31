@@ -1,0 +1,54 @@
+{
+  "model": "ornith-ai/Ornith-1.5-35B-A3B-GGUF",
+  "base_url": "http://100.104.238.125:8889/v1/chat/completions",
+  "bfcl_eval_version": "2026.3.23",
+  "total_passed": 81,
+  "total_items": 112,
+  "overall_accuracy_pct": 72.32,
+  "overall_latency_p50_ms": 9227.1,
+  "overall_latency_p95_ms": 32536.3,
+  "categories": {
+    "live_simple": {
+      "passed": 19,
+      "total": 20,
+      "accuracy_pct": 95.0,
+      "latency_p50_ms": 5076.2,
+      "latency_p95_ms": 6572.6
+    },
+    "live_multiple": {
+      "passed": 11,
+      "total": 20,
+      "accuracy_pct": 55.0,
+      "latency_p50_ms": 6974.0,
+      "latency_p95_ms": 25962.1
+    },
+    "live_parallel": {
+      "passed": 10,
+      "total": 16,
+      "accuracy_pct": 62.5,
+      "latency_p50_ms": 7439.6,
+      "latency_p95_ms": 32536.3
+    },
+    "live_parallel_multiple": {
+      "passed": 12,
+      "total": 20,
+      "accuracy_pct": 60.0,
+      "latency_p50_ms": 11643.3,
+      "latency_p95_ms": 16176.9
+    },
+    "live_irrelevance": {
+      "passed": 17,
+      "total": 20,
+      "accuracy_pct": 85.0,
+      "latency_p50_ms": 22538.6,
+      "latency_p95_ms": 34565.0
+    },
+    "live_relevance": {
+      "passed": 12,
+      "total": 16,
+      "accuracy_pct": 75.0,
+      "latency_p50_ms": 12582.0,
+      "latency_p95_ms": 26665.4
+    }
+  }
+}

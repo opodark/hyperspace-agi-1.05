@@ -1,0 +1,47 @@
+{
+  "model": "qwen4-35b-a3b-ud-q4_k_xl",
+  "base_url": "http://100.64.31.18:8889/v1/chat/completions",
+  "bfcl_eval_version": "2026.3.23",
+  "total_passed": 88,
+  "total_items": 100,
+  "overall_accuracy_pct": 88.0,
+  "overall_latency_p50_ms": 21109.7,
+  "overall_latency_p95_ms": 70278.9,
+  "categories": {
+    "simple_python": {
+      "passed": 17,
+      "total": 20,
+      "accuracy_pct": 85.0,
+      "latency_p50_ms": 11253.9,
+      "latency_p95_ms": 16064.3
+    },
+    "multiple": {
+      "passed": 18,
+      "total": 20,
+      "accuracy_pct": 90.0,
+      "latency_p50_ms": 15548.1,
+      "latency_p95_ms": 31401.2
+    },
+    "parallel": {
+      "passed": 16,
+      "total": 20,
+      "accuracy_pct": 80.0,
+      "latency_p50_ms": 22314.2,
+      "latency_p95_ms": 35332.0
+    },
+    "parallel_multiple": {
+      "passed": 19,
+      "total": 20,
+      "accuracy_pct": 95.0,
+      "latency_p50_ms": 21996.0,
+      "latency_p95_ms": 34558.2
+    },
+    "irrelevance": {
+      "passed": 18,
+      "total": 20,
+      "accuracy_pct": 90.0,
+      "latency_p50_ms": 35521.5,
+      "latency_p95_ms": 87942.7
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "base_url": "http://100.104.238.125:8889/v1/chat/completions",
+  "model": "ornith-ai/Ornith-1.5-35B-A3B-GGUF",
+  "categories": [
+    "simple_python"
+  ],
+  "limit": 2,
+  "offset": 0,
+  "temperature": 0.0,
+  "max_tokens": 1024,
+  "timeout": 120,
+  "headers": [],
+  "bfcl_eval_version": "2026.3.23",
+  "timestamp": "2026-12-31T13:12:03+0100"
+}

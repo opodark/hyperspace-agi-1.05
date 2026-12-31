@@ -1,0 +1,47 @@
+{
+  "model": "ornith-ai/Ornith-1.5-35B-A3B-GGUF",
+  "base_url": "http://100.104.238.125:8889/v1/chat/completions",
+  "bfcl_eval_version": "2026.3.23",
+  "total_passed": 93,
+  "total_items": 100,
+  "overall_accuracy_pct": 93.0,
+  "overall_latency_p50_ms": 9034.8,
+  "overall_latency_p95_ms": 23318.0,
+  "categories": {
+    "simple_python": {
+      "passed": 19,
+      "total": 20,
+      "accuracy_pct": 95.0,
+      "latency_p50_ms": 4871.4,
+      "latency_p95_ms": 7433.9
+    },
+    "multiple": {
+      "passed": 18,
+      "total": 20,
+      "accuracy_pct": 90.0,
+      "latency_p50_ms": 8758.0,
+      "latency_p95_ms": 12814.0
+    },
+    "parallel": {
+      "passed": 17,
+      "total": 20,
+      "accuracy_pct": 85.0,
+      "latency_p50_ms": 10120.6,
+      "latency_p95_ms": 11259.8
+    },
+    "parallel_multiple": {
+      "passed": 19,
+      "total": 20,
+      "accuracy_pct": 95.0,
+      "latency_p50_ms": 11307.2,
+      "latency_p95_ms": 15727.0
+    },
+    "irrelevance": {
+      "passed": 20,
+      "total": 20,
+      "accuracy_pct": 100.0,
+      "latency_p50_ms": 12480.6,
+      "latency_p95_ms": 29000.0
+    }
+  }
+}

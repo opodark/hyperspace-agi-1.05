@@ -1,0 +1,54 @@
+{
+  "model": "qwen4-35b-a3b-ud-q4_k_xl",
+  "base_url": "http://100.64.31.18:8889/v1/chat/completions",
+  "bfcl_eval_version": "2026.3.23",
+  "total_passed": 87,
+  "total_items": 112,
+  "overall_accuracy_pct": 77.68,
+  "overall_latency_p50_ms": 22789.2,
+  "overall_latency_p95_ms": 88015.0,
+  "categories": {
+    "live_simple": {
+      "passed": 19,
+      "total": 20,
+      "accuracy_pct": 95.0,
+      "latency_p50_ms": 12916.6,
+      "latency_p95_ms": 19498.3
+    },
+    "live_multiple": {
+      "passed": 16,
+      "total": 20,
+      "accuracy_pct": 80.0,
+      "latency_p50_ms": 20415.8,
+      "latency_p95_ms": 34808.2
+    },
+    "live_parallel": {
+      "passed": 12,
+      "total": 16,
+      "accuracy_pct": 75.0,
+      "latency_p50_ms": 18236.2,
+      "latency_p95_ms": 66246.9
+    },
+    "live_parallel_multiple": {
+      "passed": 13,
+      "total": 20,
+      "accuracy_pct": 65.0,
+      "latency_p50_ms": 28325.7,
+      "latency_p95_ms": 41893.4
+    },
+    "live_irrelevance": {
+      "passed": 14,
+      "total": 20,
+      "accuracy_pct": 70.0,
+      "latency_p50_ms": 70674.5,
+      "latency_p95_ms": 142462.5
+    },
+    "live_relevance": {
+      "passed": 13,
+      "total": 16,
+      "accuracy_pct": 81.25,
+      "latency_p50_ms": 31802.9,
+      "latency_p95_ms": 60450.6
+    }
+  }
+}

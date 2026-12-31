@@ -1,0 +1,19 @@
+{
+  "model": "unsloth/gemma-4-26B-A4B-it-GGUF",
+  "base_url": "http://100.104.238.125:8889/v1/chat/completions",
+  "bfcl_eval_version": "2026.3.23",
+  "total_passed": 14,
+  "total_items": 20,
+  "overall_accuracy_pct": 70.0,
+  "overall_latency_p50_ms": 68352.4,
+  "overall_latency_p95_ms": 142349.2,
+  "categories": {
+    "multi_turn_base": {
+      "passed": 14,
+      "total": 20,
+      "accuracy_pct": 70.0,
+      "latency_p50_ms": 68352.4,
+      "latency_p95_ms": 142349.2
+    }
+  }
+}

@@ -1,0 +1,2 @@
+{"id": "simple_python_0", "category": "simple_python", "valid": true, "error": null, "tool_calls": [{"calculate_triangle_area": {"base": 10, "height": 5, "unit": "units"}}], "elapsed_ms": 8008.3}
+{"id": "simple_python_1", "category": "simple_python", "valid": true, "error": null, "tool_calls": [{"math_factorial": {"number": 5}}], "elapsed_ms": 3380.3}

@@ -1,0 +1,4 @@
+{"id": "simple_python_0", "category": "simple_python", "valid": true, "error": null, "tool_calls": [{"calculate_triangle_area": {"base": 10, "height": 5, "unit": "units"}}], "elapsed_ms": 4574.0}
+{"id": "simple_python_1", "category": "simple_python", "valid": true, "error": null, "tool_calls": [{"math_factorial": {"number": 5}}], "elapsed_ms": 3590.6}
+{"id": "irrelevance_0", "category": "irrelevance", "valid": true, "error": null, "tool_calls": [], "elapsed_ms": 4661.7}
+{"id": "irrelevance_1", "category": "irrelevance", "valid": true, "error": null, "tool_calls": [], "elapsed_ms": 20632.5}

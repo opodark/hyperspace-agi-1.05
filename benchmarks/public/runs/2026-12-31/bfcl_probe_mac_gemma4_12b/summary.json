@@ -1,0 +1,26 @@
+{
+  "model": "gemma4:12b",
+  "base_url": "http://127.0.0.1:11434/v1/chat/completions",
+  "bfcl_eval_version": "2026.3.23",
+  "total_passed": 3,
+  "total_items": 4,
+  "overall_accuracy_pct": 75.0,
+  "overall_latency_p50_ms": 8419.7,
+  "overall_latency_p95_ms": 15635.2,
+  "categories": {
+    "simple_python": {
+      "passed": 2,
+      "total": 2,
+      "accuracy_pct": 100.0,
+      "latency_p50_ms": 1336.5,
+      "latency_p95_ms": 8419.7
+    },
+    "irrelevance": {
+      "passed": 1,
+      "total": 2,
+      "accuracy_pct": 50.0,
+      "latency_p50_ms": 5854.2,
+      "latency_p95_ms": 15635.2
+    }
+  }
+}

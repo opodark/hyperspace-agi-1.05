@@ -1,0 +1,19 @@
+{
+  "model": "ornith-ai/Ornith-1.5-35B-A3B-GGUF",
+  "base_url": "http://100.104.238.125:8889/v1/chat/completions",
+  "bfcl_eval_version": "2026.3.23",
+  "total_passed": 4,
+  "total_items": 20,
+  "overall_accuracy_pct": 20.0,
+  "overall_latency_p50_ms": 0.0,
+  "overall_latency_p95_ms": 138091.8,
+  "categories": {
+    "multi_turn_base": {
+      "passed": 4,
+      "total": 20,
+      "accuracy_pct": 20.0,
+      "latency_p50_ms": 0.0,
+      "latency_p95_ms": 138091.8
+    }
+  }
+}

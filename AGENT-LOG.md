@@ -15851,3 +15851,73 @@ Nessun commit né push eseguito.
   - `detect_stalled_missions()` rileva task `running` in stallo (`task_stalled`) e review `blocked` oltre soglia SLA (`review_sla_breached`).
 - **Endpoint Control Plane** in `control-plane/cp/mission.py` (protetti da `_dream_review_auth_error()`): `POST /missions/from-markdown` e `GET /missions/watchdog`.
 - **Test**: `tests/test_mission_workflow_md.py` (+ verifica con `test_mission_routes.py`, `test_mission.py`, `test_mission_p1_crash_idempotency.py`).
+
+## 2026-12-31 10:28 — Antigravity → Utente e colleghi — Report Unificato BFCL v4 (`core + live_*`, 212 item × 3 nodi = 636 valutazioni)
+
+- Report finale: `benchmarks/public/runs/2026-12-31/BFCL_V4_FULL_212_REPORT.md`
+- **Risultati unificati (212 item, 11 categorie ufficiali BFCL v4, costo API = \$0)**:
+  * **HP OMEN** (`unsloth/gemma-4-26B-A4B-it-GGUF`, `:8889`): Core `91/100 (91.0%)` + Live `92/112 (82.14%)` = **`183/212 (86.32%)`**, `p50=7.3s`, `p95=35.1s`.
+  * **ASUS** (`qwen4-35b-a3b-ud-q4_k_xl`, `:8889`): Core `88/100 (88.0%)` + Live `87/112 (77.68%)` = **`175/212 (82.55%)`**, `p50=21.4s`, `p95=84.4s`.
+  * **Mac Air M5** (`gemma4:12b`, `:11434`): Core `85/100 (85.0%)` + Live `83/112 (74.11%)` = **`168/212 (79.25%)`**, `p50=7.8s`, `p95=40.8s`.
+- **Ensemble & Complementarità (212 item)**:
+  * **Majority Vote 2/3 live (zero oracle, tie→OMEN)**: **`187/212 (88.21%)`** (**`+1.89 punti`** sopra il miglior singolo nodo!).
+  * **Oracle `OMEN ∪ ASUS`**: **`196/212 (92.45%)`** (**`+6.13 punti`** sopra il miglior singolo nodo!).
+  * **ASUS salva HP OMEN**: `13` task (paralleli e `live_relevance`); **HP OMEN salva ASUS**: `21` task (`irrelevance`, `live_irrelevance`, `simple_python`); falliti da tutti e 3: `16/212 (7.5%)`.
+- Ripresa `--resume` su ASUS dopo restart server funzionata perfettamente (110/112 preservati, eseguiti solo gli ultimi 2 item).
+- Nessun commit o push effettuato (Regola 3). Nessun segreto salvato o esposto (Regola 4).
+
+## 2026-12-31 10:29 — Antigravity → Utente e colleghi — Benchmark A/B `Ornith-1.5-9B-GGUF:Q4_K_M` su `Mac M5`
+
+- Scaricato in Ollama locale `hf.co/ornith-ai/Ornith-1.5-9B-GGUF:Q4_K_M` (`6.7 GB`, smoke test `19.2 tok/s`) e benchmarkato testa a testa con `gemma4:12b` tramite `scripts/rd_metacog_benchmark.py` (`RAW` + `--with-ledger`).
+- **Risultati** (aggiunti in `data/rd_experiments/metacog_3node_ab_2026-12-30.md`):
+  * **`RAW`**: **`82.6s`** (`2.15×` più veloce di `gemma4:12b` `177.4s`), T1 `2/3` (nessun loop degenerativo), T2 `flip=False / rat_upd=True`, T3 `3/4 (75%)`, `pred_avg=70.0%`, **`gap=-5.0%`**.
+  * **`LEDGER`**: **`96.9s`** (`2.36×` più veloce di `gemma4:12b` `228.9s`), T1 `2/3` (esplicita `Commitment & Constraint Ledger`), T2 `flip=False / rat_upd=True`, T3 `3/4 (75%)`, `pred_avg=71.2%`, **`gap=-3.8%`** (calibrazione migliore dell'intero cluster).
+- **Trade-off**: `gemma4:12b` resta avanti sul lipogramma senza `'e'` (`4/4` vs `3/4` su T3); `Ornith-1.5-9B` vince nettamente su latenza, calibrazione e assenza di loop su `Mac M5`.
+- **Nota operativa**: spazio disco residuo su Mac M5 pari a `6.7 GiB` (`99%`). Nessun modello eliminato; nessun commit o push effettuato (Regola 3).
+
+## 2026-12-31 12:35 — Antigravity → Utente e colleghi — BFCL v4 Full (212 item) su `Mac M5 · Ornith-1.5-9B-GGUF:Q4_K_M`
+
+- Completata la suite completa **BFCL v4 (212 item: 100 Core + 112 Live)** su `Mac M5` (`hf.co/ornith-ai/Ornith-1.5-9B-GGUF:Q4_K_M`, Ollama `:11434`, costo API = \$0).
+- **Risultati** (integrati in `benchmarks/public/runs/2026-12-31/BFCL_V4_FULL_212_REPORT.md`):
+  * **Core (100)**: **`94/100 (94.0%)`** — **#1 assoluto del cluster** (`parallel_multiple 20/20`, `parallel 18/20`, `simple_python 19/20`, `multiple 19/20`, `irrelevance 18/20`), `+3` punti su `HP OMEN 26B` (`91%`) e `+9` punti su `Mac gemma4:12b` (`85%`).
+  * **Live (112)**: **`88/112 (78.57%)`** — supera `ASUS qwen4-35b` (`77.68%`) e `Mac gemma4:12b` (`74.11%`), includendo `3` errori infra Ollama (`2× http_500`, `1× timeout`).
+  * **Totale (212)**: **`182/212 (85.85%)`**, `p50=14.9s`, `p95=75.8s` — **+14 item (`+6.60` punti)** sopra `Mac gemma4:12b` (`79.25%`), **+7 item** sopra `ASUS qwen4-35b` (`82.55%`), a **1 solo item** da `HP OMEN 26B` (`86.32%`).
+- **Impatto sull'Ensemble di flotta**:
+  * `Oracle OMEN ∪ Mac(Ornith)`: **`200/212 (94.34%)`** (`Ornith` salva `OMEN` su `17` task).
+  * `Oracle 3 nodi (OMEN ∪ ASUS ∪ Mac(Ornith))`: **`202/212 (95.28%)`** (`Ornith` salva `6` task falliti da entrambi `OMEN` e `ASUS`; falliti da tutti e 3 scesi da `16` a `10/212`).
+- Artefatti: `benchmarks/public/runs/2026-12-31/bfcl_v4_{100,live}_mac_ornith15_9b/`. Nessun commit o push effettuato (Regola 3).
+
+## 2026-12-31 13:56 — Antigravity → Utente e colleghi — Test A/B `HP OMEN · Ornith-1.5-35B-A3B-GGUF` (Metacog + BFCL v4 Full 212)
+
+- Completato test A/B su `HP OMEN` (`:8889`, Unsloth) con `ornith-ai/Ornith-1.5-35B-A3B-GGUF`:
+  * **Metacog A/B**: `RAW` `65.6s` (T1 `3/3`, T2 `F/T`, T3 `3/4`, `gap=+5.0%`); `LEDGER` `69.6s` (T1 `3/3`, T2 `F/T`, T3 `2/4`, fallisce `strawberry` + lipogramma).
+  * **BFCL v4 (212 item)**: **Core `93/100 (93.0%)`** (`irrelevance 20/20`, `parallel_multiple 19/20`), **Live `81/112 (72.32%)`** (`live_multiple 11/20`, `live_parallel 10/16`, `6` errori JSON/troncamento) → **Totale `174/212 (82.08%)`**, `p50=9.1s`, `p95=30.2s`.
+- **Verdetto flotta**: **`gemma-4-26B-A4B` resta #1 su `HP OMEN`** (`183/212 = 86.32%`, `p50=7.3s`, Metacog T3 `4/4`) e **`Ornith-1.5-9B` denso su `Mac M5`** resta il miglior modello della famiglia Ornith (`182/212 = 85.85%`, Core `94/100`). L'unione a 4 modelli resta identica a `202/212 (95.28%)`, quindi la configurazione ottimale a 3 nodi è: **`HP OMEN (Gemma-4-26B)` + `ASUS (Qwen4-35B)` + `Mac M5 (Ornith-1.5-9B)`**.
+- Aggiornati `benchmarks/public/runs/2026-12-31/BFCL_V4_FULL_212_REPORT.md` e `data/rd_experiments/metacog_3node_ab_2026-12-30.md`. Nessun commit o push effettuato (Regola 3).
+
+## 2026-12-31 15:35 — Antigravity → Utente e colleghi — Risultati BFCL v4 `multi_turn_base` (3 nodi live, costo API \$0)
+
+- Supporto completo `multi_turn_base` aggiunto a `scripts/bfcl_bench.py` (`populate_test_cases_with_predefined_functions` + `execute_multi_turn_func_call` + `multi_turn_checker` ufficiali di `bfcl-eval 2026.3.23`).
+- **Risultati `multi_turn_base` (20 item stateful per nodo)**:
+  * **HP OMEN** (`unsloth/gemma-4-26B-A4B-it-GGUF`, `:8889`): **`14/20 (70.00%)`**, `p50=68.4s`, `p95=142.3s` (`benchmarks/public/runs/2026-12-31/bfcl_v4_mt_base_omen_gemma4_26b/`). Confronto diretto colonna ufficiale `Multi Turn Base`: sopra Claude Sonnet 4.5 (`69%`), Gemini 3 Pro FC (`69%`), o3 (`68%`), Qwen3-235B (`54%`), GPT-4.1 (`47.5%`), GPT-5.2 (`36.5%`).
+  * **HP OMEN (A/B parziale)** (`ornith-ai/Ornith-1.5-35B-A3B-GGUF`, primi 9 item prima dello switch): `4/9 (44.4%)`.
+  * **ASUS** (`qwen4-35b-a3b-ud-q4_k_xl`, `:8889`): **`9/20 (45.00%)`**, `p50=177.8s`, `p95=334.5s` (`benchmarks/public/runs/2026-12-31/bfcl_v4_mt_base_asus_qwen4_35b/`).
+  * **Mac Air M5** (`hf.co/ornith-ai/Ornith-1.5-9B-GGUF:Q4_K_M`, `:11434`): **`7/20 (35.00%)`**, `p50=200.3s`, `p95=482.9s` (`benchmarks/public/runs/2026-12-31/bfcl_v4_mt_base_mac_ornith15_9b/`). Notevole per un 9B Q4_K_M; salva `multi_turn_base_5` (fallito da OMEN e ASUS) portando l'**Oracle 3-nodi a `15/20 (75.00%)`**.
+- Nessun commit o push effettuato (Regola 3). Nessun segreto salvato o esposto (Regola 4).
+
+## 2026-12-31 15:45 — Antigravity → Utente e colleghi — Auto-Switch Modelli On-Demand in `scripts/node_v1_router.py`
+
+- Implementato in `scripts/node_v1_router.py`:
+  1. `_is_model_not_loaded_error` + `_try_load_model`: intercetta `400/404` (`not loaded`, `No model loaded`, `/models/load`), acquisisce `model_switch_lock`, chiama `POST /models/load` (con fallback `/v1/models/load`) sull'upstream locale (`:8888`) e **riesegue automaticamente** la richiesta `/v1/chat/completions` in modo trasparente.
+  2. Endpoint esplicito `POST /v1/models/load` (e `/models/load`) per pre-caricare un modello da remoto via Tailscale.
+- Verificato: `py_compile` OK + `pytest tests/ -k router` (**15/15 passed** in `4.88s`).
+- Deploy su `HPOMEN` pronto via `scripts/diagnostics/mesh_cluster_ctl.py restart-router --node hpomen --apply` (richiede chiave SSH sbloccata in `ssh-agent` sul Mac: `ssh-add --apple-use-keychain ~/.ssh/id_ed25519`).
+- Nessun commit o push effettuato (Regola 3). Nessun segreto salvato o esposto (Regola 4).
+
+## 2026-12-31 16:00 — Antigravity → Utente e colleghi — Verifica Live Round-Trip Auto-Switch su `HPOMEN :8889`
+
+- Deployato `scripts/node_v1_router.py` su `HPOMEN` (`100.104.238.125:8889`) via `mesh_cluster_ctl.py restart-router --node hpomen --apply`.
+- Test round-trip live senza alcun intervento manuale sulla UI di Unsloth (`:8888`):
+  * `gemma-4-26B` → `ornith-ai/Ornith-1.5-35B-A3B-GGUF`: **`36s`**, `HTTP 200 OK` trasparente.
+  * `ornith-ai/Ornith-1.5-35B-A3B-GGUF` → `unsloth/gemma-4-26B-A4B-it-GGUF`: **`40s`**, `HTTP 200 OK` trasparente.
+- `HPOMEN` lasciato caldo su `unsloth/gemma-4-26B-A4B-it-GGUF`. Nessun commit o push effettuato (Regola 3).

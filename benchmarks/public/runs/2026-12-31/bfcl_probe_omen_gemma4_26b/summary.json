@@ -1,0 +1,26 @@
+{
+  "model": "unsloth/gemma-4-26B-A4B-it-GGUF",
+  "base_url": "http://100.104.238.125:8889/v1/chat/completions",
+  "bfcl_eval_version": "2026.3.23",
+  "total_passed": 4,
+  "total_items": 4,
+  "overall_accuracy_pct": 100.0,
+  "overall_latency_p50_ms": 4661.7,
+  "overall_latency_p95_ms": 20632.5,
+  "categories": {
+    "simple_python": {
+      "passed": 2,
+      "total": 2,
+      "accuracy_pct": 100.0,
+      "latency_p50_ms": 3590.6,
+      "latency_p95_ms": 4574.0
+    },
+    "irrelevance": {
+      "passed": 2,
+      "total": 2,
+      "accuracy_pct": 100.0,
+      "latency_p50_ms": 4661.7,
+      "latency_p95_ms": 20632.5
+    }
+  }
+}
