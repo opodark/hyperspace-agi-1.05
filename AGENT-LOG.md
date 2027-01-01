@@ -15948,3 +15948,84 @@ Nessun commit né push eseguito.
 - Eseguito **BFCL v4 `multi_turn_base` (20 item stateful)** LIVE tramite `POST http://127.0.0.1:8085/v1/fleet/tool-call` → **`13/20 (65.0%)`**, `p50=105.4s` (vs `HP OMEN` puro `14/20 = 70.0%`, `ASUS` `9/20 = 45.0%`, `Mac Ornith-9B` `7/20 = 35.0%`).
 - **Dato notevole**: il recovery turn-by-turn ha risolto **`multi_turn_base_11`**, fallito da tutti e 3 i nodi isolati (`OMEN=F, ASUS=F, Mac=F`), portando l'Oracle complessivo su `multi_turn_base` a `16/20 (80%)`; tuttavia su `base_3` e `base_10` ha introdotto 2 regressioni rispetto a `OMEN` puro.
 - **Conclusione architetturale**: usare `quorum + Active Judge` sul Single-Turn (**`91.51%`**) e `fast_path` puro su `HP OMEN` per il Multi-Turn stateful (failover su crash/schema). Artefatti: `benchmarks/public/runs/2026-12-31/bfcl_v4_mt_base_smart_fleet_fastpath/`. Nessun commit o push effettuato (Regola 3).
+
+## 2026-12-31 20:38 — Antigravity → Utente e colleghi — Fork sperimentale `NVIDIA-Nemotron-Labs-Dory2.0-4B` su Mac M5 (Metal)
+
+- Compilato il fork sperimentale `shan18/llama.cpp` (`nemotron-academia` @ `c7a2009584dc`, PR `#32766`) con Apple Silicon Metal (`MTL0: Apple M5`) in `~/.local/share/hyperspace-tools/dory-llama-cpp/src` (isolato fuori dal repo).
+- Scaricato `NVIDIA-Nemotron-Labs-Dory2.0-4B-Q4_K_M.gguf` (`2.6 GB`) e avviato `llama-server` su `127.0.0.1:8891` (`K=2` loop, `last_loop` KV cache).
+- **Risultati live (Apple M5 Metal)**:
+  * **Velocità**: `26–28 tok/s` generazione (`K=2`), `61.1 tok/s` prompt.
+  * **Math senza thinking (`enable_thinking=false`)**: `$0.50` corretto istantaneo (`26.1 tok/s`).
+  * **BFCL v4 probe (10 item)**: **`simple_python 5/5 (100%)`** (`p50=7.2s`), ma **`parallel 0/5 (0%)`** (tende a emettere 1 sola chiamata per turno; con `--reasoning on` brucia molti token in `reasoning_content`).
+- **Verdetto**: ottimo laboratorio **4B** per math/coding/single-tool veloce; **non sostituisce `Ornith-1.5-9B`** (`90%` su `parallel`) sul `Mac M5` per lo `SmartFleetToolRouter`. Nessun commit/push effettuato (Regola 3).
+
+## 2026-12-31 20:45 — Antigravity → Utente e colleghi — Confronto Honest A/B: Single-Node vs Trimodal Loop v1 su `multi_turn_base` (20 item)
+
+- **HP OMEN Single (`gemma-4-26B-A4B`)**: **`14/20 (70.00%)`**, `p50=68.4s`
+- **HyperSpace Trimodal Loop v1 (`HP OMEN Worker + ASUS Critic + Mac Gate`)**: **`13/20 (65.00%)`**, `p50=110.2s` (`benchmarks/public/runs/2026-12-31/bfcl_v4_mt_base_trimodal_3node/summary.md`)
+- **Diff puntuale (lezione ingegneristica chiave)**:
+  * **Guadagnato (+1)**: `multi_turn_base_11` (`False → True`, unico run di tutti i test a passarlo — il Critic ha intercettato che OMEN si era fermato a `posting_get_login_status()` senza chiamare `post_tweet`).
+  * **Persi (-2)**: `multi_turn_base_10` e `multi_turn_base_16` (`True → False`) — l'audit LLM eseguito su *ogni* turno anche senza errori ha indotto step extra (`[5,5,1,6,1] → [4,8,3,8,1]` e `[8,3,1] → [9,4,2]`) sporcando lo stato finale.
+- **Fix architetturale individuato (Trimodal v2)**: eseguire il Critic/Repair **solo su trigger ad alta precisione** (errore tool irrisolto, turno con 0 chiamate, o turno di sola lettura/check stato senza mutazione quando l'istruzione richiede un'azione), evitando interventi su turni già sani.
+- Nessun commit o push effettuato (Regola 3). Nessun segreto salvato o esposto (Regola 4).
+
+## 2026-12-31 21:12 — Antigravity → Utente e colleghi — Verifica Trimodal v2 (Precision-Gated) su `multi_turn_base`
+
+- **HP OMEN Single (`gemma-4-26B-A4B`)**: **`14/20 (70.00%)`**, `p50=68.4s`
+- **Trimodal v1 (unconditional Critic)**: **`13/20 (65.00%)`**, `p50=110.2s`
+- **Trimodal v2 (precision-gated: solo errori irrisolti / 0 tool / auth-only)**: **`14/20 (70.00%)`**, `p50=70.3s` (`benchmarks/public/runs/2026-12-31/bfcl_v4_mt_base_trimodal_v2/summary.md`).
+- **Esito onesto**: zero regressioni (`base_10` e `base_16` ripristinati `OK`, solo `+1.9s` di latenza mediana rispetto al singolo), ma pareggio a `70.00%` — i 5 fallimenti restanti (`base_2,4,5,9,18`) sono errori semantici di argomenti/stato del modello attore stesso che un prompt di repair non ribalta facilmente senza **diversità di modello sull'intera traiettoria** (es. delega fallback a un altro modello sul retry) o un vero **verificatore di codice/test (LiveCodeBench / SWE-bench)**.
+- Nessun commit o push effettuato (Regola 3). Nessun segreto salvato o esposto (Regola 4).
+
+## 2026-12-31 22:14 — Antigravity → Utente — Logo social Capodanno 2027 `00Mesh HyperSpace` con Bender
+
+- Creati gli asset grafici per LinkedIn e social ispirati al reference `/Users/opo/Downloads/Save-the-Planet-Kill-All-Humans.jpg` e alla palette `00mesh_pumpfun_cover.jpg`:
+  * `output/social/00mesh_hyperspace_buon_anno_bender.svg` (vettoriale scalabile)
+  * `output/social/00mesh_hyperspace_buon_anno_bender.png` (`1600×1600` renderizzato con Google Chrome headless e verificato visivamente)
+- Elementi inclusi: globo Terra con rete mesh ciano/viola `00Mesh`, anello dorato, Bender in stile cel-shaded con pollice in su, scritte ad arco `00MESH HYPERSPACE` e `BUON ANNO STUPIDI UMANI!`, dettagli festivi `2027` e stelle/fuochi d'artificio.
+- Nota tecnica: il subagent `image-generator` (Nano Banana) ha rifiutato 3 tentativi di generazione (`no image generated in response`), quindi il logo è stato realizzato come illustrazione vettoriale SVG + render PNG ad alta risoluzione. Nessun commit o push effettuato (Regola 3).
+
+## 2026-12-31 22:22 — Antigravity → Utente — Versione ComfyUI locale (`CyberRealisticPony_V18.0_F16` su Apple M5 MPS) del logo Capodanno 2027 `00Mesh HyperSpace`
+
+- Avviato temporaneamente `/Users/opo/anymatix/ComfyUI` headlessly su `127.0.0.1:8188` (`torch 2.16.0`, Apple M5 `mps`) puntando a `/Users/opo/ComfyUI-Shared/models` (`CyberRealisticPony_V18.0_F16.safetensors`).
+- Generati 2 img2img dal reference `/Users/opo/Downloads/Save-the-Planet-Kill-All-Humans.jpg` ripulito (senza vecchie scritte, mockup maglietta né watermark):
+  * `bender_i2i_d55` (`denoise=0.55`, `88.4s`) — selezionato per fedeltà al personaggio, shading metallico e fuochi d'artificio nel badge.
+  * `bender_i2i_d72` (`denoise=0.72`, `75.2s`) — scartato (stile troppo divergente).
+- Scontornato con flood-fill alpha e compositato con tipografia ad arco vettoriale nitida (`00MESH HYPERSPACE` / `BUON ANNO STUPIDI UMANI!` / `2027`) in **`output/social/00mesh_hyperspace_buon_anno_comfy.png`** (`1600×1600`, verificato visivamente).
+- ComfyUI temporaneo arrestato al termine per liberare la memoria unificata. Nessun commit o push effettuato (Regola 3).
+
+## 2026-12-31 22:05 — Antigravity → Utente e colleghi — Confronto LiveCodeBench v6 (`medium`, 10 problemi): Single vs Execution-Grounded Trimodal Loop
+
+- Dataset locale: `/Users/opo/datasets/livecodebench/test6.jsonl` (175 problemi ufficiali 2025 AtCoder + LeetCode).
+- Runner: `scripts/livecodebench_bench.py` (sandbox Python isolata; nel loop trimodale il sistema vede e esegue **solo** `public_test_cases`, mentre lo score finale `pass@1` è verificato su tutti i `42–43` test `public + private` con tolleranza float `1e-5`).
+- Parametri fissati alla pari: `--no-think` (`reasoning_effort=none`, `reasoning_budget=0`, `enable_thinking=false`), `temperature=0.0`, `max_tokens=3072`, `timeout=180s`:
+  * **HP OMEN Single (`gemma-4-26B-A4B`)**: **`6/10 (60.00%)`** in `12m 58s` (`benchmarks/public/runs/2026-12-31/lcb_v6_med10_single/summary.md`).
+  * **HyperSpace Trimodal Loop (`HP OMEN Worker + ASUS Critic/Repair + Mac Gate`)**: **`7/10 (70.00%)`** (**`+10.00 punti`** vs singolo, zero regressioni sui 6 già validi, `abc390_d` portato da `0/43` a `43/43`; `benchmarks/public/runs/2026-12-31/lcb_v6_med10_trimodal/summary.md`).
+  * Nota diagnostica sui 3 fallimenti trimodali: su `abc388_d` e `abc394_c`, ASUS `qwen4-35b` a `max_tokens=3072` ha colpito `timeout=180s` (`critic_err=timed out` — con `timeout=240s` o `max_tokens=2048` nel probe precedente ASUS aveva riparato `abc388_d` da `0/43` a `3/3` public / `36/43` totali).
+- Nessun commit o push effettuato (Regola 3). Nessun segreto salvato o esposto (Regola 4).
+
+## 2027-01-01 09:56 — Antigravity → Utente e colleghi — Nota R&D `CliffordNet` (`arXiv:2601.06793v2`)
+
+- Salvata nota R&D in `docs/cliffordnet-geometric-algebra-rd-note.md` per *CliffordNet: All You Need is Geometric Algebra* (Zhongping Ji, `arXiv:2601.06793v2`, repo `ParaMind2025/CAN`).
+- Sintesi chiave: backbone vision isotropo 2D senza FFN (`MLP Ratio = 0.0`) basato su Prodotto Geometrico di Clifford ($u \cdot v + u \wedge v$) approssimato in $O(N \cdot D \cdot |\mathcal{S}|)$ via *Sparse Rolling Interaction*. Su CIFAR-100 da zero: `Nano` `1.4M` → `77.82%` (batte `ResNet-18` `11.2M`), `Lite` `2.6M` → `79.05%`, `CliffordNet-64` `8.6M` → `82.46%`.
+- Limiti segnalati: validato finora solo su CIFAR-100; `torch.roll` memory-bound senza kernel CUDA/Triton fuso. Nessun commit/push effettuato (Regola 3).
+
+
+## 2027-01-01 09:24 — Antigravity → Utente e colleghi — LiveCodeBench v6 `medium` completo (`52/52`) + Paper PDF a due pilastri
+
+- Completato il confronto completo su **tutti i 52 problemi `medium`** di LiveCodeBench v6 (`26 AtCoder + 26 LeetCode`, `--no-think --max-tokens 3072 --timeout 240`):
+  * **`single` (`HP OMEN`, `unsloth/gemma-4-26B-A4B-it-GGUF`)**: **`37/52 (71.15%)`** (`AtCoder 18/26 = 69.23%`, `LeetCode 19/26 = 73.08%`, `p50 = 51039.8 ms`) — `benchmarks/public/runs/2026-12-31/lcb_v6_med52_single/summary.md`.
+  * **`trimodal` (`HP OMEN Worker + ASUS qwen4-35b Critic/Repair + Mac gemma4:12b Gate`)**: **`40/52 (76.92%)`** (**`+5.77 punti`**, `AtCoder 17/26 = 65.38%`, **`LeetCode 23/26 = 88.46%`**, `p50 = 67328.4 ms`) — `benchmarks/public/runs/2026-12-31/lcb_v6_med52_trimodal/summary.md`.
+  * Riparazioni chiave: `ASUS` ha recuperato `3714`, `3763`, `3776` (da `0` test pubblici a `100%` `pass@1`, più `3786`); su `3771` (`w_pub=3/3`) il Gate su `Mac` ha individuato e patchato un edge-case reale (`edge_bug_confirmed, edge_fix_accepted`, `43/43` PASS). Unica regressione: `abc390_d` (`PASS` in Single, `FAIL` in Trimodal pur con `w_pub=3/3`).
+- Generato il paper a due pilastri (**BFCL v4 + LiveCodeBench v6**) in `docs/hyperspace-3node-paper-2026-12-31.md` e `docs/hyperspace-3node-paper-2026-12-31.pdf` (via `scripts/generate_hyperspace_paper_pdf.py`).
+- Nessun commit o push effettuato (Regola 3). Nessun segreto salvato o esposto (Regola 4).
+
+## 2027-01-01 10:36 — Antigravity → Utente e colleghi — Esperimento A/B `Clifford Geometric Memory` su `all-minilm` (384D)
+
+- Creato `shared/geometric_memory_probe.py` (+ `tests/test_geometric_memory_probe.py`, `2/2` verdi) e `scripts/exp_clifford_geometric_memory_ab.py` (train 12 domini / 96 coppie, test held-out 8 domini disgiunti / 64 coppie su `ollama/all-minilm`).
+- **Risultati A/B** (`data/rd_experiments/clifford_geometric_memory_ab_2027-01-01.json`, aggiunti a `docs/cliffordnet-geometric-algebra-rd-note.md`):
+  * **`Cos + |Wedge_s1| + |u-v|` (3D scalare)**: **`70.31%`** (`Coh vs Contra: 68.75%`).
+  * `Cosine Only (1D)`: `64.06%` (`62.50%`).
+  * `NLI [u*v, |u-v|] (768D)`: `58.85%` (`wd=0.01`) / `68.23%` (`wd=2.0`).
+  * `Clifford Full s=(1,2) (1536D)`: **`40.62%`** · `Clifford Full s=(1,) (768D)`: **`34.38%`**.
+- **Verdetto**: la *Sparse Rolling Interaction* ad alta dimensione non funziona su embedding testuali congelati (manca la topologia ad anello appresa end-to-end) e non giustifica una riscrittura a 12 file di `00mesh`. Ha invece senso un filtro leggero 3D (`cos + |wedge| + |diff|`) come pre-filtro di novità prima di un verificatore semantico. Nessun commit/push effettuato (Regola 3).
