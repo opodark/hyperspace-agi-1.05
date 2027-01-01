@@ -32,6 +32,29 @@ from cp.config import (MEMORY_BACKEND, MEMORY_FILE_GZ, MEMORY_MAX_ENTRIES,
                        MEMORY_TTL_DAYS, UI_BRIDGE_URL, _hermes_memory)
 from cp.log import push_log
 from shared.hermes_memory import HermesMemoryError
+from shared.geometric_memory_probe import GeometricMemoryPrefilter
+
+_geometric_prefilter = GeometricMemoryPrefilter(
+    embed_url=os.getenv("HERMES_PREFILTER_EMBED_URL", "http://127.0.0.1:11434/api/embed"),
+    model=os.getenv("HERMES_PREFILTER_EMBED_MODEL", "all-minilm"),
+)
+
+
+def _recent_entries_for_prefilter(limit: int = 80) -> list:
+    if MEMORY_BACKEND == "hermes" and not _hermes_memory.unavailable():
+        try:
+            return _hermes_memory.entries(limit=limit)
+        except Exception:
+            pass
+    return _load_memory()[:limit]
+
+
+def _run_geometric_prefilter(candidate: Any, *, limit: int = 80, top_k: int = 5) -> dict:
+    try:
+        existing = _recent_entries_for_prefilter(limit=limit)
+        return _geometric_prefilter.screen(candidate, existing, top_k=top_k)
+    except Exception as exc:
+        return {"ok": False, "degraded": True, "error": str(exc), "needs_verification": False, "matches": []}
 from shared.memory_schema import with_evidence_tier
 from shared.hermes_resilience import HermesCryptoError, HermesMultiCloudVault
 from shared.memory_sync import MemorySync, from_env
@@ -264,6 +287,13 @@ def push_memory():
     entry = data.get("entry")
     if not entry or not isinstance(entry, dict):
         return jsonify({"ok": False, "error": "missing entry"}), 400
+    prefilter_report = None
+    if data.get("prefilter"):
+        prefilter_report = _run_geometric_prefilter(
+            entry,
+            limit=max(1, min(int(data.get("prefilter_limit", 80)), 500)),
+            top_k=max(1, min(int(data.get("prefilter_top_k", 5)), 20)),
+        )
     try:
         esito = _memory_append(entry)
     except HermesMemoryError as exc:
@@ -272,7 +302,10 @@ def push_memory():
         # Qui non si è salvato niente da nessuna parte: questo sì è un guasto, e il
         # chiamante deve saperlo (una voce in coda invece è al sicuro su disco).
         return jsonify(esito), 503
-    return jsonify(esito if isinstance(esito, dict) else {"ok": True})
+    resp_obj = dict(esito) if isinstance(esito, dict) else {"ok": True}
+    if prefilter_report is not None:
+        resp_obj["geometric_prefilter"] = prefilter_report
+    return jsonify(resp_obj)
 
 
 @_bp.route('/memory/stats')
@@ -436,6 +469,19 @@ def memory_resilience_verify():
     vault = HermesMultiCloudVault.from_env()
     report = vault.verify_all_remotes()
     return jsonify(report)
+
+
+@_bp.route('/memory/prefilter', methods=['POST'])
+def prefilter_memory():
+    """Pre-filtro geometrico 3D (cos, ||Wedge_s1||, ||diff||) per memorie Hermes/mirror."""
+    data = request.get_json(force=True, silent=True) or {}
+    candidate = data.get("entry") if data.get("entry") is not None else data.get("text")
+    if not candidate:
+        return jsonify({"ok": False, "error": "missing entry or text"}), 400
+    limit = max(1, min(int(data.get("limit", 80)), 500))
+    top_k = max(1, min(int(data.get("top_k", 5)), 20))
+    report = _run_geometric_prefilter(candidate, limit=limit, top_k=top_k)
+    return jsonify(report), (200 if report.get("ok") else 503)
 
 
 # ── ricostruire la coda quando cambiano i parametri ───────────────────────

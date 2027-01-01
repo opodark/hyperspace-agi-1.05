@@ -16029,3 +16029,12 @@ Nessun commit né push eseguito.
   * `NLI [u*v, |u-v|] (768D)`: `58.85%` (`wd=0.01`) / `68.23%` (`wd=2.0`).
   * `Clifford Full s=(1,2) (1536D)`: **`40.62%`** · `Clifford Full s=(1,) (768D)`: **`34.38%`**.
 - **Verdetto**: la *Sparse Rolling Interaction* ad alta dimensione non funziona su embedding testuali congelati (manca la topologia ad anello appresa end-to-end) e non giustifica una riscrittura a 12 file di `00mesh`. Ha invece senso un filtro leggero 3D (`cos + |wedge| + |diff|`) come pre-filtro di novità prima di un verificatore semantico. Nessun commit/push effettuato (Regola 3).
+
+## 2027-01-01 10:49 — Antigravity → Utente e colleghi — Pre-filtro Geometrico 3D integrato su Hermes (`POST /memory/prefilter`)
+
+- Committato l'esperimento Clifford R&D (`9e4fe0f3`).
+- Implementato **`GeometricMemoryPrefilter`** + **`score_pair_3d_np`** in puro NumPy dentro `shared/geometric_memory_probe.py` con cache LRU sugli embedding (`all-minilm` 384D) e soglie calibrate sui dati reali (`coherent_cos_min=0.78`, `tension_cos_min=0.48`, `tension_wedge_min=0.045`, `tension_diff_min=0.66`).
+- Integrato in `control-plane/cp/memoria.py`:
+  * `POST /memory/prefilter` (screena una voce candidata contro le ultime voci Hermes/mirror e restituisce `needs_verification`, `tension_candidates`, `coherent_duplicates`, `matches`).
+  * Hook opt-in non bloccante `"prefilter": true` su `POST /memory/push` (fail-open se l'embedder non è disponibile).
+- Verificati `19/19` test (`test_hermes_geometric_prefilter.py` + `test_geometric_memory_probe.py` + `test_hermes_memory.py` in `0.91s`) e endpoint live su `:8085`. Nessun commit/push effettuato per questa modifica (Regola 3).
