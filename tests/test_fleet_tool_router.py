@@ -61,6 +61,28 @@ def test_schema_gate_catches_missing_required_type_and_enum():
     assert any("expected_integer" in d for d in details_bad)
 
 
+def test_schema_gate_catches_nested_array_item_type_mismatch():
+    tools = [{
+        "type": "function",
+        "function": {
+            "name": "plot_series",
+            "parameters": {
+                "type": "object",
+                "properties": {"interval": {"type": "array", "items": {"type": "integer"}}},
+                "required": ["interval"],
+            },
+        },
+    }]
+    smap = build_tool_schema_map(tools)
+    ok_score, _ = validate_tool_calls_against_schema([{"plot_series": {"interval": [1, 5]}}], smap)
+    assert ok_score == 0
+    bad_score, bad_details = validate_tool_calls_against_schema(
+        [{"plot_series": {"interval": ["1", "5"]}}], smap
+    )
+    assert bad_score >= 2
+    assert any("expected_integer" in d for d in bad_details)
+
+
 def test_parse_judge_verdict_handles_json_and_thinking_tags():
     w, r = parse_judge_verdict('<think>Let me compare...</think>{"winner": "B", "reason": "Covers both cities."}')
     assert w == "B"

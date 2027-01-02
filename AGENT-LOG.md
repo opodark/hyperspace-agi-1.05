@@ -16254,3 +16254,22 @@ Nessun commit né push eseguito.
    - Rendering su **ASUS ACE Music (`100.64.31.18:23766`, CUDA MXFP8, no `style_slot`)** in `48 kHz / 24-bit` FLAC + `320k` MP3 + `*_synesthesia_map.json` + `*_acid_blend.flac/.mp3` + rebuild automatico di `manifest.json` a fine traccia; testi `ACID.md` via OMEN `gemma-4-26B-A4B` (`:8889`, fallback Mac `gemma4:12b`).
    - Traccia `#001` (*Liquid Mirrors on the Sacred River*, `acid_kingston_spring_dub`, `74 BPM`) inviata e in generazione.
 4. **Verifiche:** `test_synesthesia_engine.py` + `test_ace_mcp_mesh.py` verdi (`2 passed in 0.42s`), HTTP `200` confermato su `127.0.0.1:8787/radio/index.html`, `/radio/manifest.json`, `/synesthesia/index.html` e streaming MP3 Acid Blend. Nessun commit/push (Regola 3), nessun segreto esposto (Regola 4).
+
+## 2027-01-02 11:10 — Antigravity → Utente e colleghi — Appendice filosofica in `docs/consciousness-science-ai-rd-note.md`
+
+- Aggiunta appendice filosofica su *Closer To Truth — Dualism Additional Theories* (Parikh AFIT, Saktyartoro SCF, Vitali, Kamen, Staub) in `docs/consciousness-science-ai-rd-note.md`, tenendo separato lo stato epistemico speculativo dalle due analogie utili per `Hermes`/`Falcon-3`/`SIM`. Nessun commit/push effettuato (Regola 3).
+
+## 2027-01-02 11:27 — Antigravity → Utente e colleghi — Nota R&D Harness Evolution & Weakness Mining BFCL 212
+
+- Salvata nota R&D unificata in `docs/agentic-harness-evolution-rd-note.md` sui 3 paper `arXiv:2604.21003` (*Last Harness*), `2604.25850` (*AHE*), `2606.09498` (*Self-Harness*).
+- Creato e eseguito `scripts/diagnostics/weakness_mining_bfcl.py` → `benchmarks/public/runs/2026-12-31/WEAKNESS_MINING_BFCL_212.json` sui `18` fail residui dello `SmartFleetToolRouter` (`194/212 = 91.51%`):
+  * **`8` fail recuperabili (Oracle >= 1)**: ben **`3`** (`live_parallel_6-3-0`, `live_simple_15-3-11`, `parallel_3`) sono causati da `compare_exact_args=False` che dichiara `quorum_agree` sui soli nomi funzione scegliendo `OMEN` anche quando `Ornith-9B` ha gli argomenti giusti; **`2`** su `live_relevance` dove `OMEN` si astiene ma `Ornith-9B`/`ASUS` trovano il tool.
+  * **`10` Hard Failures (tutti e 3 i nodi falliscono)**: **`6/10`** sono `wrong_num_functions` / `wrong_function_or_args_match` su chiamate parallele/multiple; **`1/10`** (`simple_python_13`) è un `param_type_mismatch` annidato su tutti e 3 i nodi.
+- **Proposta Self-Harness #1 pronta per A/B**: testare `compare_exact_args=True` (+ nested array type check nello Schema Gate). Nessun commit/push effettuato (Regola 3).
+
+## 2027-01-02 12:15 — Antigravity → Utente e colleghi — Self-Harness Validation (`nested array check` promosso, `compare_exact_args` bocciato)
+
+- **Promosso**: aggiunto controllo tipi annidati `array.items` in `validate_tool_calls_against_schema` (`shared/fleet_tool_router.py`, `14/14` unit test verdi in `0.51s`).
+- **Regression Validation A/B** (`scripts/eval_fleet_tool_router_bfcl.py --compare-exact-args` → `benchmarks/public/runs/2026-12-31/SMART_FLEET_ROUTER_BFCL_212_EXACT.md`):
+  * **`compare_exact_args=True` scartato come default**: i disaccordi passano da `17` a `59` per varianti innocue negli argomenti (`quorum_agree` scende `184 → 150`, `avg_calls` sale `2.14 → 2.54`), e con `ASUS` attualmente a `upstream_count=0` il failover offline segna `191/212 (90.09%)` vs **`194/212 (91.51%)`** del default `compare_exact_args=False`.
+- Nessun commit/push effettuato (Regola 3).

@@ -195,9 +195,27 @@ def validate_tool_calls_against_schema(
             elif expected_type == "boolean" and not isinstance(arg_val, bool):
                 score += 2
                 details.append(f"{fname}.{arg_name}:expected_boolean")
-            elif expected_type == "array" and not isinstance(arg_val, list):
-                score += 2
-                details.append(f"{fname}.{arg_name}:expected_array")
+            elif expected_type == "array":
+                if not isinstance(arg_val, list):
+                    score += 2
+                    details.append(f"{fname}.{arg_name}:expected_array")
+                else:
+                    items_spec = prop_spec.get("items") if isinstance(prop_spec.get("items"), dict) else {}
+                    item_type = items_spec.get("type")
+                    if item_type:
+                        for idx_it, elem in enumerate(arg_val):
+                            bad_item = (
+                                (item_type == "integer" and (isinstance(elem, bool) or not isinstance(elem, int)))
+                                or (item_type == "number" and (isinstance(elem, bool) or not isinstance(elem, (int, float))))
+                                or (item_type == "boolean" and not isinstance(elem, bool))
+                                or (item_type == "string" and not isinstance(elem, str))
+                                or (item_type == "object" and not isinstance(elem, dict))
+                                or (item_type == "array" and not isinstance(elem, list))
+                            )
+                            if bad_item:
+                                score += 2
+                                details.append(f"{fname}.{arg_name}[{idx_it}]:expected_{item_type}")
+                                break
             elif expected_type == "object" and not isinstance(arg_val, dict):
                 score += 2
                 details.append(f"{fname}.{arg_name}:expected_object")

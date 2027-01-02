@@ -1,0 +1,37 @@
+{
+  "total_items": 212,
+  "router_valid": 194,
+  "recoverable_count": 8,
+  "hard_all3_count": 10,
+  "recoverable_by_strategy": {
+    "majority_vote": 2,
+    "quorum_agree": 3,
+    "active_judge": 1,
+    "schema_gate_win": 1,
+    "primary_fallback": 1
+  },
+  "hard_error_clusters": {
+    "false_positive_tool_call (irrelevance)": [
+      "live_irrelevance_0-0-0"
+    ],
+    "invalid_param_value": [
+      "live_multiple_4-2-1"
+    ],
+    "wrong_num_functions": [
+      "live_parallel_multiple_10-9-0",
+      "live_parallel_multiple_8-7-0",
+      "multiple_7",
+      "parallel_9"
+    ],
+    "wrong_function_or_args_match": [
+      "live_parallel_multiple_4-3-0",
+      "parallel_19"
+    ],
+    "missed_tool_call (abstained)": [
+      "live_relevance_4-4-0"
+    ],
+    "param_type_mismatch": [
+      "simple_python_13"
+    ]
+  }
+}
