@@ -666,6 +666,7 @@
 
     // ---------- Engine State (SEPARATE by default!) ----------
     let activeEngine = "milkdrop"; // "milkdrop" | "gforce" | "acid2d" | "mix"
+    let vrEngine = null; // Hoisted before resize()/getSourceDims() to prevent TDZ ReferenceError!
     let allTracks = [], filtered = [], currentIdx = 0, liveMode = true, usingLocalFile = false;
     let vizMiniMode = "bars", peaks = new Float32Array(40), currentTrackBpm = 74;
     let corsFallbackActive = false;
@@ -1346,7 +1347,7 @@
       return { canvasA: glCanvas, canvasB: bCanvas, mix: parseFloat(abMixEl.value || "0.5"), sub, kickHit };
     }
 
-    const vrEngine = window.SynesthesiaVREngine ? new window.SynesthesiaVREngine(vrCanvas, {
+    vrEngine = window.SynesthesiaVREngine ? new window.SynesthesiaVREngine(vrCanvas, {
       onXRRenderStep: (dtSec) => {
         // In WebXR (Quest 3), window.requestAnimationFrame is suspended:
         // sample audio + render active MilkDrop / G-Force / Acid2D at FULL XR refresh rate (90/120Hz)!
