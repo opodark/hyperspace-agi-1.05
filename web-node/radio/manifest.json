@@ -1,10 +1,10 @@
 {
   "station": "00MESH Synesthesia WebRadio 24/7",
-  "generated_at": 1798884690,
-  "track_count": 606,
-  "total_duration_s": 102350.16,
+  "generated_at": 1798884975,
+  "track_count": 608,
+  "total_duration_s": 102818.8,
   "genre_counts": {
-    "acid": 42,
+    "acid": 44,
     "electronic": 92,
     "experimental": 104,
     "hiphop": 169,
@@ -9922,6 +9922,42 @@
       "bpm": 90,
       "duration_s": 193.2,
       "audio_url": "audio/acid_011_110750_saturn_rings_in_analog_echo_kraut_motorik_phaser_chill_acid_blend.mp3",
+      "cover_url": "covers/shared_acid.jpg",
+      "lyrics": "[Intro]\nClose your eyes... watch the water bend...\nA prism opens where the dark roots end...\n\n[Verse 1]\nDrop of silver falling on the sacred river bend,\nEvery ripple turns into a rainbow without end,\nCedar shadows breathing slow beside the mossy stone,\nCopper wire humming low in a frequency our own.\n\n[Hook]\nLiquid mirrors on the sacred river tonight,\nColors drifting sideways in the warm spring light,\nSub-bass rolling gently through the quiet midnight air,\nEvery echo blooming like a flower everywhere.\n\n[Verse 2]\nWatch the amber filament glow soft inside the glass,\nCounting all the centuries that drift away and pass,\nNothing lost inside the tape, nothing out of tune,\nJust a slow magnetic tide beneath a violet moon.\n\n[Outro]\nLiquid mirrors... sacred river...\nWatch the echo bend... and float away...",
+      "original_text": "",
+      "has_synesthesia_map": true
+    },
+    {
+      "id": "acid_012_111155_the_half_second_before_the_echo_psybient_forest_shimmer_mastered",
+      "title": "The Half-Second Before the Echo (Psybient Forest Shimmer)",
+      "author": "00MESH · Acid Lab",
+      "genre": "acid",
+      "tags": [
+        "acid",
+        "psychedelic"
+      ],
+      "language": "en",
+      "bpm": 80,
+      "duration_s": 234.32,
+      "audio_url": "audio/acid_012_111155_the_half_second_before_the_echo_psybient_forest_shimmer_mastered.mp3",
+      "cover_url": "covers/shared_acid.jpg",
+      "lyrics": "[Intro]\nClose your eyes... watch the water bend...\nA prism opens where the dark roots end...\n\n[Verse 1]\nDrop of silver falling on the sacred river bend,\nEvery ripple turns into a rainbow without end,\nCedar shadows breathing slow beside the mossy stone,\nCopper wire humming low in a frequency our own.\n\n[Hook]\nLiquid mirrors on the sacred river tonight,\nColors drifting sideways in the warm spring light,\nSub-bass rolling gently through the quiet midnight air,\nEvery echo blooming like a flower everywhere.\n\n[Verse 2]\nWatch the amber filament glow soft inside the glass,\nCounting all the centuries that drift away and pass,\nNothing lost inside the tape, nothing out of tune,\nJust a slow magnetic tide beneath a violet moon.\n\n[Outro]\nLiquid mirrors... sacred river...\nWatch the echo bend... and float away...",
+      "original_text": "",
+      "has_synesthesia_map": true
+    },
+    {
+      "id": "acid_012_111155_the_half_second_before_the_echo_psybient_forest_shimmer_acid_blend",
+      "title": "The Half-Second Before the Echo (Psybient Forest Shimmer) [Acid Synesthesia Blend]",
+      "author": "00MESH · Acid Lab",
+      "genre": "acid",
+      "tags": [
+        "acid",
+        "psychedelic"
+      ],
+      "language": "en",
+      "bpm": 80,
+      "duration_s": 234.32,
+      "audio_url": "audio/acid_012_111155_the_half_second_before_the_echo_psybient_forest_shimmer_acid_blend.mp3",
       "cover_url": "covers/shared_acid.jpg",
       "lyrics": "[Intro]\nClose your eyes... watch the water bend...\nA prism opens where the dark roots end...\n\n[Verse 1]\nDrop of silver falling on the sacred river bend,\nEvery ripple turns into a rainbow without end,\nCedar shadows breathing slow beside the mossy stone,\nCopper wire humming low in a frequency our own.\n\n[Hook]\nLiquid mirrors on the sacred river tonight,\nColors drifting sideways in the warm spring light,\nSub-bass rolling gently through the quiet midnight air,\nEvery echo blooming like a flower everywhere.\n\n[Verse 2]\nWatch the amber filament glow soft inside the glass,\nCounting all the centuries that drift away and pass,\nNothing lost inside the tape, nothing out of tune,\nJust a slow magnetic tide beneath a violet moon.\n\n[Outro]\nLiquid mirrors... sacred river...\nWatch the echo bend... and float away...",
       "original_text": "",
