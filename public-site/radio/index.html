@@ -531,13 +531,15 @@
   </main>
 
   <div id="toast"></div>
-  <audio id="audioEl" preload="none" crossorigin="anonymous"></audio>
+  <audio id="audioEl" preload="none"></audio>
 
   <script>
     // ---------- URL Resolver (local / www / os.zerozerocomputer.it) ----------
     const HOST = window.location.hostname || "";
     const IS_OS_SUB = HOST.startsWith("os.");
     const REMOTE_RADIO_BASE = "https://www.zerozerocomputer.it/radio/";
+    let corsSupported = !IS_OS_SUB;
+    let consecutiveErrors = 0;
 
     function resolveMediaUrl(relPath) {
       if (!relPath) return "";
@@ -545,6 +547,26 @@
       const clean = relPath.replace(/^\.?\//, "");
       if (IS_OS_SUB) return REMOTE_RADIO_BASE + clean;
       return clean;
+    }
+
+    async function probeRemoteCors() {
+      if (!IS_OS_SUB) {
+        corsSupported = true;
+        audio.crossOrigin = "anonymous";
+        return;
+      }
+      try {
+        const res = await fetch(REMOTE_RADIO_BASE + "manifest.json", { method: "HEAD", mode: "cors" });
+        if (res.ok) {
+          corsSupported = true;
+          audio.crossOrigin = "anonymous";
+          document.getElementById("audioModeTag").textContent = "WEB AUDIO CORS";
+          return;
+        }
+      } catch (_) {}
+      corsSupported = false;
+      audio.removeAttribute("crossorigin");
+      document.getElementById("audioModeTag").textContent = "DIRECT AUDIO";
     }
 
     // ---------- DOM Refs ----------
@@ -858,14 +880,18 @@
       delayNode.connect(echoWet).connect(analyser);
       analyser.connect(ac.destination);
 
-      if (!corsFallbackActive) {
+      if (corsSupported && !corsFallbackActive) {
         try {
+          audio.crossOrigin = "anonymous";
           mediaSrc = ac.createMediaElementSource(audio);
           mediaSrc.connect(masterBus);
         } catch (_) {
           corsFallbackActive = true;
-          document.getElementById("audioModeTag").textContent = "BPM SYNC";
+          document.getElementById("audioModeTag").textContent = "DIRECT AUDIO";
         }
+      } else {
+        corsFallbackActive = true;
+        document.getElementById("audioModeTag").textContent = "DIRECT AUDIO";
       }
       ensureMilkdrop();
     }
@@ -920,17 +946,22 @@
       }
     });
 
-    // CORS-safe audio error retry
+    // CORS-safe & 404-safe audio error handler
     audio.addEventListener("error", () => {
-      if (!corsFallbackActive && audio.src && audio.crossOrigin) {
-        corsFallbackActive = true;
-        const curSrc = audio.src;
-        audio.removeAttribute("crossorigin");
-        audio.src = curSrc;
-        document.getElementById("audioModeTag").textContent = "BPM SYNC";
-        audio.play().catch(() => {});
+      if (usingLocalFile) return;
+      consecutiveErrors++;
+      if (consecutiveErrors <= 12 && filtered.length > 1) {
+        showToast("Traccia non disponibile su server — passo alla successiva...");
+        setTimeout(() => {
+          liveMode = false;
+          updateModeUI();
+          loadTrack(currentIdx + 1, 0, true);
+        }, 350);
+      } else {
+        showToast("Audio non raggiungibile: controlla connessione o sync Aruba.");
       }
     });
+    audio.addEventListener("playing", () => { consecutiveErrors = 0; });
 
     // ---------- Deck B Procedural Drawing Modes ----------
     function renderDeckBMode(c, mode, w, h, t, low, mid, high, k, hue) {
@@ -1486,7 +1517,9 @@
       }
     } catch (_) {}
 
-    loadManifest();
+    probeRemoteCors().finally(() => {
+      loadManifest();
+    });
     loop();
   </script>
 </body>
