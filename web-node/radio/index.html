@@ -126,6 +126,31 @@
     }
     #toast.show { opacity: 1; transform: translateY(0); }
 
+    /* Minimal Semi-Transparent Mini-Player visible in Hidden-UI / Fullscreen mode */
+    #miniPlayerHud {
+      position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%) translateY(90px);
+      z-index: 38; display: flex; align-items: center; gap: 10px;
+      background: rgba(8, 10, 16, 0.56); backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 999px;
+      padding: 5px 12px; max-width: 90vw; opacity: 0; pointer-events: none;
+      transition: transform 0.3s ease, opacity 0.3s ease;
+    }
+    body.ui-hidden #miniPlayerHud {
+      transform: translateX(-50%) translateY(0); opacity: 0.42; pointer-events: auto;
+    }
+    body.ui-hidden #miniPlayerHud:hover { opacity: 0.96; border-color: rgba(198,244,50,0.45); }
+    .mp-btn {
+      width: 26px; height: 26px; border-radius: 50%; padding: 0; font-size: 0.72rem;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.16); color: var(--text);
+    }
+    .mp-btn:hover { border-color: var(--acc); color: var(--acc); }
+    .mp-title {
+      font-family: "JetBrains Mono", monospace; font-size: 0.66rem; color: var(--text);
+      max-width: 240px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .mp-hint { font-family: "JetBrains Mono", monospace; font-size: 0.56rem; color: var(--muted); white-space: nowrap; }
+
     /* Radio Vinyl & Controls */
     .vinyl-row { display: flex; gap: 12px; align-items: center; }
     .vinyl {
@@ -485,7 +510,7 @@
           <input id="vrIpd" type="range" min="0.03" max="0.12" step="0.004" value="0.064" />
           <span class="slider-val" id="vrIpdVal">64mm</span>
         </div>
-        <div class="vr-hint">Quest Controller: <b>Trigger</b> cambia scena 3D · <b>Grip</b> brano successivo. Richiede HTTPS (os/www.zerozerocomputer.it).</div>
+        <div class="vr-hint"><b>[A]</b> Play/Stop · <b>[AA]</b> Avanti traccia · <b>[B]</b> Esci VR/Fullscreen · <b>[Trigger]</b> Cambia scena 3D.</div>
       </div>
 
       <!-- OPTIONAL MIX A+B PANEL -->
@@ -541,6 +566,13 @@
     </section>
   </main>
 
+  <div id="miniPlayerHud" aria-label="Mini Player Fullscreen">
+    <button type="button" class="mp-btn" id="mpPlay" title="Play/Stop (A)">▶</button>
+    <span class="mp-title" id="mpTitle">00MESH Synesthesia</span>
+    <button type="button" class="mp-btn" id="mpNext" title="Avanti traccia (AA)">⏭</button>
+    <button type="button" class="mp-btn" id="mpExit" title="Esci Fullscreen / Mostra UI (B)">✕</button>
+    <span class="mp-hint">[A] Play · [AA] Next · [B] Exit</span>
+  </div>
   <div id="toast"></div>
   <audio id="audioEl" preload="none"></audio>
   <script src="vr-engine.js"></script>
@@ -753,8 +785,35 @@
         showToast(`Acid 2D: ${acidModeEl.selectedOptions[0].text}`);
       }
     }
+    let keyATimer = null, lastKeyAMs = 0;
+    function exitFullscreenOrShowUI() {
+      if (vrEngine && vrEngine.xrSession) {
+        vrEngine.xrSession.end().catch(() => {});
+        return;
+      }
+      if (document.fullscreenElement) {
+        document.exitFullscreen?.();
+      }
+      if (document.body.classList.contains("ui-hidden")) {
+        toggleUI();
+      }
+    }
     window.addEventListener("keydown", (e) => {
       if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+      if (e.key === "a" || e.key === "A") {
+        const now = performance.now();
+        if (now - lastKeyAMs < 340) {
+          clearTimeout(keyATimer); keyATimer = null; lastKeyAMs = 0;
+          usingLocalFile = false; liveMode = false; updateModeUI();
+          loadTrack(currentIdx + 1, 0, true);
+        } else {
+          lastKeyAMs = now;
+          clearTimeout(keyATimer);
+          keyATimer = setTimeout(() => { keyATimer = null; playBtn.click(); }, 340);
+        }
+        return;
+      }
+      if (e.key === "b" || e.key === "B") { exitFullscreenOrShowUI(); return; }
       if (e.key === "h" || e.key === "H") toggleUI();
       if (e.key === "r" || e.key === "R") randomizeVisual();
       if (e.key === "f" || e.key === "F") toggleFullscreen();
@@ -765,6 +824,9 @@
       if (e.key === "5") setEngine("mix");
       if (e.key === " ") { e.preventDefault(); playBtn.click(); }
     });
+    document.getElementById("mpPlay").onclick = () => playBtn.click();
+    document.getElementById("mpNext").onclick = () => { usingLocalFile = false; liveMode = false; updateModeUI(); loadTrack(currentIdx + 1, 0, true); };
+    document.getElementById("mpExit").onclick = exitFullscreenOrShowUI;
 
     function resize() {
       const w = window.innerWidth, h = window.innerHeight;
@@ -1234,9 +1296,26 @@
     bindVal(vrIpdEl, "vrIpdVal", v => `${Math.round(Number(v) * 1000)}mm`);
 
     const vrEngine = window.SynesthesiaVREngine ? new window.SynesthesiaVREngine(vrCanvas, {
-      getAudioState: () => {
-        latestAudioState.wave = getStableWave(64);
-        return latestAudioState;
+      getAudioState: (dtSec) => {
+        // In WebXR (Quest 3), window.requestAnimationFrame is suspended:
+        // sample real-time FFT + PCM + clock directly inside the 90/120Hz XR loop!
+        const st = sampleAudioFrame(dtSec || 0.011);
+        st.wave = getStableWave(64);
+        return st;
+      },
+      getPlayerInfo: () => {
+        const dur = (audio.duration && isFinite(audio.duration)) ? audio.duration : (filtered[currentIdx]?.duration_s || 1);
+        const cur = audio.currentTime || 0;
+        return {
+          title: document.getElementById("trackTitle").textContent || "00MESH Synesthesia",
+          meta: document.getElementById("trackMeta").textContent || "",
+          playing: !audio.paused && !audio.ended,
+          progress: Math.max(0, Math.min(1, cur / Math.max(1, dur))),
+          timeText: `${fmt(cur)} / ${fmt(dur)}`,
+        };
+      },
+      onTogglePlay: () => {
+        playBtn.click();
       },
       onSceneChange: (idx) => {
         vrSceneSel.value = String(idx);
@@ -1325,22 +1404,18 @@
       }
     }
 
-    function loop() {
-      requestAnimationFrame(loop);
+    function sampleAudioFrame(dtSec) {
       isPlayingAudio = (!audio.paused && !audio.ended) || pulseOn || bedOn;
       // Quando la musica è ferma, il tempo scorre 16x più lento (respiro quasi fermo)
-      t += isPlayingAudio ? 0.016 : 0.001;
-      const w = bCanvas.width, h = bCanvas.height;
+      t += isPlayingAudio ? dtSec : dtSec * 0.06;
 
       let sub = 0, bass = 0, mid = 0, high = 0;
       if (!isPlayingAudio) {
-        // Silenzio reale: bande ferme a 0.00
         sub = 0; bass = 0; mid = 0; high = 0;
         prevSub = 0; prevMid = 0; kickHit *= 0.75; snareHit *= 0.75;
       } else if (analyser && freqData && !corsFallbackActive) {
         analyser.getByteFrequencyData(freqData);
         analyser.getFloatTimeDomainData(timeFloat);
-        // Sample rate 48kHz / 2048 FFT => 23.4 Hz per bin
         sub  = bandNorm(1, 5, "sub");      // 23–115 Hz (Kick / Sub)
         bass = bandNorm(5, 13, "bass");    // 115–300 Hz (Bass / Body)
         mid  = bandNorm(13, 105, "mid");   // 300–2500 Hz (Vocals / Snare / Skank)
@@ -1352,7 +1427,6 @@
         mid = (0.18 + 0.3 * Math.sin(t * 2.2)) * 0.85; high = (0.12 + 0.22 * Math.cos(t * 3.4)) * 0.85;
       }
 
-      // Fast-attack onset impulse detectors (attivi solo con audio in riproduzione)
       if (isPlayingAudio) {
         if (sub - prevSub > 0.16 && sub > 0.55) {
           kickHit = 1.0;
@@ -1369,6 +1443,16 @@
         snareHit *= 0.82;
       }
 
+      latestAudioState = { t, sub, bass, mid, high, kickHit, snareHit, wave: null };
+      return latestAudioState;
+    }
+
+    function loop() {
+      requestAnimationFrame(loop);
+      if (vrEngine && vrEngine.xrSession) return; // XR 90/120Hz loop drives audio + render!
+      const w = bCanvas.width, h = bCanvas.height;
+      const { sub, bass, mid, high } = sampleAudioFrame(0.016);
+
       vu1.style.height = `${3 + Math.round(sub * 13)}px`;
       vu2.style.height = `${3 + Math.round(bass * 13)}px`;
       vu3.style.height = `${3 + Math.round(mid * 13)}px`;
@@ -1379,8 +1463,6 @@
       statsEl.textContent = isPlayingAudio
         ? `SUB ${sub.toFixed(2)} · MID ${mid.toFixed(2)} · HI ${high.toFixed(2)}`
         : `IDLE · SUB 0.00 · MID 0.00 · HI 0.00`;
-
-      latestAudioState = { t, sub, bass, mid, high, kickHit, snareHit, wave: null };
 
       // 0) WEBXR / DESKTOP 3D STEREO ENGINE
       if (activeEngine === "webxr" && vrEngine) {
@@ -1510,6 +1592,7 @@
       const tr = filtered[currentIdx];
       currentTrackBpm = Number(tr.bpm) || 74;
       document.getElementById("trackTitle").textContent = tr.title;
+      document.getElementById("mpTitle").textContent = tr.title;
       document.getElementById("trackMeta").textContent = `${tr.author} · ${(tr.genre || "").toUpperCase()} · ${(tr.language || "").toUpperCase()}${tr.bpm ? " · " + tr.bpm + " BPM" : ""}`;
       document.getElementById("trackExtra").textContent = tr.has_synesthesia_map ? "◎ Sinestesia Mappata · " + fmt(tr.duration_s) : fmt(tr.duration_s);
       document.getElementById("coverImg").src = resolveMediaUrl(tr.cover_url);
@@ -1590,8 +1673,8 @@
       const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
       if (isFinite(audio.duration)) audio.currentTime = pct * audio.duration;
     };
-    audio.onplay = () => { vinyl.classList.add("playing"); playBtn.textContent = "⏸ PAUSA"; };
-    audio.onpause = () => { vinyl.classList.remove("playing"); playBtn.textContent = "▶ ASCOLTA"; };
+    audio.onplay = () => { vinyl.classList.add("playing"); playBtn.textContent = "⏸ PAUSA"; document.getElementById("mpPlay").textContent = "⏸"; };
+    audio.onpause = () => { vinyl.classList.remove("playing"); playBtn.textContent = "▶ ASCOLTA"; document.getElementById("mpPlay").textContent = "▶"; };
     audio.onended = () => {
       if (liveMode && !usingLocalFile) { const s = computeLiveSlot(); loadTrack(s.idx, s.offset, true); }
       else if (!usingLocalFile) loadTrack(currentIdx + 1, 0, true);
