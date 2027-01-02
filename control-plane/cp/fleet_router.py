@@ -24,6 +24,7 @@ from flask import jsonify, request
 from cp.budget import _dream_review_auth_error
 from shared.fleet_tool_router import (
     CandidateResponse,
+    FalconAdaptivePreRouter,
     FleetNode,
     SmartFleetToolRouter,
 )
@@ -116,9 +117,16 @@ def monta_fleet_router(
     app: Any,
     *,
     invoker: Optional[Callable[..., CandidateResponse]] = None,
+    falcon_prerouter: Optional[FalconAdaptivePreRouter] = None,
 ) -> None:
     """Registra `/v1/fleet/tool-call` e `/v1/fleet/tool-call/status` sull'app Flask."""
     metrics = _FleetMetrics()
+    prerouter = falcon_prerouter or FalconAdaptivePreRouter(
+        escalation_threshold=float(os.getenv("FLEET_FALCON_THRESHOLD", "0.35")),
+        warmup_steps=int(os.getenv("FLEET_FALCON_WARMUP", "6")),
+        embed_url=os.getenv("FLEET_FALCON_EMBED_URL", "http://127.0.0.1:11434/api/embed"),
+        embed_model=os.getenv("FLEET_FALCON_EMBED_MODEL", "all-minilm"),
+    )
 
     @app.route("/v1/fleet/tool-call/status", methods=["GET"])
     def fleet_tool_call_status():
@@ -134,6 +142,7 @@ def monta_fleet_router(
                 "judge": {"name": judge.name, "base_url": judge.base_url, "model": judge.model},
             },
             "metrics": metrics.snapshot(),
+            "falcon_prerouter": prerouter.snapshot(),
         })
 
     @app.route("/v1/fleet/tool-call", methods=["POST"])
@@ -155,6 +164,7 @@ def monta_fleet_router(
         use_active_judge = bool(body.get("use_active_judge", True))
         compare_exact_args = bool(body.get("compare_exact_args", False))
         mode = str(body.get("mode", "auto"))
+        use_falcon = bool(body.get("use_falcon_prerouter", True))
 
         primary, secondary, judge = _default_fleet_nodes()
         router = SmartFleetToolRouter(
@@ -165,6 +175,7 @@ def monta_fleet_router(
             use_active_judge=use_active_judge,
             compare_exact_args=compare_exact_args,
             mode=mode,
+            falcon_prerouter=(prerouter if use_falcon else None),
         )
         decision = router.route(
             messages,

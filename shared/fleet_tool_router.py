@@ -25,11 +25,14 @@ from __future__ import annotations
 import concurrent.futures
 import json
 import re
+import threading
 import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+
+from shared.fast_weight_memory import FalconFastWeightMemory
 
 
 INFRA_ERROR_MARKERS = (
@@ -409,6 +412,118 @@ def parse_judge_verdict(text: str) -> Tuple[Optional[str], str]:
     return None, cleaned[:160]
 
 
+class FalconAdaptivePreRouter:
+    """Pre-router online Falcon-1 (<0.1 ms post-embed) per abbattere le chiamate medie.
+
+    Dopo `warmup_steps` esempi osservati dal quorum completo, stima
+    `[p_primary_ok, p_secondary_ok, p_risk]` e sceglie se uscire al 1° colpo
+    (`falcon_fast_path`) o fare escalation al Dual-Node Quorum + Active Judge.
+    Se l'embedder fallisce o è offline, degrada silenziosamente al quorum (fail-open).
+    """
+
+    def __init__(
+        self,
+        *,
+        embed_dim: int = 384,
+        escalation_threshold: float = 0.35,
+        warmup_steps: int = 6,
+        embed_url: str = "http://127.0.0.1:11434/api/embed",
+        embed_model: str = "all-minilm",
+        embedder: Optional[Callable[[str], Optional[Any]]] = None,
+    ) -> None:
+        self._lock = threading.Lock()
+        self.mem = FalconFastWeightMemory(
+            embed_dim, 3, variant="falcon1", beta=0.7, ridge_lambda=0.05
+        )
+        self.escalation_threshold = float(escalation_threshold)
+        self.warmup_steps = max(0, int(warmup_steps))
+        self.embed_url = embed_url
+        self.embed_model = embed_model
+        self._embedder = embedder
+        self.steps = 0
+        self.fast_path_hits = 0
+        self.escalations = 0
+
+    @staticmethod
+    def _prompt_key(messages: Sequence[Dict[str, Any]], tools: Sequence[Dict[str, Any]]) -> str:
+        user_parts = [
+            str(m.get("content") or "")[:300]
+            for m in (messages or [])
+            if isinstance(m, dict) and m.get("role") == "user" and m.get("content")
+        ]
+        tool_names = []
+        for t in tools or []:
+            if isinstance(t, dict):
+                fn = t.get("function") if isinstance(t.get("function"), dict) else t
+                if isinstance(fn.get("name"), str):
+                    tool_names.append(fn["name"])
+        return f"tools:{','.join(tool_names[:12])} | query:{' '.join(user_parts[-2:])}"
+
+    def embed(self, messages: Sequence[Dict[str, Any]], tools: Sequence[Dict[str, Any]]) -> Optional[Any]:
+        key = self._prompt_key(messages, tools)
+        if self._embedder is not None:
+            try:
+                return self._embedder(key)
+            except Exception:
+                return None
+        try:
+            req = urllib.request.Request(
+                self.embed_url,
+                data=json.dumps({"model": self.embed_model, "input": [key]}).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=1.5) as resp:
+                body = json.loads(resp.read().decode("utf-8"))
+            embs = body.get("embeddings") or []
+            return embs[0] if embs else None
+        except Exception:
+            return None
+
+    def advise(self, vec: Any) -> Tuple[bool, str]:
+        """Restituisce `(use_fast_path, preferred_target)` ('primary' | 'secondary')."""
+        if vec is None:
+            return False, "primary"
+        with self._lock:
+            if self.steps < self.warmup_steps:
+                return False, "primary"
+            pred = self.mem.predict(vec)
+            p_prim, p_sec, p_risk = float(pred[0]), float(pred[1]), float(pred[2])
+            if p_risk < self.escalation_threshold:
+                target = "secondary" if (p_sec > p_prim + 0.08) else "primary"
+                return True, target
+            return False, "primary"
+
+    def observe(self, vec: Any, *, primary_clean: bool, secondary_clean: bool, disagreed: bool) -> None:
+        if vec is None:
+            return
+        need_esc = 1.0 if (disagreed or not primary_clean) else 0.0
+        target = [float(primary_clean), float(secondary_clean), need_esc]
+        with self._lock:
+            self.mem.update_pair(vec, target)
+            self.steps += 1
+
+    def record_outcome(self, *, fast_path: bool) -> None:
+        with self._lock:
+            if fast_path:
+                self.fast_path_hits += 1
+            else:
+                self.escalations += 1
+
+    def snapshot(self) -> Dict[str, Any]:
+        with self._lock:
+            return {
+                "enabled": True,
+                "steps": self.steps,
+                "warmup_steps": self.warmup_steps,
+                "warmup_remaining": max(0, self.warmup_steps - self.steps),
+                "escalation_threshold": self.escalation_threshold,
+                "fast_path_hits": self.fast_path_hits,
+                "escalations": self.escalations,
+                "state_frobenius": round(float(sum(sum(self.mem.state * self.mem.state)) ** 0.5), 4),
+            }
+
+
 class SmartFleetToolRouter:
     """Router 2-stage con Schema Gate deterministico + Active Judge sui disaccordi."""
 
@@ -422,6 +537,7 @@ class SmartFleetToolRouter:
         use_active_judge: bool = True,
         compare_exact_args: bool = False,
         mode: str = "auto",  # auto | quorum | fast_path
+        falcon_prerouter: Optional[FalconAdaptivePreRouter] = None,
     ) -> None:
         self.primary = primary
         self.secondary = secondary
@@ -430,6 +546,7 @@ class SmartFleetToolRouter:
         self.use_active_judge = use_active_judge
         self.compare_exact_args = compare_exact_args
         self.mode = mode if mode in ("auto", "quorum", "fast_path") else "auto"
+        self.falcon_prerouter = falcon_prerouter
 
     def _score_candidate(
         self, cand: CandidateResponse, schema_map: Dict[str, Dict[str, Any]]
@@ -483,6 +600,29 @@ class SmartFleetToolRouter:
                 schema_map,
             )
         else:
+            # Optional Falcon-1 online adaptive pre-router on single-turn / quorum
+            falcon_vec = None
+            if self.falcon_prerouter is not None and self.mode != "quorum":
+                falcon_vec = self.falcon_prerouter.embed(messages, tools)
+                fp_ok, fp_target = self.falcon_prerouter.advise(falcon_vec)
+                if fp_ok:
+                    chosen_node = self.secondary if fp_target == "secondary" else self.primary
+                    cand_fp = self._score_candidate(
+                        self._invoke(
+                            chosen_node, messages, tools, temperature=temperature, max_tokens=max_tokens
+                        ),
+                        schema_map,
+                    )
+                    if not cand_fp.is_infra_error and cand_fp.schema_violations == 0:
+                        self.falcon_prerouter.record_outcome(fast_path=True)
+                        return RoutingDecision(
+                            chosen=cand_fp,
+                            strategy="falcon_fast_path",
+                            calls_made=1,
+                            candidates={chosen_node.name: cand_fp},
+                            total_elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+                        )
+
             # Stage 1: Primary (A) + Secondary (B) in parallel
             with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
                 fut_a = pool.submit(
@@ -493,6 +633,21 @@ class SmartFleetToolRouter:
                 )
                 cand_a = self._score_candidate(fut_a.result(), schema_map)
                 cand_b = self._score_candidate(fut_b.result(), schema_map)
+
+            if self.falcon_prerouter is not None and falcon_vec is not None:
+                self.falcon_prerouter.record_outcome(fast_path=False)
+                sig_fn_obs = signature_exact if self.compare_exact_args else signature_fn_names
+                disagreed = (
+                    cand_a.is_infra_error
+                    or cand_b.is_infra_error
+                    or sig_fn_obs(cand_a.tool_calls) != sig_fn_obs(cand_b.tool_calls)
+                )
+                self.falcon_prerouter.observe(
+                    falcon_vec,
+                    primary_clean=(not cand_a.is_infra_error and cand_a.schema_violations == 0),
+                    secondary_clean=(not cand_b.is_infra_error and cand_b.schema_violations == 0),
+                    disagreed=disagreed,
+                )
 
         candidates: Dict[str, CandidateResponse] = {
             self.primary.name: cand_a,

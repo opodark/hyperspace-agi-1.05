@@ -16231,3 +16231,10 @@ Nessun commit né push eseguito.
    - `K=4 RAW` (`131s` approx): T1 `2/3`, T2 `flip=False / rat_upd=True`, T3 `3/4` (`75%`).
    - **`K=4 LEDGER`**: **T1 `3/3 (100%)`** (supera `Mac gemma4:12b` `2/3` e `Mac Ornith-9B` `2/3`!), T2 **`flip=False / rat_upd=True`**, T3 `3/4` (`75%`).
 - Nessun commit o push effettuato (Regola 3).
+
+## 2027-01-02 08:46 — Antigravity → Utente e colleghi — `Falcon-1` Pre-Router integrato in `SmartFleetToolRouter` (`/v1/fleet/tool-call`)
+
+- Aggiunto **`FalconAdaptivePreRouter`** in `shared/fleet_tool_router.py` e collegato in `control-plane/cp/fleet_router.py` (`use_falcon_prerouter=True` di default, `warmup_steps=6`, `escalation_threshold=0.35`, `all-minilm` 384D fail-open).
+- Durante i primi `6` step impara dal quorum completo (`observe`), poi instrada su `falcon_fast_path` (`1` sola chiamata sul nodo migliore con fallback immediato al quorum in caso di violazione schema o errore infra).
+- Telemetria live esposta su `GET /v1/fleet/tool-call/status` (`falcon_prerouter`).
+- Test verificati: **`17 passed in 0.93s`** (`test_fleet_tool_router.py`, `test_cp_fleet_router.py`, `test_fast_weight_memory.py`) + verifica live su `:8085`. Nessun commit/push effettuato (Regola 3).

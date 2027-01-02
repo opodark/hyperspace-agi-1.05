@@ -6,6 +6,7 @@ import pytest
 
 from shared.fleet_tool_router import (
     CandidateResponse,
+    FalconAdaptivePreRouter,
     FleetNode,
     SmartFleetToolRouter,
     build_tool_schema_map,
@@ -186,3 +187,41 @@ def test_router_multi_turn_escalates_to_quorum_on_tool_error():
     assert decision.strategy == "quorum_agree"
     assert decision.calls_made == 2
     assert set(called) == {"omen", "mac"}
+
+
+def test_falcon_adaptive_prerouter_learns_fast_path_and_fails_open():
+    import numpy as np
+
+    p, s, j = _make_nodes()
+    vec_ok = np.zeros(8, dtype=np.float32)
+    vec_ok[0] = 1.0
+
+    pre = FalconAdaptivePreRouter(
+        embed_dim=8,
+        escalation_threshold=0.35,
+        warmup_steps=2,
+        embedder=lambda _: vec_ok,
+    )
+
+    def fake_invoke(node, messages, tools, **kwargs):
+        return CandidateResponse(node_name=node.name, tool_calls=[{"get_weather": {"city": "Rome"}}])
+
+    router = SmartFleetToolRouter(p, s, j, invoker=fake_invoke, falcon_prerouter=pre)
+    # Warmup 2 steps use full quorum (2 calls each)
+    d1 = router.route([{"role": "user", "content": "Weather in Rome"}], SAMPLE_TOOLS)
+    d2 = router.route([{"role": "user", "content": "Weather in Rome"}], SAMPLE_TOOLS)
+    assert d1.strategy == "quorum_agree" and d1.calls_made == 2
+    assert d2.strategy == "quorum_agree" and d2.calls_made == 2
+
+    # Step 3 uses Falcon-1 fast path (1 call only!)
+    d3 = router.route([{"role": "user", "content": "Weather in Rome"}], SAMPLE_TOOLS)
+    assert d3.strategy == "falcon_fast_path"
+    assert d3.calls_made == 1
+    assert pre.snapshot()["fast_path_hits"] == 1
+
+    # Fail-open when embedder returns None
+    pre_down = FalconAdaptivePreRouter(embed_dim=8, warmup_steps=0, embedder=lambda _: None)
+    router_down = SmartFleetToolRouter(p, s, j, invoker=fake_invoke, falcon_prerouter=pre_down)
+    d_down = router_down.route([{"role": "user", "content": "Weather in Rome"}], SAMPLE_TOOLS)
+    assert d_down.strategy == "quorum_agree"
+    assert d_down.calls_made == 2
