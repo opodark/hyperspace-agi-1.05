@@ -376,7 +376,87 @@ SUPER_EPIC_V3_PHASES: List[Dict[str, Any]] = [
     },
 ]
 
+SUPER_EPIC_V4_AESTHETIC_PHASES: List[Dict[str, Any]] = [
+    {
+        "id": "v4_1_tension_arc",
+        "title": "Phase 1/4 — Active-Inference Aesthetic Tension & Resolution Arc",
+        "pillars": ["aesthetic_biomimesis", "biomimetic_nature_mesh"],
+        "seed_files": [
+            "data/research/epics/super_epic_self_evolving_swarm_v2/pressure_field.py",
+        ],
+        "instructions": (
+            "Produci ESATTAMENTE `tension_arc.py` (compatto, max ~200 righe, stdlib) e `test_v4_1_tension.py`.\n"
+            "`tension_arc.py`: modella la curva di tensione/risoluzione estetica (Active Inference) per sezioni "
+            "musicali/poetiche/cinematografiche (`SectionSpec`, `TensionArc`, `evaluate_arc_balance`: penalizza sia "
+            "piattezza/noia sia caos irrisolto, premia build-up + rilascio coerente col BPM).\n"
+            "`test_v4_1_tension.py`: almeno 5 test deterministici su bilanciamento tensione/risoluzione, flat-penalty e chaos-penalty."
+        ),
+    },
+    {
+        "id": "v4_2_aesthetic_memory",
+        "title": "Phase 2/4 — Aesthetic ExpGraph Memory & Anti-Slop Quarantine",
+        "pillars": ["aesthetic_biomimesis", "causal_memory"],
+        "seed_files": [
+            "data/research/epics/super_epic_self_evolving_swarm_v2/expgraph_memory.py",
+        ],
+        "instructions": (
+            "Produci ESATTAMENTE `aesthetic_memory.py` (compatto, max ~220 righe, stdlib) e `test_v4_2_memory.py`.\n"
+            "`aesthetic_memory.py`: store portabile JSON di euristiche estetiche (`StyleHeuristic`: genre, bpm, language, "
+            "poetic_form, human_rating 1..5, slop_score) con quarantena automatica dei cliché testuali/musicali ripetuti "
+            "e selezione esplorativa bilanciata (es. target 70% hip-hop / 30% electronic-tekno).\n"
+            "`test_v4_2_memory.py`: almeno 5 test su quarantena anti-slop, aggiornamento rating umano, JSON roundtrip e bilanciamento 70/30."
+        ),
+    },
+    {
+        "id": "v4_3_multimodal_director",
+        "title": "Phase 3/4 — Multimodal Director (Poetry -> Music -> Visual -> Beat-Cut)",
+        "pillars": ["aesthetic_biomimesis", "swarm_emergence"],
+        "seed_files": [
+            "integrations/ace_step/client.py",
+            "shared/neuro_symbolic_poetry.py",
+        ],
+        "instructions": (
+            "Produci ESATTAMENTE `multimodal_director.py` (compatto, max ~220 righe, stdlib) e `test_v4_3_director.py`.\n"
+            "`multimodal_director.py`: coordina una produzione artistica completa (`ArtworkBrief` -> `ProductionPlan`: "
+            "controllo prosodia/sillabe, payload per ACE-Step 1.5 / V1 Flash, prompt visivo per ComfyUI/Anatomy e "
+            "timeline di tagli video sincronizzati al BPM) con guardie anti-copyright (testi originali per artisti contemporanei).\n"
+            "`test_v4_3_director.py`: almeno 5 test su generazione piano completo, sync BPM, controllo copyright e coerenza stile."
+        ),
+    },
+    {
+        "id": "v4_4_aesthetic_eval",
+        "title": "Phase 4/4 — Cross-Generation Aesthetic Evolution & Eval Harness",
+        "pillars": ["aesthetic_biomimesis", "evaluation"],
+        "seed_files": [
+            "data/research/epics/super_epic_federated_cognitive_os_v3/eval_harness.py",
+        ],
+        "instructions": (
+            "Produci ESATTAMENTE `aesthetic_eval.py` (compatto, max ~200 righe, stdlib) e `test_v4_4_eval.py`.\n"
+            "`aesthetic_eval.py`: harness deterministico che simula più generazioni di produzioni (poesia+musica+visual) "
+            "con feedback umano simulato e quarantena anti-slop; produce `AestheticEvalReport` JSON verificando crescita "
+            "del punteggio estetico, rispetto del mix 70/30 e riduzione dei cliché.\n"
+            "`test_v4_4_eval.py`: almeno 4 test su riproducibilità seed, riduzione slop e rispetto del mix di genere."
+        ),
+    },
+]
+
 EPIC_BACKLOG: List[Dict[str, Any]] = [
+    {
+        "id": "super_epic_aesthetic_biomimesis_v4",
+        "title": "Super-Epic v4 — Aesthetic Biomimesis Lab (Tension Arc + Anti-Slop Memory + Multimodal Director + Eval)",
+        "goal": (
+            "Aprire il ramo R&D di biomimesi estetica di HyperSpace per musica, poesia, arte visiva e cinema: "
+            "curva Active-Inference di tensione/risoluzione, memoria estetica con quarantena anti-slop e feedback umano, "
+            "regista multimodale (Gemma 4 + ACE-Step 1.5 + ComfyUI/Anatomy + HyperFrames/TikTok Editor) ed eval riproducibile."
+        ),
+        "phases": SUPER_EPIC_V4_AESTHETIC_PHASES,
+        "repo_context_files": [
+            "docs/aesthetic-biomimesis-lab.md",
+            "integrations/ace_step/client.py",
+            "shared/neuro_symbolic_poetry.py",
+        ],
+        "seed_prototypes": [],
+    },
     {
         "id": "super_epic_federated_cognitive_os_v3",
         "title": "Super-Epic v3 — Federated Cognitive OS (Idempotent Bus + CRDT Heuristic Gossip + Fail-Safe Bridge + Eval Harness)",
@@ -934,8 +1014,9 @@ class EpicResearchEngine:
         reviewer_executor_fn: Optional[Callable[..., Dict[str, Any]]] = None,
         epic_id: Optional[str] = None,
         log_fn: Optional[Callable[[str], None]] = None,
+        redteam_mode: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Esegue una fase dell'Epic con snapshot anti-regressione, self-repair intra-ciclo e Red-Team ASUS ↔ OMEN."""
+        """Esegue una fase dell'Epic con snapshot anti-regressione, self-repair intra-ciclo e Red-Team mirato."""
         def _emit(msg: str) -> None:
             if log_fn:
                 try:
@@ -972,8 +1053,14 @@ class EpicResearchEngine:
             f"[1/4] Epic `{epic['id']}` fase {phase_idx + 1}/{len(phases)} (`{phase['id']}`): "
             f"prompt={len(prompt)} chars, file_esistenti={existing_files or 'nessuno'}"
         )
+        gen_timeout = int(os.getenv("HYPERSPACE_EPIC_TIMEOUT_S", "600"))
+        rt_timeout = int(os.getenv("HYPERSPACE_EPIC_REDTEAM_TIMEOUT_S", "450"))
+        rt_mode = (
+            redteam_mode
+            or os.getenv("HYPERSPACE_EPIC_REDTEAM_MODE", "final_only")
+        ).strip().lower()
         t_gen = time.perf_counter()
-        gen_res = primary_executor_fn(prompt, model="qwen4-35b", timeout=1200)
+        gen_res = primary_executor_fn(prompt, model="qwen4-35b", timeout=gen_timeout)
         if gen_res.get("status") != "ok":
             _emit(f"[2/4] Generazione fallita in {round(time.perf_counter() - t_gen, 1)}s: {gen_res.get('error')}")
             state["iterations"] = int(state.get("iterations", 0)) + 1
@@ -1007,7 +1094,7 @@ class EpicResearchEngine:
             )
             rep_prompt = self._build_repair_prompt(epic, phase, epic_dir, base_tests["output"], written)
             t_rep = time.perf_counter()
-            rep_res = primary_executor_fn(rep_prompt, model="qwen4-35b", timeout=1200)
+            rep_res = primary_executor_fn(rep_prompt, model="qwen4-35b", timeout=gen_timeout)
             if rep_res.get("status") == "ok":
                 rep_files = parse_multifile_response(rep_res.get("response", ""), default_filename=default_fname)
                 rep_written, _ = self._write_validated_files(epic_dir, rep_files)
@@ -1040,14 +1127,27 @@ class EpicResearchEngine:
                 base_tests["output"] = failed_output_copy
                 _emit("[3/4] Rollback atomico applicato: fasi precedenti preservate 100% verdi.")
 
-        # 2. Ping-Pong Avversariale con OMEN (solo se i file correnti sono stati scritti senza errori di gate e i test base sono verdi)
-        redteam_info: Dict[str, Any] = {"executed": False}
-        if base_tests["ok"] and written and not val_errors and reviewer_executor_fn is not None:
+        # 2. Ping-Pong Avversariale con OMEN: in modalita' default `final_only` gira
+        # solo sull'ultima fase (quando il package e' completo) per risparmiare round
+        # senza perdere controllo cross-layer.
+        is_final_phase = (phase_idx + 1 >= len(phases))
+        run_redteam = (
+            rt_mode == "always"
+            or (rt_mode == "final_only" and is_final_phase)
+        )
+        redteam_info: Dict[str, Any] = {
+            "executed": False,
+            "mode": rt_mode,
+            "skipped_intermediate": bool(
+                reviewer_executor_fn is not None and not run_redteam and rt_mode == "final_only"
+            ),
+        }
+        if base_tests["ok"] and written and not val_errors and reviewer_executor_fn is not None and run_redteam:
             post_base_snapshot = _snapshot_epic_files(epic_dir)
             rt_fname = f"test_redteam_{phase['id']}.py"
             rt_prompt = self._build_redteam_prompt(epic, phase, epic_dir)
             _emit(f"[4/4] Avvio Red-Team avversariale su OMEN ({rt_fname}, prompt={len(rt_prompt)} chars)...")
-            rt_res = reviewer_executor_fn(rt_prompt, model="qwen4-35b", timeout=900)
+            rt_res = reviewer_executor_fn(rt_prompt, model="qwen4-35b", timeout=rt_timeout)
             if rt_res.get("status") == "ok":
                 rt_files = parse_multifile_response(rt_res.get("response", ""), default_filename=rt_fname)
                 rt_written, rt_errs = self._write_validated_files(epic_dir, rt_files, allowed_prefix="test_redteam_")
@@ -1065,7 +1165,7 @@ class EpicResearchEngine:
                         rep_prompt = self._build_repair_prompt(
                             epic, phase, epic_dir, rt_run["output"], written + rt_written
                         )
-                        rep_res = primary_executor_fn(rep_prompt, model="qwen4-35b", timeout=1200)
+                        rep_res = primary_executor_fn(rep_prompt, model="qwen4-35b", timeout=gen_timeout)
                         if rep_res.get("status") == "ok":
                             rep_files = parse_multifile_response(rep_res.get("response", ""), default_filename=default_fname)
                             rep_written, _ = self._write_validated_files(epic_dir, rep_files)

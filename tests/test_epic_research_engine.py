@@ -133,6 +133,7 @@ class TestEpicResearchEngine(unittest.TestCase):
             rec = engine.execute_next_epic_step(
                 primary_executor_fn=fake_primary,
                 reviewer_executor_fn=fake_reviewer,
+                redteam_mode="always",
             )
 
             self.assertEqual(rec["status"], "ok")
@@ -151,7 +152,8 @@ class TestEpicResearchEngine(unittest.TestCase):
         self.assertEqual(len(GRAND_UNIFIED_PHASES), 8)
         epic_ids = [e["id"] for e in EPIC_BACKLOG]
         self.assertIn("grand_unified_biocognitive_mesh", epic_ids)
-        self.assertEqual(EPIC_BACKLOG[0]["id"], "super_epic_federated_cognitive_os_v3")
+        self.assertEqual(EPIC_BACKLOG[0]["id"], "super_epic_aesthetic_biomimesis_v4")
+        self.assertIn("super_epic_federated_cognitive_os_v3", epic_ids)
         self.assertIn("super_epic_self_evolving_swarm_v2", epic_ids)
 
         big_code = (
@@ -231,6 +233,95 @@ class TestEpicResearchEngine(unittest.TestCase):
             found = discover_best_prototypes(["demo"], prototypes_dir=pdir)
             self.assertEqual(len(found), 1)
             self.assertEqual(found[0].name, "proto_demo_1.py")
+
+    def test_final_only_redteam_skips_intermediate_phase(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tp = Path(tmp)
+            custom_epic = {
+                "id": "two_phase_epic",
+                "title": "Two Phase Test",
+                "goal": "Test final_only redteam skipping intermediate phase",
+                "pillar_tags": ["test"],
+                "phases": [
+                    {"id": "p1", "title": "Phase 1", "instructions": "Create contracts.py"},
+                    {"id": "p2", "title": "Phase 2", "instructions": "Create engine.py"},
+                ],
+            }
+            engine = EpicResearchEngine(
+                epics_dir=tp / "epics",
+                history_log=tp / "history.jsonl",
+                backlog=[custom_epic],
+            )
+            reviewer_calls = []
+
+            def fake_primary(prompt, model="qwen4-35b", timeout=600):
+                if "Phase 1" in prompt:
+                    return {
+                        "status": "ok",
+                        "response": (
+                            "=== FILE: contracts.py ===\n```python\n"
+                            "from dataclasses import dataclass\n\n"
+                            "@dataclass(frozen=True)\n"
+                            "class Item:\n"
+                            "    a: int\n"
+                            "    b: int\n"
+                            "    def sum_ab(self) -> int:\n"
+                            "        return self.a + self.b\n\n"
+                            "def add(a: int, b: int) -> int:\n"
+                            "    return Item(a=a, b=b).sum_ab()\n```\n"
+                            "=== FILE: test_p1.py ===\n```python\n"
+                            "import unittest\nfrom contracts import add\n"
+                            "class T1(unittest.TestCase):\n"
+                            "    def test_ok(self): self.assertEqual(add(1, 2), 3)\n```\n"
+                        ),
+                    }
+                return {
+                    "status": "ok",
+                    "response": (
+                        "=== FILE: engine.py ===\n```python\n"
+                        "from contracts import add\n\n"
+                        "class Engine:\n"
+                        "    def __init__(self, scale: int = 1) -> None:\n"
+                        "        self.scale = scale\n"
+                        "    def mul2(self, x: int) -> int:\n"
+                        "        return add(x, x) * self.scale\n\n"
+                        "def mul2(x: int) -> int:\n"
+                        "    return Engine().mul2(x)\n```\n"
+                        "=== FILE: test_p2.py ===\n```python\n"
+                        "import unittest\nfrom engine import mul2\n"
+                        "class T2(unittest.TestCase):\n"
+                        "    def test_ok(self): self.assertEqual(mul2(4), 8)\n```\n"
+                    ),
+                }
+
+            def fake_reviewer(prompt, model="qwen4-35b", timeout=450):
+                reviewer_calls.append(prompt)
+                return {
+                    "status": "ok",
+                    "response": (
+                        "=== FILE: test_redteam_p2.py ===\n```python\n"
+                        "import unittest\nfrom engine import mul2\n"
+                        "class RT(unittest.TestCase):\n"
+                        "    def test_zero(self): self.assertEqual(mul2(0), 0)\n```\n"
+                    ),
+                }
+
+            r1 = engine.execute_next_epic_step(
+                primary_executor_fn=fake_primary,
+                reviewer_executor_fn=fake_reviewer,
+            )
+            self.assertTrue(r1["tests_ok"])
+            self.assertFalse(r1["redteam"]["executed"])
+            self.assertTrue(r1["redteam"]["skipped_intermediate"])
+            self.assertEqual(len(reviewer_calls), 0)
+
+            r2 = engine.execute_next_epic_step(
+                primary_executor_fn=fake_primary,
+                reviewer_executor_fn=fake_reviewer,
+            )
+            self.assertTrue(r2["completed"])
+            self.assertTrue(r2["redteam"]["executed"])
+            self.assertEqual(len(reviewer_calls), 1)
 
 
 if __name__ == "__main__":

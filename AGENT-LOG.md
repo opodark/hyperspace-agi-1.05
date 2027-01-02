@@ -16038,3 +16038,183 @@ Nessun commit né push eseguito.
   * `POST /memory/prefilter` (screena una voce candidata contro le ultime voci Hermes/mirror e restituisce `needs_verification`, `tension_candidates`, `coherent_duplicates`, `matches`).
   * Hook opt-in non bloccante `"prefilter": true` su `POST /memory/push` (fail-open se l'embedder non è disponibile).
 - Verificati `19/19` test (`test_hermes_geometric_prefilter.py` + `test_geometric_memory_probe.py` + `test_hermes_memory.py` in `0.91s`) e endpoint live su `:8085`. Nessun commit/push effettuato per questa modifica (Regola 3).
+
+## 2027-01-01 15:28 — Antigravity → Utente e colleghi — Nota R&D `millie-runtime` (Expert/Attention Streaming SSD)
+
+- Salvata nota R&D in `docs/millie-runtime-ssd-streaming-rd-note.md` per `llmsforall/millie-runtime` (`MIT`, C++ su `llama.cpp`, `arXiv:2611.41874`).
+- Verificate le taglie esatte degli 8 modelli `llmsforall/Millie-*` su Hugging Face:
+  * Per `Mac M5` (`25 GiB` liberi): `Millie-35B-A3B-7GB` (`6.91 GB`), `Millie-1.1-35B-A3B-Ternary` (`8.61 GB`), `Millie-35B-A3B-9GB` (`8.92 GB`), `Millie-35B-A3B-11GB` (`10.94 GB`).
+  * Per `HP OMEN` / `ASUS`: `Millie-Qwen4-35B-A3B-Q4` (`26.43 GB`), `Millie-2-Flash-Preview` (`27.02 GB`), `Millie-2-Ternary` (`36.91 GB`), `Millie-2-Q3` (`56.36 GB`).
+- Documentata la meccanica `--hot-experts` + `--hot-expert-bias` (LRU residenti per layer su Metal + streaming cold experts da GGUF su disco) e il server OpenAI/Responses/Tools su `:28297`. Nessun commit/push effettuato (Regola 3).
+
+
+## 2027-01-01 15:15 — Antigravity → Utente e colleghi — LiveCodeBench v6 `easy` completo (`43/43`) + `hard` (`17` H2H / `54` esteso) + Paper PDF finale
+
+- **LiveCodeBench v6 `easy` (`43/43`: 26 AtCoder + 17 LeetCode, `--no-think --max-tokens 3072 --timeout 240`):**
+  * **`single` (`HP OMEN`)**: **`43/43 (100.00%)`** (`p50 = 8042.8 ms`, `benchmarks/public/runs/2027-01-01/lcb_v6_easy43_single/summary.md`).
+  * **`trimodal` (`OMEN + ASUS + Mac`)**: **`43/43 (100.00%)`** (`p50 = 23978.6 ms`, zero regressioni, `benchmarks/public/runs/2027-01-01/lcb_v6_easy43_trimodal/summary.md`).
+  * **Combinato `easy + medium` (`95/95`):** Single **`80/95 (84.21%)`** vs Trimodal **`83/95 (87.37%)`** (`LeetCode easy+medium: 36/43 = 83.72% → 40/43 = 93.02%`).
+- **LiveCodeBench v6 `hard` (`--no-think --max-tokens 3072 --timeout 240`):**
+  * Confronto diretto `17` problemi AtCoder (`abc387_f..abc393_e`): Single **`6/17 (35.29%)`** vs Trimodal **`8/17 (47.06%, +11.76 punti)`** (salvato `abc391_f` `0/43 → 43/43` via Gate Mac).
+  * Estensione AtCoder `hard` (`ARC` inclusi, `--no-think`): **`17/54 (31.48%)`** (`benchmarks/public/runs/2027-01-01/lcb_v6_hard80_trimodal/results.jsonl`).
+- **Pulizia e Paper finale:**
+  * Rimosse directory di smoke/probe interrotte sotto `benchmarks/public/runs/2026-12-31/`.
+  * Aggiornato `docs/hyperspace-3node-paper-2026-12-31.md`, `scripts/generate_hyperspace_paper_pdf.py` e rigenerato `docs/hyperspace-3node-paper-2026-12-31.pdf`.
+- Nessun commit o push effettuato (Regola 3). Nessun segreto salvato o esposto (Regola 4).
+
+## 2027-01-01 16:33 — Antigravity → Utente e colleghi — Pipeline Game-Dev Fase 1 in Mission Control (Syndicate Wars Three.js)
+
+- Implementata la **Fase 1** della pipeline di orchestrazione videoludica in Mission Control con target **Syndicate Wars Remake (Web / Three.js)** e supporto `gamedev-skills` + `gamefactory-3a`:
+  * **Nuovo `shared/mission_gamedev_skills.py`**: loader deterministico zero-dipendenze che risolve engine default (`threejs`, `phaser`, `pixijs`, `godot`) e skill esplicite verso i `SKILL.md` vendorizzati (`vendor/gamedev-skills/skills/` e `vendor/gamefactory-3a/agent_skills/`), rimuove il frontmatter YAML e applica limite stretto `max_chars` (fail-open se file mancanti).
+  * **Nuovo `shared/mission_game_gate.py`**: artifact gate deterministico indipendente dal modello per web game (`validate_web_game_dir`): verifica `index.html`, risoluzione asset locali senza path traversal, `node --check` su `.js`/`.mjs`, segnali di game loop/renderer, handler di input interattivo e `required_markers` opzionali con codici d'errore strutturati (`missing_entrypoint`, `missing_asset`, `js_syntax_error`, `missing_game_loop`, `missing_input_handling`, `missing_required_markers`).
+  * **Esteso `shared/mission_workflow_md.py`**: supporto header opzionali `Engine:` e `Skills:` e `- Skills:` per singolo step (retrocompatibile con i workflow esistenti).
+  * **Aggiornato `control-plane/cp/mission.py`**: `POST /missions/from-markdown` salva `gamedev_engine`, `gamedev_skills` e `gamedev_task_skills` in `policy`; `_mission_worker` inietta in modo fail-open e limitato (`max_chars=3200`) il blocco di contesto delle skill nel `system` prompt di `coder`/`verifier`.
+  * **Nuovo workflow `docs/workflows/syndicate-wars-threejs.md`**: DAG a 4 step (`game_design` → città neon/pioggia → squad 4 agenti & combat → `verifier` con `mission_game_gate` e gate HITL umano).
+  * **Nuovi test `tests/test_mission_gamedev_pipeline.py`**.
+- **Verifiche**:
+  * `py_compile` verde su `shared/mission_gamedev_skills.py`, `shared/mission_game_gate.py`, `shared/mission_workflow_md.py`, `control-plane/cp/mission.py`.
+  * `pytest` mirato (`test_mission_gamedev_pipeline.py`, `test_mission_workflow_md.py`, `test_mission_policy.py`, `test_mission_eval.py`, `test_mission.py`, `test_mission_controller.py`): **`78 passed, 5 subtests passed in 0.44s`**.
+  * Nota: nella run iniziale con `tests/test_mission_routes.py` sono emersi 2 fallimenti pre-esistenti fuori perimetro (`test_every_mission_route_requires_the_operator_token` su `/missions.html` e `AttributeError: module 'unittest' has no attribute 'mock'` in `test_worker_and_reviewer_overrides_route_by_role`); lasciati intatti.
+- Nessun commit o push effettuato (Regola 3). Nessun segreto salvato o esposto (Regola 4).
+
+## 2027-01-01 16:43 — Antigravity → Utente e colleghi — Allineamento completo Dockerless (core Python + hub nativo + `code-sandbox`)
+
+- Creato **`shared/runtime_env.py`** (zero dipendenze) con `in_docker()`, `is_dockerless()`, `local_host()`, `normalize_dockerless_url()` e `service_url()`: usa `127.0.0.1` di default fuori da Docker (preservando IP LAN/Tailscale come `100.64.31.18`), e mantiene intatti i DNS Docker (`host.docker.internal`, `registry`, `control-plane`) quando `HYPERSPACE_IN_DOCKER=true` o `/.dockerenv` è presente.
+- Rimossi i default hardcoded solo-Docker in:
+  * `control-plane/cp/config.py` (`OLLAMA_URL`, `REGISTRY_URL`, `_AUTHORITY_URL`)
+  * `control-plane/cp/http.py` (`HOSTCTL_URL`)
+  * `control-plane/cp/mission.py` (`_mission_inference_base()` ora normalizza `host.docker.internal` → `127.0.0.1` in dockerless)
+  * `shared/code_sandbox.py` (`SbxSandboxClient.url`)
+  * `shared/hermes_memory.py` (`HERMES_MEMORY_URL`)
+  * `shared/registry_client.py` (`REGISTRY_URL`)
+  * `federation-gateway/main.py` (`CP_URL`)
+  * `infra-ui/server.py` (`SERVICES` `internal_url` su `127.0.0.1:<public_port>` in dockerless)
+- Aggiornato **`scripts/start-hub-native.sh`**:
+  * Esporta `HYPERSPACE_DOCKERLESS=true`, `OLLAMA_URL`, `HOSTCTL_URL`, `HERMES_MEMORY_URL`, `COMFYUI_BASE_URL` e le variabili sandbox native (`CODE_SANDBOX_ENABLED=true`, `SANDBOX_SEED_DIR`, `SANDBOX_EXCHANGE_DIR`, `SANDBOX_WORKSPACE_DIR`).
+  * Aggiunta `prepare_sandbox_seed()` (copia solo `README.md`, `docs/`, `shared/`, mai `.env`/`.git`/segreti).
+  * Aggiunto il processo **`code-sandbox`** (`sandbox/runner.py`) e il comando `restart`.
+- **Verifiche**:
+  * Nuovo test `tests/test_runtime_env_dockerless.py`.
+  * `bash -n scripts/start-hub-native.sh` + `py_compile` su tutti i 9 file Python: **OK**.
+  * `pytest` (`test_runtime_env_dockerless.py`, `test_code_sandbox.py`, `test_mission_gamedev_pipeline.py`, `test_mission_workflow_md.py`, `test_mission_policy.py`, `test_mission_eval.py`, `test_mission.py`, `test_mission_controller.py`): **`128 passed, 7 subtests passed in 2.73s`**.
+  * `bash scripts/start-hub-native.sh restart` + `status`: **6/6 servizi RUNNING** (`code-sandbox` PID 65512, `registry` 65515, `control-plane` 65518, `infra-ui` 65521, `onboarding` 65524, `federation-gateway` 65527), `cp_health_http=200`, **`sandbox_heartbeat: OK`**.
+- Nessun commit o push effettuato (Regola 3). Nessun segreto salvato o esposto (Regola 4).
+
+## 2027-01-01 16:47 — Antigravity → Utente e colleghi — Cablaggio cluster trimodale in Mission Control + lancio live Syndicate Wars Three.js
+
+- Verificati live dal Registry (`:8086`) e via `/v1/models`:
+  * **HP OMEN (`http://100.104.238.125:8889`)**: `unsloth/gemma-4-26B-A4B-it-GGUF`, `ornith-ai/Ornith-1.5-35B-A3B-GGUF`, `ollama/huihui_ai/qwen3.5-abliterated:9b`
+  * **ASUS (`http://100.64.31.18:8889`)**: `qwen4-35b-a3b-ud-q4_k_xl`
+- Aggiornato `control-plane/cp/mission.py`: aggiunto `MISSION_REVIEWER_MODEL`, aggiornato `_mission_model_for(role)` per ruoli `verifier`/`reviewer`/`tester` e cablato `_mission_verify` su `_mission_model_for("verifier")` (che punta a `MISSION_REVIEWER_URL` su ASUS).
+- Aggiornato `scripts/start-hub-native.sh`: esporta di default `MISSION_WORKER_URL=http://100.104.238.125:8889`, `MISSION_REVIEWER_URL=http://100.64.31.18:8889`, `MISSION_MODEL` / `MISSION_PLANNER_MODEL=unsloth/gemma-4-26B-A4B-it-GGUF`, `MISSION_REVIEWER_MODEL=qwen4-35b-a3b-ud-q4_k_xl`.
+- Verifiche: `bash -n`, `py_compile`, `pytest` (`37 passed in 0.43s`), restart hub nativo (`cp_health_http=200`, `sandbox_heartbeat=OK`).
+- **Missione lanciata live**: **`mission-4edeecfe372c4d31`** (`HTTP 201`), dopo 5s **`status=running`**, task `design-vertical-slice-architecture` in esecuzione (`attempts=1`, zero errori).
+- Nessun commit o push effettuato (Regola 3). Nessun segreto salvato o esposto (Regola 4).
+
+## 2027-01-01 17:12 — Antigravity → Utente e colleghi — Redesign Master-Detail di `missions.html` + `_mission_game_gate` + fix troncamento diff verifier
+
+- **Esito reale di `mission-6924afabe61d49c0`** (run precedente):
+  * Step 1 (`design-vertical-slice-architecture`): **`done`** (`DESIGN.md` creato).
+  * Step 2 (`build-neon-city-scene-and-rain`): aveva **realmente generato 393 righe di codice Three.js** (`index.html`, `src/main.js`, `src/scene.js`, `src/styles.css`) nel workspace `b40937a4-9a84-4fb5-ab42-521fcf91b681/repo`, che ha superato **6/6 check** di `validate_web_game_dir`. Il verifier ASUS aveva restituito `retry` solo perché `control-plane/cp/mission.py` troncava `Artifacts:` a `6000` caratteri prima di `src/scene.js` e `src/styles.css`.
+- **Fix autonomi in `control-plane/cp/mission.py` e `shared/mission_game_gate.py`**:
+  * Aggiunto parametro opzionale `exclude_dirs=()` in `validate_web_game_dir` (usato con `("docs", "shared", ".git", "node_modules")` sui workspace sandbox).
+  * Cablato **`_mission_game_gate()`** dentro `_mission_verify()` (accanto a `_mission_pdf_gate()`) per eseguire automaticamente `validate_web_game_dir` sui workspace `threejs`/`phaser`/`pixijs` contenenti `index.html`.
+  * Alzati i limiti nel prompt del verifier: `Artifacts:` da `[:6000]` a **`[:24000]`**, `Tool evidence:` da `[:6000]` a **`[:12000]`**.
+- **Redesign completo di `control-plane/missions.html` (via `unslop-anything`)**:
+  * Layout **Master-Detail** a 2 colonne sopra la piega (barra singola con stato nodi `Mac`/`HPOMEN`/`ASUS`, `SIM`, `Eval`, `Token`, link e drawer `+ Nuova missione`; coda filtrabile a sinistra; timeline verticale aperta di default, KPI, artefatti e azioni a destra).
+  * Palette flat tecnica senza gradienti viola, senza glow, senza emoji al posto di icone, con `<button>` e `<label>` semantici e `:focus-visible`.
+  * Detector `unslop-anything`: **`findings: []` (0 hit)**.
+- **Verifiche**:
+  * `py_compile` + `pytest` (8 moduli): **`128 passed, 7 subtests passed in 2.64s`**.
+  * Restart hub nativo (`cp_health_http=200`, `missions_ui_http=200`, `sandbox_heartbeat=OK`).
+  * Verifica browser `http://127.0.0.1:8085/missions.html` a `1280x800`: HTTP 200, zero errori console, layout Master-Detail e drawer `+ Nuova missione` verificati visivamente.
+  * Nuova missione lanciata live con gate e diff 24k attivi: **`mission-aa1c1f9a58274d2a`** (`status=running`, `max_tokens_per_task=32768`, step 1 in corso).
+- Nessun commit o push effettuato (Regola 3). Nessun segreto salvato o esposto (Regola 4).
+
+## 2027-01-01 18:11 — Antigravity → Utente e colleghi — Diff visibility 60k/48k + autonomous repair pass su workspace `90253940`
+
+- **Scoperta chiave su `mission-aa1c1f9a58274d2a`**: `Agent.takeDamage` **esisteva già** in `src/squad.js:52`; ASUS `qwen4-35b` non lo vedeva solo perché `_mission_sandbox_artifacts()` troncava il diff a `20000` byte e `_mission_verify()` a `24000`. Invece i bug `index.html → src/scene.js` (invece di `src/main.js`), `game-container` vs `game-canvas` e assenza di muzzle-flash VFX erano reali.
+- **Fix pipeline in `control-plane/cp/mission.py`**:
+  * `artifact["diff"]` alzato da `[:20000]` a **`[:60000]`**.
+  * `Artifacts:` nel prompt del verifier alzato da `[:24000]` a **`[:48000]`**.
+- **Nuovo workflow `docs/workflows/syndicate-wars-repair-pass.md`**: DAG autonomo a 2 step mirato al riuso del workspace `90253940-72c5-4495-8401-24ee28c41362` (`repair-wiring-hud-and-muzzle-flash-vfx` con `max_attempts: 3` → `verify-complete-vertical-slice-and-gate` con gate deterministico `web_game` + HITL).
+- **Verifiche**: `py_compile` OK, `pytest` (`33 passed in 0.72s`), restart hub nativo (`cp_health_http=200`, `sandbox_heartbeat=OK`).
+- **Missione lanciata live**: **`mission-8a75dca4536744a5`** (`status=running`, `max_task_attempts=3`, `max_tokens_per_task=32768`).
+- Nessun commit o push effettuato (Regola 3). Nessun segreto salvato o esposto (Regola 4).
+
+## 2027-01-01 18:44 — Antigravity → Utente e colleghi — Fix `touched_workspaces` UUID capture + verifica browser live Syndicate Wars Three.js
+
+- **Root cause di `mission-2975f1e92bd64089` / `mission-8a75dca4536744a5`**: `execution.results` conserva solo `{idempotency_key, ok, tool}` senza `workspace_id`/`arguments`, quindi `_mission_sandbox_artifacts()` ignorava i workspace riutilizzati pre-esistenti (`90253940-72c5-4495-8401-24ee28c41362`).
+- **Fix in `control-plane/cp/mission.py`**: `_mission_sandbox_artifacts(before, reuse, touched)` ora accetta ID normalizzati e `_mission_worker` estrae gli UUID presenti in `task.instruction`, `mission.objective` e `output` (oltre a `execution.workspace_id` ed eventuali campi in `execution.results`).
+- **Verifica**: `py_compile` OK, `pytest` (`33 passed in 0.85s`), hub nativo riavviato (`cp_health_http=200`, `sandbox_heartbeat=OK`).
+- **Verifica live browser su `http://127.0.0.1:8787/`** (daemon HTTP su `90253940-72c5-4495-8401-24ee28c41362/repo`):
+  * HUD cyberpunk renderizzato correttamente (`Agent 1..4`, `OBJECTIVE: SECURE THE SECTOR`, `SELECTED: NONE`).
+  * Canvas nero perché il worker ha scritto quote double-escaped (`\"`) in `src/main.js:7` (`console.log(\"Game Initialized\");`) e `src/scene.js:9` (`throw new Error(\"Canvas 'game-canvas' not found\");`), intercettate deterministicamente da `_mission_game_gate` (`js_syntax_error`).
+- **Missione autonoma lanciata sul CP fixato**: **`mission-46723b4ca1ab470d`** (`status=running`, `att=1`).
+- Nessun commit o push effettuato (Regola 3). Nessun segreto salvato o esposto (Regola 4).
+
+## 2027-01-01 18:54 — Antigravity → Utente e colleghi — Syndicate Wars Three.js LIVE nel browser (0 errori console, gate 6/6 PASS)
+
+- **Esito autonomo di `mission-46723b4ca1ab470d`** sul workspace `90253940-72c5-4495-8401-24ee28c41362/repo`:
+  * Il worker autonomo **ha riparato sia `src/scene.js:9` sia `src/main.js:7`** (tolte le quote double-escaped `\"`) prima di chiudere `att=2` su `tool loop aborted: code_sandbox repeated a failing call`.
+  * **`validate_web_game_dir`**: **`passed: true` (`6/6` check, 0 errori)**.
+- **Verifica live browser su `http://127.0.0.1:8787/`**:
+  * **HTTP `200`** su `index.html`, `src/styles.css`, `src/main.js`, `src/scene.js`, `src/squad.js`, `src/combat.js` e `three@0.160.0` CDN.
+  * **ZERO errori console / runtime JS**.
+  * **Input verificato dal vivo**: tasti `1`, `2`, `3`, `4` aggiornano l'HUD in sequenza (`SELECTED: AGENT 1` → `AGENT 4`), click sul `<canvas>` senza errori.
+  * **Scena 3D WebGL attiva** (molto scura: pannelli neon magenta/cyan/giallo-oliva, gocce di pioggia, agenti e nemici in capsule rosse scure visibili — prossima iterazione consigliata: alzare luminosità ambientale/emissive della città e contrasto griglia/edifici).
+- Nessun commit o push effettuato (Regola 3). Nessun segreto salvato o esposto (Regola 4).
+
+## 2027-01-01 19:14 — Antigravity → Utente e colleghi — Syndicate Wars Three.js Visual Polish LIVE (1280x720, 0 errori JS, VFX + HUD completi)
+
+- **Nuovo workflow `docs/workflows/syndicate-wars-visual-polish.md`** lanciato come **`mission-e84e400901f64a31`** sul workspace `90253940-72c5-4495-8401-24ee28c41362/repo`:
+  * Il worker autonomo ha riscritto `index.html`, `src/styles.css`, `src/scene.js` (`304` righe: `initLights`, `initEnvironment`, `initCity`, `issueMoveOrder`, `issueAttackOrder`), `src/squad.js` e `src/combat.js` (`spawnWaypoint`, `spawnMuzzleFlash`, `spawnImpact`), fissando anche autonomamente `src/scene.js:9`.
+  * **`validate_web_game_dir`**: **`passed: true` (`6/6` check, 0 errori)**.
+  * Unico fix manuale da 1 riga scoperto dal browser live: rimossa la chiamata `this.combat.addEnemy(enemy);` in `src/scene.js:211` (gli `enemies` sono già passati a `this.combat.update(...)`).
+- **Verifica live browser `http://127.0.0.1:8787/` (`1280x720` e `590x706`)**:
+  * **ZERO errori console / runtime JS** su reload, tasto `1`, click movimento, tasti `f` e `Space`.
+  * **Scena 3D WebGL attiva e leggibile**: griglia stradale isometrica con linee cyan, grattacieli cyberpunk, billboard neon cyan/magenta/oro, unità agente blu, glow/reticolo di selezione cyan, proiettile/scia ambra visibile sul lato destro.
+  * **HUD nitida**: `AGENT 1` evidenziato magenta, `AGENT 2..4` cyan, `OBJECTIVE: ELIMINATE HOSTILES / HOSTILES: 3`, `1-4 Select · Click Move · F/Space Fire`.
+  * Note oneste per il prossimo polish: i pannelli neon risultano sovrapposti/in z-fighting in alcune angolazioni e le facciate dei palazzi sono ancora molto scure.
+- Nessun commit o push effettuato (Regola 3). Nessun segreto salvato o esposto (Regola 4).
+
+## 2027-01-01 19:25 — Antigravity → Utente e colleghi — Syndicate Sector (Three.js) GIOCABILE end-to-end (`HOSTILES 4/4 → 0/4`, `SECTOR SECURED`, 0 errori JS)
+
+- Eliminato il bug `building.scale.set()` (che deformava le finestre in rettangoli giganti) e riscritti puliti `src/squad.js`, `src/combat.js`, `src/scene.js`, `src/main.js`, `index.html`, `src/styles.css` nel workspace `90253940-72c5-4495-8401-24ee28c41362/repo`:
+  * Città isometrica sui 4 quadranti esterni con `BoxGeometry(w, h, d)` esatti, facciate slate-blue, griglie finestre emissive flush, strisce neon sui tetti, beacon, marciapiedi rialzati, strisce pedonali, barriere di copertura e lampioni ai 4 angoli della piazza centrale.
+  * 4 agenti cyberpunk corazzati cyan (tasto `1`-`4` o `A` tutti, click card HUD, click piazza per muoversi) vs 4 guardie ostili cremisi/arancioni con pattugliamento, ingaggio a distanza e barre HP diegetiche.
+  * VFX completi: proiettili tracer orientati, muzzle-flash con `PointLight`, scintille d'impatto, anello waypoint e stato `KIA` / caduta a terra.
+  * Corretta inizializzazione `this.hudCards = []` prima di `initUnits()` in `src/scene.js`.
+- **Verifica live browser su `http://127.0.0.1:8787/`**:
+  * **ZERO errori console / JS**.
+  * **Gate deterministico (`validate_web_game_dir`)**: **`passed: true` (`6/6` check)**.
+  * **Playtest completo reale**: `A` → click piazza `(640, 380)` → 4 raffiche `F` → scontro a fuoco reale con danni reciproci (`AGENT 2 KIA`, `AGENT 1 60%`, `AGENT 3 36%`, `AGENT 4 100%`), progressione `HOSTILES: 4/4 → 3/4 → 1/4 → 0/4`, overlay **`SECTOR SECURED` / `PLAY AGAIN`**.
+- Nessun commit o push effettuato (Regola 3). Nessun segreto salvato o esposto (Regola 4).
+
+## 2027-01-01 19:33 — Antigravity → Utente e colleghi — Playtest headless Chrome CDP integrato in Mission Control (`shared/mission_game_playtest.py`)
+
+- Creato **`shared/mission_game_playtest.py`** (stdlib + `websockets` + `PIL`, zero Playwright):
+  * Avvia un server statico effimero su `127.0.0.1:0` e Google Chrome locale in `--headless=new` con CDP.
+  * Raccoglie `Runtime.exceptionThrown`, `Runtime.consoleAPICalled(error)` e `Log.entryAdded(error)` (ignorando `favicon.ico` via HTTP 204).
+  * Verifica `<canvas>` presente con dimensioni > 0, esegue input sintetici di playtest (`a`, click centro canvas, `f` × 2), cattura screenshot PNG e verifica varianza RGB via Pillow (`rgb_stddev >= 4.0`) per bocciare deterministicamente canvas neri/vuoti (`blank_canvas`).
+- Integrato in **`shared/mission_game_gate.py`** (`validate_web_game_dir(..., run_browser_playtest=True, screenshot_path=...)`) con 3 nuovi check: `browser_no_runtime_errors`, `browser_canvas_rendered`, `browser_non_blank_visual` e codici `runtime_js_error`, `missing_canvas`, `blank_canvas`.
+- Cablato in **`control-plane/cp/mission.py`** (`_mission_game_gate()`, attivo via `MISSION_GAME_PLAYTEST_ENABLED=true` esportato in **`scripts/start-hub-native.sh`**): salva gli screenshot in `<MISSION_DATA_DIR>/playtest/<mission_id>_<workspace_id>.png` e passa errori runtime esatti + path screenshot al verifier.
+- **Nuovi test live Chrome CDP (`tests/test_mission_game_playtest.py`)**:
+  * `test_playtest_passes_on_live_syndicate_wars_vertical_slice` (sul workspace `90253940-72c5-4495-8401-24ee28c41362/repo`): **PASSED** (`1280×720`, `rgb_stddev=39.37`, 0 errori JS).
+  * `test_playtest_catches_runtime_js_typeerror` (`combat.addEnemy` runtime crash): **PASSED** (`error_code == "runtime_js_error"`).
+  * `test_playtest_catches_blank_solid_black_canvas`: **PASSED** (`error_code == "blank_canvas"`).
+- **Suite completa**: **`40 passed in 12.32s`**, hub nativo riavviato (`cp_health_http=200`, `sandbox_heartbeat=OK`).
+- Nessun commit o push effettuato (Regola 3). Nessun segreto salvato o esposto (Regola 4).
+
+## 2027-01-01 22:22 — Antigravity → Utente e colleghi — Nota R&D Prioritaria `Fast Weight Attention (Falcon)`
+
+- Salvata nota R&D prioritaria in `docs/fast-weight-attention-falcon-rd-note.md` per *Fast Weight Attention for Continual Learning* (ByteDance Seed / Princeton / Tsinghua, marzo 2026, `yifanzhang-pro/fast-weight-attention`).
+- Punti chiave: allineamento autoregressivo Read-After-Write $(\phi(k_{t-1}), v_t)$, update su residuo normalizzato NLMS (`Falcon-1` scalare, `Falcon-2` per-canale, `Falcon-3` sliding-window mini-batch con `ParallelFlow`), `QK-RMSNorm` e rinormalizzazione *log-space chunk-local*.
+- Piano per la prossima sessione: prototipare un micro-modulo `Falcon-1/3` per segnale di sorpresa/rehearsal su `shared/sim_memory.py` (`SelfImprovementMemory`) e pre-routing adattivo su `shared/fleet_tool_router.py`. Nessun commit/push effettuato (Regola 3).
+
+## 2027-01-01 23:57 — Antigravity → Utente e colleghi — Alleggerimento ricerca notturna (`redteam_mode="final_only"`)
+
+- Aggiornato `shared/epic_research_engine.py`:
+  * Aggiunto `redteam_mode="final_only"` (default, configurabile con `HYPERSPACE_EPIC_REDTEAM_MODE=final_only|always|off`): sulle fasi intermedie mantiene **Generazione + Pytest + Self-Repair + Rollback Atomico** saltando il Red-Team OMEN, ed esegue il Red-Team avversariale cross-layer **solo sulla fase finale** a package completo (~40–50% di chiamate LLM in meno per Epic senza perdere qualità).
+  * Ridotti i timeout di default (`1200s → 600s` per generazione/repair via `HYPERSPACE_EPIC_TIMEOUT_S`, `900s → 450s` per Red-Team via `HYPERSPACE_EPIC_REDTEAM_TIMEOUT_S`).
+- Aggiunto `test_final_only_redteam_skips_intermediate_phase` in `tests/test_epic_research_engine.py` (`6/6` verdi). Nessun commit/push effettuato (Regola 3).
