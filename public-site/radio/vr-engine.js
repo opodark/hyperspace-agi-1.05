@@ -1,181 +1,109 @@
 // SPDX-License-Identifier: Apache-2.0
-// 00MESH · Synesthesia WebXR / Web3D Stereoscopic Audio-Reactive Engine
-// Zero-dependency native WebGL2 + WebXR (Meta Quest 3, Vision Pro, Pico, SteamVR)
-// Includes:
-//   - 360° audio-reactive 3D worlds (Hyper-Tunnel, Nebula, Geodesic Dome)
-//   - Floating 3D VR Mini-Player HUD rendered natively inside WebGL2 (visible inside Quest headset!)
-//   - Quest Touch Plus controller bindings:
-//       * A (single press)  -> Play / Pause
-//       * A (double press)  -> Next Track
-//       * B                 -> Exit VR
-//       * Trigger (select)  -> Next 3D Scene
+// 00MESH · Synesthesia Stereoscopic WebXR / Web3D Compositor
+// Renders the REAL active visualizer engine (MilkDrop WebGL2, G-Force PCM, Acid 2D, or Mix A+B)
+// stereoscopically in Meta Quest 3 (WebXR immersive-vr) AND on Desktop (SBS / Anaglyph).
+//
+// Quality & Anti-Flicker Design for Quest 3 Pancake Lenses:
+//   - Native supersampled eye buffer via XRWebGLLayer.getNativeFramebufferScaleFactor(session)
+//   - Max supported refresh rate via session.supportedFrameRates / updateTargetFrameRate(maxHz)
+//   - Mipmapped + Anisotropic filtered textures (LINEAR_MIPMAP_LINEAR) -> zero sub-pixel shimmering
+//   - Smooth mip-sampled luma depth-map stereo disparity (true 3D binocular pop-out with zero flicker)
+//   - Curved wrap-around panoramic screens: IMAX 180° | Wrap 240° | Full Dome 360°
+//   - World-anchored (FIXED in space, NO head-following!) fading 1024x256 VR Mini-Player HUD:
+//       * A (single)  -> Play / Stop (refreshes HUD fade timer)
+//       * A (double)  -> Next Track (refreshes HUD fade timer)
+//       * B (single)  -> Show HUD fixed in front of current gaze (auto-fades out after ~4.5s)
+//       * B (double)  -> Exit VR
+//       * Trigger     -> Next Preset / WaveShape / Mode
+//       * Grip        -> Cycle VR Screen Shape (180° / 240° / 360°)
 (() => {
-  const SCENE_NAMES = ["Hyper-Tunnel 360°", "Synesthetic Nebula 360°", "Geodesic Audio Dome"];
+  const SCREEN_NAMES = ["IMAX 180°", "Wrap 240°", "Full Dome 360°"];
 
-  const VS_POINTS = `#version 300 es
+  const VS_DOME = `#version 300 es
     precision highp float;
     layout(location=0) in vec3 aPos;
-    layout(location=1) in vec3 aSeed;
+    layout(location=1) in vec2 aUV;
     uniform mat4 uProj;
     uniform mat4 uView;
-    uniform float uTime;
+    out vec2 vUV;
+    void main() {
+      vUV = aUV;
+      gl_Position = uProj * uView * vec4(aPos, 1.0);
+    }
+  `;
+
+  // Smooth Luma-Disparity Stereoscopic Depth Fragment Shader
+  // Uses mipmap LOD bias for smooth low-frequency depth extraction -> silky 3D pop with zero flicker!
+  const FS_DOME = `#version 300 es
+    precision highp float;
+    in vec2 vUV;
+    uniform sampler2D uTexA;
+    uniform sampler2D uTexB;
+    uniform float uHasB;
+    uniform float uMix;
+    uniform float uEyeSign;      // -1.0 = Left Eye, +1.0 = Right Eye, 0.0 = Mono
+    uniform float uDepthPop;     // 0.0 .. 1.0 stereo pop intensity
+    uniform float uDomeWrap;     // 0 = 180, 1 = 240, 2 = 360 (seamless wrap on 360)
     uniform float uSub;
-    uniform float uBass;
-    uniform float uMid;
-    uniform float uHigh;
     uniform float uKick;
-    uniform float uSnare;
-    uniform int uScene;
-    uniform float uWave[64];
-    out vec3 vColor;
-    out float vAlpha;
-
-    vec3 hsv2rgb(vec3 c) {
-      vec4 K = vec4(1.0, 2.0/3.0, 1.0/3.0, 3.0);
-      vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
-      return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
-    }
-
-    void main() {
-      vec3 p = aPos;
-      int wIdx = int(mod(abs(aSeed.x) * 64.0, 64.0));
-      float wv = uWave[wIdx];
-
-      if (uScene == 0) {
-        float z = mod(p.z + uTime * (1.8 + uSub * 2.4 + uKick * 1.4), 28.0) - 18.0;
-        float twist = z * 0.22 + uTime * 0.35;
-        float cs = cos(twist), sn = sin(twist);
-        float rad = length(p.xy) * (1.0 + uSub * 0.38 + uKick * 0.28 + wv * 0.45);
-        vec2 dir = normalize(p.xy + 0.0001);
-        vec2 rot = vec2(dir.x * cs - dir.y * sn, dir.x * sn + dir.y * cs);
-        p = vec3(rot * rad, z);
-        float hue = fract(uTime * 0.04 + z * 0.035 + uMid * 0.25);
-        vColor = hsv2rgb(vec3(hue, 0.88, 0.65 + uHigh * 0.35 + uKick * 0.25));
-        vAlpha = smoothstep(-18.0, -12.0, z) * smoothstep(10.0, 4.0, z);
-      } else if (uScene == 1) {
-        float ang = uTime * (0.18 + aSeed.y * 0.14) + aSeed.x * 6.2831;
-        float r0 = length(p);
-        float pulse = 1.0 + uSub * 0.42 + uKick * 0.35 + wv * 0.55;
-        float ca = cos(ang), sa = sin(ang);
-        p = vec3(p.x * ca - p.z * sa, p.y + sin(uTime * 0.7 + aSeed.x * 12.0) * (0.3 + uMid * 1.2), p.x * sa + p.z * ca) * pulse;
-        float hue = fract(0.55 + aSeed.x * 0.45 + uTime * 0.03 + uHigh * 0.2);
-        vColor = hsv2rgb(vec3(hue, 0.9, 0.6 + uSnare * 0.35 + uHigh * 0.3));
-        vAlpha = clamp(1.0 - r0 / 20.0, 0.25, 0.98);
-      } else {
-        vec3 dir = normalize(p + 0.0001);
-        float lat = asin(clamp(dir.y, -1.0, 1.0));
-        float lon = atan(dir.z, dir.x);
-        float disp = 1.0 + 0.35 * sin(lon * 6.0 + uTime * 1.4) * (0.2 + uMid * 0.9)
-                         + 0.35 * cos(lat * 5.0 - uTime * 1.1) * (0.2 + uBass * 0.9)
-                         + wv * (0.65 + uKick * 0.55);
-        p = dir * (5.2 * disp);
-        float hue = fract(0.22 + (lon / 6.2831) + uTime * 0.05 + uHigh * 0.18);
-        vColor = hsv2rgb(vec3(hue, 0.92, 0.62 + uKick * 0.32 + uSnare * 0.2));
-        vAlpha = 0.92;
-      }
-
-      vec4 mv = uView * vec4(p, 1.0);
-      gl_Position = uProj * mv;
-      float dist = max(0.6, -mv.z);
-      gl_PointSize = clamp((aSeed.z * (26.0 + uSub * 22.0 + uKick * 24.0)) / dist, 2.0, 42.0);
-    }
-  `;
-
-  const FS_POINTS = `#version 300 es
-    precision highp float;
-    in vec3 vColor;
-    in float vAlpha;
     out vec4 fragColor;
-    void main() {
-      vec2 uv = gl_PointCoord - vec2(0.5);
-      float d = length(uv);
-      if (d > 0.5) discard;
-      float glow = pow(1.0 - d * 2.0, 1.8);
-      fragColor = vec4(vColor * (1.1 + glow * 0.6), glow * vAlpha);
-    }
-  `;
 
-  const VS_LINES = `#version 300 es
-    precision highp float;
-    layout(location=0) in vec3 aPos;
-    uniform mat4 uProj;
-    uniform mat4 uView;
-    uniform float uTime;
-    uniform float uSub;
-    uniform float uMid;
-    uniform float uHigh;
-    uniform float uKick;
-    uniform int uScene;
-    uniform float uWave[64];
-    out vec3 vColor;
-    out float vAlpha;
-
-    vec3 hsv2rgb(vec3 c) {
-      vec4 K = vec4(1.0, 2.0/3.0, 1.0/3.0, 3.0);
-      vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
-      return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
-    }
-
-    void main() {
-      float ringIdx = aPos.x;
-      float u = aPos.y;
-      float ang = u * 6.2831853;
-      int wIdx = int(mod(u * 64.0, 64.0));
-      float wv = uWave[wIdx];
-
-      vec3 p;
-      if (uScene == 0) {
-        float z = mod(ringIdx * 1.4 + uTime * (2.2 + uSub * 2.8 + uKick * 1.5), 28.0) - 20.0;
-        float r = (3.2 + sin(ang * 3.0 + uTime + ringIdx * 0.4) * (0.25 + uMid * 0.8)) * (1.0 + uSub * 0.25 + wv * 0.42);
-        p = vec3(cos(ang + z * 0.08) * r, sin(ang + z * 0.08) * r, z);
-        vAlpha = smoothstep(-20.0, -14.0, z) * smoothstep(8.0, 2.5, z) * 0.85;
-      } else if (uScene == 1) {
-        float r = 2.6 + ringIdx * 0.42 + wv * (0.85 + uKick * 0.65);
-        float tilt = ringIdx * 0.31 + uTime * 0.16;
-        float x = cos(ang) * r;
-        float y = sin(ang) * r * cos(tilt) + sin(ang * 2.0 + uTime) * uMid * 0.4;
-        float z = sin(ang) * r * sin(tilt);
-        p = vec3(x, y, z);
-        vAlpha = 0.65;
-      } else {
-        float lat = (ringIdx / 19.0 - 0.5) * 2.6;
-        float r = cos(lat) * (5.2 + wv * (1.2 + uSub * 0.9));
-        float y = sin(lat) * 4.8 + wv * 0.5;
-        p = vec3(cos(ang + uTime * 0.12) * r, y, sin(ang + uTime * 0.12) * r);
-        vAlpha = 0.72;
+    float sampleLuma(vec2 uv) {
+      // Sample blurred mip level (LOD 3.2) so stereo depth map is smooth & flicker-free!
+      vec3 cA = texture(uTexA, uv, 3.2).rgb;
+      if (uHasB > 0.5) {
+        vec3 cB = texture(uTexB, uv, 3.2).rgb;
+        cA = mix(cA, max(cA, cB), uMix);
       }
-
-      float hue = fract(0.26 + ringIdx * 0.045 + uTime * 0.04 + uHigh * 0.22);
-      vColor = hsv2rgb(vec3(hue, 0.92, 0.72 + uKick * 0.25));
-      gl_Position = uProj * uView * vec4(p, 1.0);
+      return dot(cA, vec3(0.299, 0.587, 0.114));
     }
-  `;
 
-  const FS_LINES = `#version 300 es
-    precision highp float;
-    in vec3 vColor;
-    in float vAlpha;
-    out vec4 fragColor;
+    vec3 sampleColor(vec2 uv) {
+      vec3 cA = texture(uTexA, uv).rgb;
+      if (uHasB > 0.5) {
+        vec3 cB = texture(uTexB, uv).rgb;
+        return clamp(cA * (1.0 - uMix * 0.55) + cB * (0.45 + uMix * 0.75), 0.0, 1.0);
+      }
+      return cA;
+    }
+
     void main() {
-      fragColor = vec4(vColor, vAlpha);
+      vec2 uv = vUV;
+      // Compute smooth binocular disparity from blurred luminance + radial dome depth
+      float depth = sampleLuma(uv);
+      // Slight gentle edge-taper so screen borders never tear in stereo
+      float edgeX = uDomeWrap > 1.5 ? 1.0 : smoothstep(0.0, 0.06, uv.x) * smoothstep(1.0, 0.94, uv.x);
+      float edgeY = smoothstep(0.0, 0.05, uv.y) * smoothstep(1.0, 0.95, uv.y);
+
+      float maxShift = uDepthPop * (0.022 + uSub * 0.004 + uKick * 0.004) * edgeX * edgeY;
+      // Iterative 2-step parallax refinement (reduces stereo ghosting!)
+      float d1 = depth;
+      vec2 uv1 = vec2(uv.x - uEyeSign * (d1 - 0.35) * maxShift * 0.5, uv.y);
+      float d2 = sampleLuma(uDomeWrap > 1.5 ? vec2(fract(uv1.x), uv1.y) : clamp(uv1, 0.001, 0.999));
+      vec2 dispUV = vec2(uv.x - uEyeSign * (mix(d1, d2, 0.6) - 0.35) * maxShift, uv.y);
+      dispUV = uDomeWrap > 1.5 ? vec2(fract(dispUV.x), clamp(dispUV.y, 0.001, 0.999)) : clamp(dispUV, 0.001, 0.999);
+
+      vec3 col = sampleColor(dispUV);
+
+      // Subtle micro-contrast boost + gentle vignette for cinematic VR clarity
+      col = pow(max(col, vec3(0.0)), vec3(0.95)) * (1.02 + uKick * 0.06);
+      float vig = uDomeWrap > 1.5 ? 1.0 : (0.86 + 0.14 * edgeX * edgeY);
+      fragColor = vec4(col * vig, 1.0);
     }
   `;
 
-  // Floating 3D Mini-Player HUD Quad (camera-space in lower FOV so it's always readable in VR)
+  // World-Anchored 3D Mini-Player HUD Quad (FIXED in space — never chases head!)
   const VS_HUD = `#version 300 es
     precision highp float;
     layout(location=0) in vec3 aPos;
     layout(location=1) in vec2 aUV;
     uniform mat4 uProj;
+    uniform mat4 uView;
+    uniform mat4 uModel;
     out vec2 vUV;
     void main() {
       vUV = aUV;
-      // Gently tilted upward in lower center of view (y = -0.62, z = -1.85)
-      float tilt = 0.26;
-      float cy = cos(tilt), sy = sin(tilt);
-      vec3 p = vec3(aPos.x, aPos.y * cy - aPos.z * sy, aPos.y * sy + aPos.z * cy);
-      p += vec3(0.0, -0.58, -1.85);
-      gl_Position = uProj * vec4(p, 1.0);
+      gl_Position = uProj * uView * uModel * vec4(aPos, 1.0);
     }
   `;
 
@@ -183,13 +111,65 @@
     precision highp float;
     in vec2 vUV;
     uniform sampler2D uTex;
+    uniform float uOpacity;
     out vec4 fragColor;
     void main() {
       vec4 col = texture(uTex, vUV);
-      if (col.a < 0.02) discard;
-      fragColor = col;
+      float a = col.a * uOpacity;
+      if (a < 0.01) discard;
+      fragColor = vec4(col.rgb, a);
     }
   `;
+
+  // Curved cylindrical/spherical panoramic screen builder
+  function buildScreenMesh(gl, arcDeg, radius, heightSpan, segX, segY) {
+    const arcRad = (arcDeg * Math.PI) / 180;
+    const verts = [];
+    const indices = [];
+    const isFull = arcDeg >= 359;
+
+    for (let iy = 0; iy <= segY; iy++) {
+      const v = iy / segY; // 0 = top, 1 = bottom
+      const phi = (v - 0.5) * heightSpan; // vertical curvature in radians
+      const y = radius * Math.sin(phi);
+      const rRing = radius * Math.cos(phi);
+
+      for (let ix = 0; ix <= segX; ix++) {
+        const u = ix / segX;
+        const theta = (u - 0.5) * arcRad; // 0 faces -Z directly in front of viewer
+        const x = rRing * Math.sin(theta);
+        const z = -rRing * Math.cos(theta);
+        // Flip V for WebGL image orientation (texture top = y=0 of canvas)
+        verts.push(x, y, z, isFull ? u : u, 1.0 - v);
+      }
+    }
+
+    const row = segX + 1;
+    for (let iy = 0; iy < segY; iy++) {
+      for (let ix = 0; ix < segX; ix++) {
+        const a = iy * row + ix;
+        const b = a + 1;
+        const c = a + row;
+        const d = c + 1;
+        indices.push(a, c, b, b, c, d);
+      }
+    }
+
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const vbo = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.STATIC_DRAW);
+    const ebo = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ebo);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(indices), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, 12);
+    gl.bindVertexArray(null);
+    return { vao, count: indices.length };
+  }
 
   function mat4Perspective(fovRad, aspect, near, far) {
     const f = 1.0 / Math.tan(fovRad / 2);
@@ -202,7 +182,7 @@
     ]);
   }
 
-  function mat4Look(eyeX, eyeY, eyeZ, yaw, pitch) {
+  function mat4Look(yaw, pitch) {
     const cy = Math.cos(yaw), sy = Math.sin(yaw);
     const cp = Math.cos(pitch), sp = Math.sin(pitch);
     const rx = cy, ry = 0, rz = -sy;
@@ -212,10 +192,7 @@
       rx, ux, fx, 0,
       ry, uy, fy, 0,
       rz, uz, fz, 0,
-      -(rx * eyeX + ry * eyeY + rz * eyeZ),
-      -(ux * eyeX + uy * eyeY + uz * eyeZ),
-      -(fx * eyeX + fy * eyeY + fz * eyeZ),
-      1,
+      0, 0, 0, 1,
     ]);
   }
 
@@ -252,27 +229,42 @@
       this.gl = null;
       this.xrSession = null;
       this.xrRefSpace = null;
-      this.sceneIdx = 0;
-      this.stereoMode = "mono";
-      this.ipd = 0.064;
+      this.screenMode = 1; // 0: IMAX 180°, 1: Wrap 240°, 2: Full Dome 360°
+      this.stereoMode = "off"; // Desktop: "off" | "sbs" | "anaglyph"
+      this.depthPop = 0.65; // 0..1 smooth stereoscopic depth pop
       this.yaw = 0;
       this.pitch = 0;
       this.dragging = false;
       this.lastX = 0;
       this.lastY = 0;
       this.ready = false;
-      this.wave64 = new Float32Array(64);
+      this.anisoExt = null;
+      this.activeHz = 0;
+      this.activeScale = 1.0;
 
-      // Quest A/B button state machine (single A = play/pause, double A = next track, B = exit VR)
+      // Quest A/B button state machine (single/double tap)
       this._prevA = false;
       this._prevB = false;
       this._aTapTimer = null;
       this._lastATapMs = 0;
+      this._bTapTimer = null;
+      this._lastBTapMs = 0;
 
-      // Offscreen canvas for 3D VR Mini-Player HUD texture
+      // World-anchored fading HUD state (hidden by default; B summons it in front of gaze!)
+      this._hudOpacity = 0.0;
+      this._hudHideAtMs = 0;
+      this._hudNeedsAnchor = false;
+      this._hudModel = new Float32Array([
+        1, 0, 0, 0,
+        0, 1, 0, 0,
+        0, 0, 1, 0,
+        0, -0.35, -2.1, 1,
+      ]);
+
+      // High-res 1024x256 offscreen canvas for razor-sharp 3D VR Mini-Player HUD
       this.hudCanvas = document.createElement("canvas");
-      this.hudCanvas.width = 640;
-      this.hudCanvas.height = 160;
+      this.hudCanvas.width = 1024;
+      this.hudCanvas.height = 256;
       this.hudCtx = this.hudCanvas.getContext("2d");
       this.hudTex = null;
       this._lastHudPaint = 0;
@@ -283,81 +275,63 @@
     _bindPointerLook() {
       const c = this.canvas;
       c.addEventListener("pointerdown", (e) => {
+        if (this.stereoMode === "off" || this.xrSession) return;
         this.dragging = true; this.lastX = e.clientX; this.lastY = e.clientY;
       });
       window.addEventListener("pointerup", () => { this.dragging = false; });
       window.addEventListener("pointermove", (e) => {
         if (!this.dragging || this.xrSession) return;
         this.yaw += (e.clientX - this.lastX) * 0.005;
-        this.pitch = Math.max(-1.2, Math.min(1.2, this.pitch + (e.clientY - this.lastY) * 0.005));
+        this.pitch = Math.max(-0.9, Math.min(0.9, this.pitch + (e.clientY - this.lastY) * 0.005));
         this.lastX = e.clientX; this.lastY = e.clientY;
       });
     }
 
+    _createVideoTex(gl, isRepeat) {
+      const tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, isRepeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      if (this.anisoExt) {
+        const maxA = gl.getParameter(this.anisoExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT);
+        gl.texParameterf(gl.TEXTURE_2D, this.anisoExt.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, maxA));
+      }
+      // 1x1 black seed pixel so shader never complains before first frame
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([5, 6, 9, 255]));
+      gl.generateMipmap(gl.TEXTURE_2D);
+      return tex;
+    }
+
     initGL() {
       if (this.ready) return true;
-      const gl = this.canvas.getContext("webgl2", { antialias: true, alpha: false, xrCompatible: true });
+      const gl = this.canvas.getContext("webgl2", {
+        antialias: true,
+        alpha: false,
+        powerPreference: "high-performance",
+        xrCompatible: true,
+      });
       if (!gl) return false;
       this.gl = gl;
+      this.anisoExt = gl.getExtension("EXT_texture_filter_anisotropic");
 
-      this.progPts = link(gl, VS_POINTS, FS_POINTS);
-      this.progLin = link(gl, VS_LINES, FS_LINES);
+      this.progDome = link(gl, VS_DOME, FS_DOME);
       this.progHud = link(gl, VS_HUD, FS_HUD);
-      if (!this.progPts || !this.progLin || !this.progHud) return false;
+      if (!this.progDome || !this.progHud) return false;
 
-      // 3,600 3D particles
-      const N = 3600;
-      const pos = new Float32Array(N * 3);
-      const seed = new Float32Array(N * 3);
-      for (let i = 0; i < N; i++) {
-        const u = Math.random() * Math.PI * 2;
-        const v = Math.acos(2 * Math.random() - 1);
-        const r = 2.6 + Math.random() * 11.5;
-        pos[i * 3] = Math.sin(v) * Math.cos(u) * r;
-        pos[i * 3 + 1] = Math.cos(v) * r;
-        pos[i * 3 + 2] = Math.sin(v) * Math.sin(u) * r;
-        seed[i * 3] = Math.random();
-        seed[i * 3 + 1] = (Math.random() - 0.5) * 2.0;
-        seed[i * 3 + 2] = 0.6 + Math.random() * 1.9;
-      }
-      this.ptCount = N;
-      this.vaoPts = gl.createVertexArray();
-      gl.bindVertexArray(this.vaoPts);
-      const bPos = gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER, bPos);
-      gl.bufferData(gl.ARRAY_BUFFER, pos, gl.STATIC_DRAW);
-      gl.enableVertexAttribArray(0);
-      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+      // Build 3 crisp curved panoramic meshes
+      this.meshes = [
+        buildScreenMesh(gl, 180, 4.2, 1.18, 96, 48),  // 0: IMAX 180°
+        buildScreenMesh(gl, 240, 4.0, 1.38, 120, 56), // 1: Wrap 240°
+        buildScreenMesh(gl, 360, 4.6, 1.95, 128, 64), // 2: Full Dome 360°
+      ];
 
-      const bSeed = gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER, bSeed);
-      gl.bufferData(gl.ARRAY_BUFFER, seed, gl.STATIC_DRAW);
-      gl.enableVertexAttribArray(1);
-      gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+      this.texA = this._createVideoTex(gl, false);
+      this.texB = this._createVideoTex(gl, false);
 
-      // 20 harmonic rings x 96 segments
-      const RINGS = 20, SEGS = 96;
-      const lData = new Float32Array(RINGS * SEGS * 3);
-      let ptr = 0;
-      for (let r = 0; r < RINGS; r++) {
-        for (let s = 0; s < SEGS; s++) {
-          lData[ptr++] = r;
-          lData[ptr++] = s / SEGS;
-          lData[ptr++] = 1.0;
-        }
-      }
-      this.ringCount = RINGS;
-      this.ringSegs = SEGS;
-      this.vaoLin = gl.createVertexArray();
-      gl.bindVertexArray(this.vaoLin);
-      const bLin = gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER, bLin);
-      gl.bufferData(gl.ARRAY_BUFFER, lData, gl.STATIC_DRAW);
-      gl.enableVertexAttribArray(0);
-      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
-
-      // 3D Mini-Player HUD Quad (aspect 4:1 -> width 0.92m, height 0.23m)
-      const hw = 0.46, hh = 0.115;
+      // 3D Mini-Player HUD Quad (aspect 4:1)
+      const hw = 0.48, hh = 0.12;
       const hudVerts = new Float32Array([
         -hw, -hh, 0, 0, 1,
          hw, -hh, 0, 1, 1,
@@ -375,34 +349,42 @@
       gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, 12);
       gl.bindVertexArray(null);
 
-      this.hudTex = gl.createTexture();
-      gl.bindTexture(gl.TEXTURE_2D, this.hudTex);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      this.hudTex = this._createVideoTex(gl, false);
 
-      this.uPts = this._locMap(gl, this.progPts, ["uProj","uView","uTime","uSub","uBass","uMid","uHigh","uKick","uSnare","uScene","uWave"]);
-      this.uLin = this._locMap(gl, this.progLin, ["uProj","uView","uTime","uSub","uMid","uHigh","uKick","uScene","uWave"]);
-      this.uHud = this._locMap(gl, this.progHud, ["uProj","uTex"]);
+      this.uDome = {};
+      for (const n of ["uProj","uView","uTexA","uTexB","uHasB","uMix","uEyeSign","uDepthPop","uDomeWrap","uSub","uKick"]) {
+        this.uDome[n] = gl.getUniformLocation(this.progDome, n);
+      }
+      this.uHud = {
+        uProj: gl.getUniformLocation(this.progHud, "uProj"),
+        uView: gl.getUniformLocation(this.progHud, "uView"),
+        uModel: gl.getUniformLocation(this.progHud, "uModel"),
+        uTex: gl.getUniformLocation(this.progHud, "uTex"),
+        uOpacity: gl.getUniformLocation(this.progHud, "uOpacity"),
+      };
 
       this.ready = true;
       return true;
     }
 
-    _locMap(gl, prog, names) {
-      const m = {};
-      for (const n of names) m[n] = gl.getUniformLocation(prog, n);
-      return m;
+    _uploadCanvasTex(tex, srcCanvas, wrapRepeat) {
+      if (!srcCanvas || !srcCanvas.width || !srcCanvas.height) return;
+      const gl = this.gl;
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrapRepeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, srcCanvas);
+      // Mipmaps power BOTH anti-flicker filtering AND smooth stereo depth parallax!
+      gl.generateMipmap(gl.TEXTURE_2D);
     }
 
     _updateHudTexture(nowMs) {
-      // Refresh HUD canvas at ~6 Hz (zero overhead, crisp text & progress bar)
       if (nowMs - this._lastHudPaint < 160) return;
       this._lastHudPaint = nowMs;
       const info = this.callbacks.getPlayerInfo?.() || {
         title: "00MESH Synesthesia VR",
         meta: "WebRadio 24/7",
+        engine: "MILKDROP",
         playing: false,
         progress: 0,
         timeText: "0:00 / 0:00",
@@ -411,85 +393,124 @@
       const W = this.hudCanvas.width, H = this.hudCanvas.height;
       c.clearRect(0, 0, W, H);
 
-      // Rounded translucent dark glass panel
-      c.fillStyle = "rgba(8, 10, 16, 0.78)";
-      c.strokeStyle = info.playing ? "rgba(198, 244, 50, 0.65)" : "rgba(152, 160, 176, 0.45)";
-      c.lineWidth = 3;
+      c.fillStyle = "rgba(8, 10, 16, 0.84)";
+      c.strokeStyle = info.playing ? "rgba(198, 244, 50, 0.72)" : "rgba(152, 160, 176, 0.45)";
+      c.lineWidth = 4;
       c.beginPath();
-      c.roundRect(6, 6, W - 12, H - 12, 22);
+      c.roundRect(8, 8, W - 16, H - 16, 30);
       c.fill();
       c.stroke();
 
-      // Play/Pause badge
       c.fillStyle = info.playing ? "#c6f432" : "#ff9e44";
-      c.font = "bold 28px monospace";
-      c.fillText(info.playing ? "▶" : "⏸", 26, 56);
+      c.font = "bold 46px monospace";
+      c.fillText(info.playing ? "▶" : "⏸", 40, 88);
 
-      // Track Title
       c.fillStyle = "#eef0ea";
-      c.font = "bold 24px sans-serif";
-      const title = (info.title || "").slice(0, 36);
-      c.fillText(title, 64, 52);
+      c.font = "bold 36px sans-serif";
+      c.fillText((info.title || "").slice(0, 38), 102, 82);
 
-      // Meta + Scene name
       c.fillStyle = "#98a0b0";
-      c.font = "17px monospace";
-      const subTxt = `${(info.meta || "").slice(0, 34)}  ·  ${SCENE_NAMES[this.sceneIdx]}`;
-      c.fillText(subTxt, 64, 82);
+      c.font = "24px monospace";
+      const hzLabel = this.activeHz ? ` · ${Math.round(this.activeHz)}Hz` : "";
+      c.fillText(`${info.engine} · ${SCREEN_NAMES[this.screenMode]}${hzLabel} · ${(info.meta || "").slice(0, 26)}`, 102, 126);
 
-      // Progress bar
-      const bx = 26, by = 100, bw = W - 52, bh = 8;
-      c.fillStyle = "rgba(255,255,255,0.14)";
+      const bx = 40, by = 156, bw = W - 80, bh = 12;
+      c.fillStyle = "rgba(255,255,255,0.16)";
       c.fillRect(bx, by, bw, bh);
       c.fillStyle = "#c6f432";
-      c.fillRect(bx, by, Math.max(4, bw * Math.max(0, Math.min(1, info.progress || 0))), bh);
+      c.fillRect(bx, by, Math.max(6, bw * Math.max(0, Math.min(1, info.progress || 0))), bh);
 
-      // Controls legend + time
       c.fillStyle = "#c6f432";
-      c.font = "bold 16px monospace";
-      c.fillText("[A] Play/Stop   [AA] Avanti   [B] Esci VR   [Trig] Scena", 26, 136);
+      c.font = "bold 21px monospace";
+      c.fillText("[A] Play/Stop  [AA] Next  [B] HUD  [BB] Exit VR  [Trig] Preset", 40, 214);
       c.fillStyle = "#eef0ea";
       c.textAlign = "right";
-      c.fillText(info.timeText || "", W - 26, 136);
+      c.fillText(info.timeText || "", W - 40, 214);
       c.textAlign = "left";
 
       const gl = this.gl;
       gl.bindTexture(gl.TEXTURE_2D, this.hudTex);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.hudCanvas);
+      gl.generateMipmap(gl.TEXTURE_2D);
+    }
+
+    _anchorHudToPose(pose) {
+      // Lock the mini-player in WORLD space 2.1m ahead along the viewer's horizontal gaze (yaw only, zero tilt wobble!)
+      const m = pose.transform.matrix; // column-major
+      const headX = m[12], headY = m[13], headZ = m[14];
+      // Viewer's forward vector is -Z column in WebXR: (-m[8], -m[9], -m[10])
+      let fx = -m[8], fz = -m[10];
+      const len = Math.hypot(fx, fz) || 1.0;
+      fx /= len; fz /= len;
+      // Right vector on horizontal plane = cross(forward, up(0,1,0)) = (-fz, 0, fx)
+      const rx = -fz, rz = fx;
+      const dist = 2.1;
+      const px = headX + fx * dist;
+      const py = headY - 0.36;
+      const pz = headZ + fz * dist;
+      // Slight gentle upward-facing tilt (-14 deg, like a car HUD) directly perpendicular to gaze looking slightly down
+      const tilt = -0.24;
+      const ct = Math.cos(tilt), st = Math.sin(tilt);
+      // Forward axis points from viewer toward panel, so local +Z points back toward viewer: (-fx, 0, -fz)
+      const bx = -fx, bz = -fz;
+      // Column 0: right (rx, 0, rz)
+      // Column 1: tilted up (bx * st, ct, bz * st)
+      // Column 2: tilted back (bx * ct, -st, bz * ct)
+      // Column 3: translation (px, py, pz)
+      this._hudModel.set([
+        rx,      0,    rz,      0,
+        bx * st, ct,   bz * st, 0,
+        bx * ct, -st,  bz * ct, 0,
+        px,      py,   pz,      1,
+      ]);
+      this._hudNeedsAnchor = false;
+    }
+
+    summonHud(durationMs = 4500, reanchor = false) {
+      if (reanchor) this._hudNeedsAnchor = true;
+      this._hudHideAtMs = performance.now() + durationMs;
+      this._lastHudPaint = 0; // force crisp instant refresh
     }
 
     _pollQuestButtons(nowMs) {
       if (!this.xrSession) return;
-      let aDown = false;
-      let bDown = false;
+      let aDown = false, bDown = false;
       for (const src of this.xrSession.inputSources) {
         const gp = src.gamepad;
         if (!gp || !gp.buttons) continue;
-        // Meta Quest Touch Plus xr-standard mapping:
-        // buttons[4] = A (right) / X (left), buttons[5] = B (right) / Y (left)
         if (gp.buttons[4] && gp.buttons[4].pressed) aDown = true;
         if (gp.buttons[5] && gp.buttons[5].pressed) bDown = true;
       }
-
-      // Edge-triggered A (single press = play/stop, double press within 340ms = next track)
+      // Single A = Play/Stop | Double A = Next Track
       if (aDown && !this._prevA) {
         if (nowMs - this._lastATapMs < 340) {
-          clearTimeout(this._aTapTimer);
-          this._aTapTimer = null;
-          this._lastATapMs = 0;
+          clearTimeout(this._aTapTimer); this._aTapTimer = null; this._lastATapMs = 0;
           this.callbacks.onNextTrack?.();
+          if (this._hudOpacity > 0.05) this.summonHud(4500, false);
         } else {
           this._lastATapMs = nowMs;
           clearTimeout(this._aTapTimer);
           this._aTapTimer = setTimeout(() => {
             this._aTapTimer = null;
             this.callbacks.onTogglePlay?.();
+            if (this._hudOpacity > 0.05) this.summonHud(4500, false);
           }, 340);
         }
       }
-      // Edge-triggered B -> Exit VR immediately
+      // Single B = Show world-locked HUD (auto-fades after 4.5s) | Double B = Exit VR
       if (bDown && !this._prevB) {
-        this.xrSession.end().catch(() => {});
+        if (nowMs - this._lastBTapMs < 360) {
+          clearTimeout(this._bTapTimer); this._bTapTimer = null; this._lastBTapMs = 0;
+          this.xrSession.end().catch(() => {});
+        } else {
+          this._lastBTapMs = nowMs;
+          clearTimeout(this._bTapTimer);
+          this._bTapTimer = setTimeout(() => {
+            this._bTapTimer = null;
+            this.summonHud(4500, true);
+          }, 360);
+        }
       }
       this._prevA = aDown;
       this._prevB = bDown;
@@ -501,7 +522,7 @@
     }
 
     async enterVR() {
-      if (!navigator.xr) throw new Error("WebXR non supportato su questo browser (apri su Meta Quest Browser via HTTPS)");
+      if (!navigator.xr) throw new Error("WebXR non supportato (apri nel browser del Meta Quest via HTTPS)");
       if (!this.initGL()) throw new Error("WebGL2 non disponibile");
       if (this.xrSession) {
         await this.xrSession.end();
@@ -515,27 +536,63 @@
       this._prevA = false;
       this._prevB = false;
 
-      session.addEventListener("end", () => {
-        this.xrSession = null;
-        this.xrRefSpace = null;
-        clearTimeout(this._aTapTimer);
-        this.callbacks.onVRStateChange?.(false);
-      });
-      // Trigger changes 3D scene
-      session.addEventListener("select", () => {
-        this.sceneIdx = (this.sceneIdx + 1) % 3;
-        this.callbacks.onSceneChange?.(this.sceneIdx);
-      });
+      // Request MAXIMUM refresh rate supported by Quest 3 (90 Hz / 120 Hz)!
+      try {
+        if (session.supportedFrameRates && session.supportedFrameRates.length && session.updateTargetFrameRate) {
+          let maxRate = 0;
+          for (const r of session.supportedFrameRates) {
+            if (r > maxRate) maxRate = r;
+          }
+          if (maxRate >= 72) {
+            await session.updateTargetFrameRate(maxRate);
+            this.activeHz = maxRate;
+          }
+        }
+      } catch (_) {}
 
-      const layer = new XRWebGLLayer(session, this.gl);
+      // Request NATIVE supersampled framebuffer resolution (sharp Pancake-lens clarity!)
+      let scale = 1.0;
+      try {
+        if (typeof XRWebGLLayer.getNativeFramebufferScaleFactor === "function") {
+          scale = Math.min(1.6, Math.max(1.0, XRWebGLLayer.getNativeFramebufferScaleFactor(session)));
+        }
+      } catch (_) {}
+      this.activeScale = scale;
+
+      const layer = new XRWebGLLayer(session, this.gl, {
+        antialias: true,
+        alpha: false,
+        framebufferScaleFactor: scale,
+      });
       session.updateRenderState({ baseLayer: layer });
+
       try {
         this.xrRefSpace = await session.requestReferenceSpace("local-floor");
       } catch (_) {
         this.xrRefSpace = await session.requestReferenceSpace("local");
       }
 
-      this.callbacks.onVRStateChange?.(true);
+      session.addEventListener("end", () => {
+        this.xrSession = null;
+        this.xrRefSpace = null;
+        clearTimeout(this._aTapTimer);
+        clearTimeout(this._bTapTimer);
+        this.callbacks.onVRStateChange?.(false, 0, 1.0);
+      });
+      // Briefly show HUD anchored in front of user on entry so they immediately see the controls
+      this.summonHud(4800, true);
+      // Trigger changes active preset / WaveShape / mode!
+      session.addEventListener("select", () => {
+        this.callbacks.onNextVisual?.();
+      });
+      // Grip cycles panoramic screen shape (180° -> 240° -> 360°)!
+      session.addEventListener("squeeze", () => {
+        this.screenMode = (this.screenMode + 1) % 3;
+        this.callbacks.onScreenChange?.(this.screenMode);
+        if (this._hudOpacity > 0.05) this.summonHud(4500, false);
+      });
+
+      this.callbacks.onVRStateChange?.(true, this.activeHz, this.activeScale);
       let lastXRTime = 0;
       const onXRFrame = (timeMs, frame) => {
         if (!this.xrSession) return;
@@ -543,132 +600,130 @@
         const dtSec = lastXRTime ? Math.min(0.05, Math.max(0.004, (timeMs - lastXRTime) / 1000)) : 0.011;
         lastXRTime = timeMs;
         this._pollQuestButtons(timeMs);
-        const state = this.callbacks.getAudioState?.(dtSec);
-        if (!state) return;
-        this._renderXRFrame(frame, state, timeMs);
+        const frameData = this.callbacks.onXRRenderStep?.(dtSec);
+        if (!frameData) return;
+        this._renderXRFrame(frame, frameData, timeMs);
       };
       session.requestAnimationFrame(onXRFrame);
       return true;
     }
 
-    _drawScene(proj, view, st, drawHud) {
+    _drawDome(proj, view, eyeSign, fd, drawHud) {
       const gl = this.gl;
-      gl.enable(gl.BLEND);
-      gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+      const mesh = this.meshes[this.screenMode] || this.meshes[1];
       gl.disable(gl.DEPTH_TEST);
+      gl.disable(gl.BLEND);
 
-      // 1. Harmonic 3D Rings
-      gl.useProgram(this.progLin);
-      gl.uniformMatrix4fv(this.uLin.uProj, false, proj);
-      gl.uniformMatrix4fv(this.uLin.uView, false, view);
-      gl.uniform1f(this.uLin.uTime, st.t);
-      gl.uniform1f(this.uLin.uSub, st.sub);
-      gl.uniform1f(this.uLin.uMid, st.mid);
-      gl.uniform1f(this.uLin.uHigh, st.high);
-      gl.uniform1f(this.uLin.uKick, st.kickHit);
-      gl.uniform1i(this.uLin.uScene, this.sceneIdx);
-      gl.uniform1fv(this.uLin.uWave, this.wave64);
-      gl.bindVertexArray(this.vaoLin);
-      for (let r = 0; r < this.ringCount; r++) {
-        gl.drawArrays(gl.LINE_LOOP, r * this.ringSegs, this.ringSegs);
-      }
+      gl.useProgram(this.progDome);
+      gl.uniformMatrix4fv(this.uDome.uProj, false, proj);
+      gl.uniformMatrix4fv(this.uDome.uView, false, view);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, this.texA);
+      gl.uniform1i(this.uDome.uTexA, 0);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, this.texB);
+      gl.uniform1i(this.uDome.uTexB, 1);
+      gl.uniform1f(this.uDome.uHasB, fd.canvasB ? 1.0 : 0.0);
+      gl.uniform1f(this.uDome.uMix, fd.mix || 0.5);
+      gl.uniform1f(this.uDome.uEyeSign, eyeSign);
+      gl.uniform1f(this.uDome.uDepthPop, this.depthPop);
+      gl.uniform1f(this.uDome.uDomeWrap, this.screenMode);
+      gl.uniform1f(this.uDome.uSub, fd.sub || 0);
+      gl.uniform1f(this.uDome.uKick, fd.kickHit || 0);
 
-      // 2. Volumetric 3D Audio Particles
-      gl.useProgram(this.progPts);
-      gl.uniformMatrix4fv(this.uPts.uProj, false, proj);
-      gl.uniformMatrix4fv(this.uPts.uView, false, view);
-      gl.uniform1f(this.uPts.uTime, st.t);
-      gl.uniform1f(this.uPts.uSub, st.sub);
-      gl.uniform1f(this.uPts.uBass, st.bass);
-      gl.uniform1f(this.uPts.uMid, st.mid);
-      gl.uniform1f(this.uPts.uHigh, st.high);
-      gl.uniform1f(this.uPts.uKick, st.kickHit);
-      gl.uniform1f(this.uPts.uSnare, st.snareHit);
-      gl.uniform1i(this.uPts.uScene, this.sceneIdx);
-      gl.uniform1fv(this.uPts.uWave, this.wave64);
-      gl.bindVertexArray(this.vaoPts);
-      gl.drawArrays(gl.POINTS, 0, this.ptCount);
+      gl.bindVertexArray(mesh.vao);
+      gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_INT, 0);
 
-      // 3. Floating 3D VR Mini-Player HUD (standard alpha blend)
-      if (drawHud && this.hudTex) {
+      if (drawHud && this.hudTex && this._hudOpacity > 0.01) {
+        gl.enable(gl.BLEND);
         gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
         gl.useProgram(this.progHud);
         gl.uniformMatrix4fv(this.uHud.uProj, false, proj);
+        gl.uniformMatrix4fv(this.uHud.uView, false, view);
+        gl.uniformMatrix4fv(this.uHud.uModel, false, this._hudModel);
+        gl.uniform1f(this.uHud.uOpacity, this._hudOpacity);
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, this.hudTex);
         gl.uniform1i(this.uHud.uTex, 0);
         gl.bindVertexArray(this.vaoHud);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        gl.disable(gl.BLEND);
       }
       gl.bindVertexArray(null);
     }
 
-    _syncWave(waveIn) {
-      if (!waveIn || !waveIn.length) {
-        this.wave64.fill(0);
-        return;
-      }
-      const step = waveIn.length / 64;
-      for (let i = 0; i < 64; i++) {
-        this.wave64[i] = waveIn[Math.floor(i * step)] || 0;
-      }
-    }
-
-    _renderXRFrame(frame, st, nowMs) {
+    _renderXRFrame(frame, fd, nowMs) {
       const gl = this.gl;
       const pose = frame.getViewerPose(this.xrRefSpace);
       if (!pose) return;
-      this._syncWave(st.wave);
-      this._updateHudTexture(nowMs);
+
+      // Anchor HUD in fixed world space only when freshly summoned (no head-chasing!)
+      if (this._hudNeedsAnchor) {
+        this._anchorHudToPose(pose);
+      }
+
+      // Compute smooth fade-in / hold / fade-out opacity (monotonic performance.now())
+      const pNow = performance.now();
+      const rem = this._hudHideAtMs - pNow;
+      if (rem > 0) {
+        const target = rem < 1200 ? Math.max(0, rem / 1200) : 1.0;
+        this._hudOpacity += (target - this._hudOpacity) * 0.22;
+      } else {
+        this._hudOpacity = Math.max(0, this._hudOpacity * 0.85);
+        if (this._hudOpacity < 0.008) this._hudOpacity = 0;
+      }
+
+      const repeat = this.screenMode === 2;
+      if (fd.canvasA) this._uploadCanvasTex(this.texA, fd.canvasA, repeat);
+      if (fd.canvasB) this._uploadCanvasTex(this.texB, fd.canvasB, repeat);
+      if (this._hudOpacity > 0.01) this._updateHudTexture(nowMs);
+
       const layer = this.xrSession.renderState.baseLayer;
       gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer);
       gl.colorMask(true, true, true, true);
       gl.clearColor(0.015, 0.018, 0.032, 1.0);
-      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.clear(gl.COLOR_BUFFER_BIT);
 
       for (const view of pose.views) {
         const vp = layer.getViewport(view);
         gl.viewport(vp.x, vp.y, vp.width, vp.height);
-        this._drawScene(view.projectionMatrix, view.transform.inverse.matrix, st, true);
+        const eyeSign = view.eye === "left" ? -1.0 : (view.eye === "right" ? 1.0 : 0.0);
+        this._drawDome(view.projectionMatrix, view.transform.inverse.matrix, eyeSign, fd, true);
       }
     }
 
-    renderDesktop(st) {
-      if (this.xrSession) return;
+    renderDesktopStereo(fd) {
+      if (this.xrSession || this.stereoMode === "off") return;
       if (!this.initGL()) return;
       const gl = this.gl;
       const w = this.canvas.width, h = this.canvas.height;
-      this._syncWave(st.wave);
+      const repeat = this.screenMode === 2;
+
+      if (fd.canvasA) this._uploadCanvasTex(this.texA, fd.canvasA, repeat);
+      if (fd.canvasB) this._uploadCanvasTex(this.texB, fd.canvasB, repeat);
 
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.colorMask(true, true, true, true);
       gl.viewport(0, 0, w, h);
       gl.clearColor(0.015, 0.018, 0.032, 1.0);
-      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.clear(gl.COLOR_BUFFER_BIT);
 
-      const autoYaw = this.yaw + Math.sin(st.t * 0.14) * 0.18;
-      const autoPitch = this.pitch + Math.cos(st.t * 0.11) * 0.08;
-      const halfIpd = this.ipd * 1.8;
-
+      const view = mat4Look(this.yaw, this.pitch);
       if (this.stereoMode === "sbs") {
         const hw = Math.floor(w / 2);
-        const proj = mat4Perspective(1.18, hw / Math.max(1, h), 0.1, 80.0);
+        const proj = mat4Perspective(1.18, hw / Math.max(1, h), 0.1, 40.0);
         gl.viewport(0, 0, hw, h);
-        this._drawScene(proj, mat4Look(-halfIpd, 0, 0, autoYaw, autoPitch), st, false);
+        this._drawDome(proj, view, -1.0, fd, false);
         gl.viewport(hw, 0, w - hw, h);
-        this._drawScene(proj, mat4Look(halfIpd, 0, 0, autoYaw, autoPitch), st, false);
+        this._drawDome(proj, view, 1.0, fd, false);
       } else if (this.stereoMode === "anaglyph") {
-        const proj = mat4Perspective(1.15, w / Math.max(1, h), 0.1, 80.0);
+        const proj = mat4Perspective(1.15, w / Math.max(1, h), 0.1, 40.0);
         gl.viewport(0, 0, w, h);
         gl.colorMask(true, false, false, true);
-        this._drawScene(proj, mat4Look(-halfIpd * 1.4, 0, 0, autoYaw, autoPitch), st, false);
+        this._drawDome(proj, view, -1.25, fd, false);
         gl.colorMask(false, true, true, true);
-        this._drawScene(proj, mat4Look(halfIpd * 1.4, 0, 0, autoYaw, autoPitch), st, false);
+        this._drawDome(proj, view, 1.25, fd, false);
         gl.colorMask(true, true, true, true);
-      } else {
-        const proj = mat4Perspective(1.15, w / Math.max(1, h), 0.1, 80.0);
-        gl.viewport(0, 0, w, h);
-        this._drawScene(proj, mat4Look(0, 0, 0, autoYaw, autoPitch), st, false);
       }
     }
   }
