@@ -66,8 +66,8 @@ def main() -> int:
     ftp = connect_ftp(cfg)
     try:
         _ensure_remote_dir(ftp, remote_radio)
-        # 1. Always upload .htaccess, index.html, manifest.json first (unlocks CORS immediately!)
-        for fname in (".htaccess", "index.html", "manifest.json"):
+        # 1. Always upload .htaccess, index.html, vr-engine.js, manifest.json first (unlocks CORS & WebXR immediately!)
+        for fname in (".htaccess", "index.html", "vr-engine.js", "manifest.json"):
             lp = RADIO_LOCAL / fname
             if lp.exists():
                 print(f"[SYNC] Upload {fname} ({lp.stat().st_size} B)...", flush=True)

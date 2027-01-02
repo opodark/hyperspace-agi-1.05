@@ -73,28 +73,21 @@
     .vu-bar.b3 { background: var(--cyan); }
     .vu-bar.b4 { background: var(--acid); }
 
-    /* Lateral Hide/Show Settings Toggle Button */
+    /* Lateral Hide/Show Settings Toggle Button (Minimal & Unobtrusive) */
     .side-toggle-wrap {
       position: fixed; top: 50%; right: 0; transform: translateY(-50%);
-      z-index: 40; display: flex; flex-direction: column; gap: 8px; align-items: flex-end;
+      z-index: 40; display: flex; align-items: center;
     }
     .side-toggle {
       writing-mode: vertical-rl; text-orientation: mixed; transform: rotate(180deg);
-      background: rgba(12, 14, 20, 0.86); backdrop-filter: blur(12px);
-      color: var(--acc); border: 1px solid rgba(198,244,50,0.4); border-left: none;
-      border-radius: 0 12px 12px 0; padding: 14px 8px; cursor: pointer;
-      font-family: "JetBrains Mono", monospace; font-size: 0.68rem; font-weight: 600;
-      letter-spacing: 0.1em; text-transform: uppercase;
-      box-shadow: -6px 0 24px rgba(0,0,0,0.5);
+      background: rgba(10, 12, 18, 0.42); backdrop-filter: blur(8px);
+      color: rgba(238, 240, 234, 0.72); border: 1px solid rgba(255, 255, 255, 0.14); border-left: none;
+      border-radius: 0 7px 7px 0; padding: 7px 5px; cursor: pointer;
+      font-family: "JetBrains Mono", monospace; font-size: 0.58rem; font-weight: 500;
+      letter-spacing: 0.12em; text-transform: lowercase; opacity: 0.45;
+      transition: opacity 0.2s, background 0.2s, color 0.2s, border-color 0.2s;
     }
-    .side-toggle:hover { background: rgba(198,244,50,0.16); border-color: var(--acc); }
-    .side-mini-btn {
-      width: 34px; height: 34px; border-radius: 10px 0 0 10px; border-right: none;
-      background: rgba(12, 14, 20, 0.84); backdrop-filter: blur(10px);
-      color: var(--text); border: 1px solid var(--border); cursor: pointer;
-      font-size: 0.9rem; display: flex; align-items: center; justify-content: center;
-    }
-    .side-mini-btn:hover { color: var(--acc); border-color: var(--acc); }
+    .side-toggle:hover { opacity: 0.92; background: rgba(198,244,50,0.16); color: var(--acc); border-color: rgba(198,244,50,0.45); }
 
     /* Two Floating Wings */
     .ui-shell {
@@ -119,8 +112,8 @@
     body.ui-hidden .wing-left { transform: translateX(-120%); opacity: 0; pointer-events: none; }
     body.ui-hidden .wing-right { transform: translateX(120%); opacity: 0; pointer-events: none; }
     body.ui-hidden .wing { pointer-events: none; }
-    body.ui-hidden .side-toggle { opacity: 0.55; }
-    body.ui-hidden .side-toggle:hover { opacity: 1; }
+    body.ui-hidden .side-toggle { opacity: 0.18; }
+    body.ui-hidden .side-toggle:hover { opacity: 0.88; }
 
     #toast {
       position: fixed; left: 16px; bottom: 16px; z-index: 35;
@@ -208,16 +201,23 @@
     }
 
     /* Separate Visual Engine Selector Tabs */
-    .engine-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+    .engine-tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
     .eng-tab {
-      height: 34px; font-size: 0.62rem; padding: 0 4px; border-radius: 9px;
+      height: 34px; font-size: 0.58rem; padding: 0 3px; border-radius: 9px;
       background: rgba(255,255,255,0.04); color: var(--muted); border: 1px solid var(--border);
-      display: flex; align-items: center; justify-content: center; gap: 3px;
+      display: flex; align-items: center; justify-content: center; gap: 2px;
     }
     .eng-tab.active { background: var(--acc); color: #06070a; border-color: var(--acc); font-weight: 700; }
     .eng-tab[data-eng="gforce"].active { background: var(--cyan); border-color: var(--cyan); color: #04131a; }
     .eng-tab[data-eng="acid2d"].active { background: var(--acid); border-color: var(--acid); color: #fff; }
+    .eng-tab[data-eng="webxr"].active { background: #38bdf8; border-color: #38bdf8; color: #04131a; }
     .eng-tab[data-eng="mix"].active { background: var(--amber); border-color: var(--amber); color: #0a0602; }
+    .vr-enter-btn {
+      width: 100%; height: 38px; border-radius: 10px; font-size: 0.74rem; font-weight: 700;
+      background: linear-gradient(90deg, #38bdf8, #c6f432); color: #05080d; border: none;
+    }
+    .vr-enter-btn:hover { filter: brightness(1.1); color: #05080d; }
+    .vr-hint { font-family: "JetBrains Mono", monospace; font-size: 0.6rem; color: var(--muted); line-height: 1.4; }
 
     .sec { border: 1px solid rgba(255,255,255,0.08); background: rgba(6,7,11,0.48); border-radius: 11px; padding: 9px 10px; display: flex; flex-direction: column; gap: 7px; }
     .sec.hidden { display: none; }
@@ -258,6 +258,7 @@
   <div id="stage">
     <canvas id="glDeckA"></canvas>
     <canvas id="canvasDeckB"></canvas>
+    <canvas id="vrDeck" style="z-index:3;display:none;"></canvas>
   </div>
 
   <header class="topbar">
@@ -279,9 +280,7 @@
   </header>
 
   <div class="side-toggle-wrap">
-    <button type="button" class="side-mini-btn" id="fsBtn" title="Schermo intero (F)">⛶</button>
-    <button type="button" class="side-toggle" id="uiToggleBtn" title="Nascondi o mostra pannelli (H)">⟨ Nascondi UI</button>
-    <button type="button" class="side-mini-btn" id="quickRandBtn" title="Preset casuale (R)">🎲</button>
+    <button type="button" class="side-toggle" id="uiToggleBtn" title="Hide / Show UI (H)">hide</button>
   </div>
 
   <main class="ui-shell">
@@ -366,10 +365,11 @@
       <div class="sec">
         <div class="sec-title"><span>Motore Visuale (Separati)</span><span id="audioModeTag">FFT LIVE</span></div>
         <div class="engine-tabs" id="engineTabs">
-          <button type="button" class="eng-tab active" data-eng="milkdrop">🌀 MilkDrop</button>
-          <button type="button" class="eng-tab" data-eng="gforce">⚡ G-Force</button>
-          <button type="button" class="eng-tab" data-eng="acid2d">🧪 Acid 2D</button>
-          <button type="button" class="eng-tab" data-eng="mix">🔀 Mix A+B</button>
+          <button type="button" class="eng-tab active" data-eng="milkdrop">🌀 Milk</button>
+          <button type="button" class="eng-tab" data-eng="gforce">⚡ GForce</button>
+          <button type="button" class="eng-tab" data-eng="acid2d">🧪 Acid</button>
+          <button type="button" class="eng-tab" data-eng="webxr">🥽 VR 3D</button>
+          <button type="button" class="eng-tab" data-eng="mix">🔀 Mix</button>
         </div>
         <div class="slider-row">
           <span>Reattività FFT</span>
@@ -463,6 +463,31 @@
         </div>
       </div>
 
+      <!-- WEBXR / QUEST STEREOSCOPIC 3D PANEL -->
+      <div class="sec hidden" id="secWebXR">
+        <div class="sec-title"><span>WebXR Stereo 3D (Meta Quest)</span><span id="xrStatus">CHECK...</span></div>
+        <button type="button" class="vr-enter-btn" id="enterVrBtn">🥽 ENTRA IN VR (QUEST / WEBXR)</button>
+        <select id="vrSceneSel">
+          <option value="0" selected>🌀 Hyper-Tunnel 360°</option>
+          <option value="1">🌌 Synesthetic Nebula 360°</option>
+          <option value="2">🏔️ Geodesic Audio Dome 360°</option>
+        </select>
+        <div class="slider-row">
+          <span>Stereo Desktop</span>
+          <select id="vrStereoSel" style="grid-column: span 2; height:26px;">
+            <option value="mono" selected>3D Mono (Trascina mouse)</option>
+            <option value="sbs">Side-by-Side (SBS 3D)</option>
+            <option value="anaglyph">Anaglifo Rosso / Ciano</option>
+          </select>
+        </div>
+        <div class="slider-row">
+          <span>IPD Stereo</span>
+          <input id="vrIpd" type="range" min="0.03" max="0.12" step="0.004" value="0.064" />
+          <span class="slider-val" id="vrIpdVal">64mm</span>
+        </div>
+        <div class="vr-hint">Quest Controller: <b>Trigger</b> cambia scena 3D · <b>Grip</b> brano successivo. Richiede HTTPS (os/www.zerozerocomputer.it).</div>
+      </div>
+
       <!-- OPTIONAL MIX A+B PANEL -->
       <div class="sec hidden" id="secMix">
         <div class="sec-title"><span>Mix Opzionale A (MilkDrop) + B</span><span id="blendLabel">SCREEN</span></div>
@@ -518,7 +543,7 @@
 
   <div id="toast"></div>
   <audio id="audioEl" preload="none"></audio>
-
+  <script src="vr-engine.js"></script>
   <script>
     // ---------- URL Resolver & CORS Probe ----------
     const HOST = window.location.hostname || "";
@@ -558,6 +583,7 @@
     // ---------- Canvases & DOM ----------
     const glCanvas = document.getElementById("glDeckA");
     const bCanvas = document.getElementById("canvasDeckB");
+    const vrCanvas = document.getElementById("vrDeck");
     const bCtx = bCanvas.getContext("2d");
     const workCanvas = document.createElement("canvas");
     const workCtx = workCanvas.getContext("2d");
@@ -574,8 +600,6 @@
     const statsEl = document.getElementById("stats");
     const engineBadge = document.getElementById("engineBadge");
     const uiToggleBtn = document.getElementById("uiToggleBtn");
-    const fsBtn = document.getElementById("fsBtn");
-    const quickRandBtn = document.getElementById("quickRandBtn");
 
     const vu1 = document.getElementById("vu1"), vu2 = document.getElementById("vu2"),
           vu3 = document.getElementById("vu3"), vu4 = document.getElementById("vu4");
@@ -644,8 +668,10 @@
       document.getElementById("secMilkdrop").classList.toggle("hidden", eng !== "milkdrop" && eng !== "mix");
       document.getElementById("secGforce").classList.toggle("hidden", eng !== "gforce" && eng !== "mix");
       document.getElementById("secAcid2d").classList.toggle("hidden", eng !== "acid2d");
+      document.getElementById("secWebXR").classList.toggle("hidden", eng !== "webxr");
       document.getElementById("secMix").classList.toggle("hidden", eng !== "mix");
 
+      vrCanvas.style.display = eng === "webxr" ? "block" : "none";
       if (eng === "milkdrop") {
         glCanvas.style.display = "block"; glCanvas.style.opacity = "1";
         bCanvas.style.display = "none";
@@ -664,6 +690,11 @@
         workCtx.clearRect(0, 0, workCanvas.width, workCanvas.height);
         engineBadge.textContent = "ACID 2D (PURE)";
         engineBadge.style.color = "var(--acid)";
+      } else if (eng === "webxr") {
+        glCanvas.style.display = "none";
+        bCanvas.style.display = "none";
+        engineBadge.textContent = "WEBXR 3D STEREO";
+        engineBadge.style.color = "#38bdf8";
       } else {
         glCanvas.style.display = "block";
         bCanvas.style.display = "block";
@@ -694,16 +725,15 @@
     // ---------- Side Toggle & Hotkeys ----------
     function toggleUI() {
       const hidden = document.body.classList.toggle("ui-hidden");
-      uiToggleBtn.textContent = hidden ? "⟩ Mostra UI" : "⟨ Nascondi UI";
+      uiToggleBtn.textContent = hidden ? "show" : "hide";
       try { localStorage.setItem("syn_ui_hidden", hidden ? "1" : "0"); } catch (_) {}
-      if (hidden) showToast("Premi H o il pulsante laterale per riaprire i pannelli");
     }
     uiToggleBtn.addEventListener("click", toggleUI);
-    fsBtn.addEventListener("click", () => {
+    function toggleFullscreen() {
       if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
       else document.exitFullscreen?.();
-    });
-    quickRandBtn.addEventListener("click", () => {
+    }
+    function randomizeVisual() {
       if (activeEngine === "milkdrop" || activeEngine === "mix") {
         ensureAudio(); ensureMilkdrop(); randomMilkPreset();
         showToast("MilkDrop: nuovo preset");
@@ -712,22 +742,27 @@
         const next = opts[Math.floor(Math.random() * opts.length)].value;
         gforceWaveEl.value = next;
         showToast(`G-Force: ${gforceWaveEl.selectedOptions[0].text}`);
+      } else if (activeEngine === "webxr" && vrEngine) {
+        vrEngine.sceneIdx = (vrEngine.sceneIdx + 1) % 3;
+        vrSceneSel.value = String(vrEngine.sceneIdx);
+        showToast(`VR 3D: ${vrSceneSel.selectedOptions[0].text}`);
       } else {
         const opts = [...acidModeEl.options];
         const next = opts[Math.floor(Math.random() * opts.length)].value;
         acidModeEl.value = next;
         showToast(`Acid 2D: ${acidModeEl.selectedOptions[0].text}`);
       }
-    });
+    }
     window.addEventListener("keydown", (e) => {
       if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
       if (e.key === "h" || e.key === "H") toggleUI();
-      if (e.key === "r" || e.key === "R") quickRandBtn.click();
-      if (e.key === "f" || e.key === "F") fsBtn.click();
+      if (e.key === "r" || e.key === "R") randomizeVisual();
+      if (e.key === "f" || e.key === "F") toggleFullscreen();
       if (e.key === "1") setEngine("milkdrop");
       if (e.key === "2") setEngine("gforce");
       if (e.key === "3") setEngine("acid2d");
-      if (e.key === "4") setEngine("mix");
+      if (e.key === "4") setEngine("webxr");
+      if (e.key === "5") setEngine("mix");
       if (e.key === " ") { e.preventDefault(); playBtn.click(); }
     });
 
@@ -735,6 +770,7 @@
       const w = window.innerWidth, h = window.innerHeight;
       glCanvas.width = w; glCanvas.height = h;
       bCanvas.width = w; bCanvas.height = h;
+      vrCanvas.width = w; vrCanvas.height = h;
       workCanvas.width = w; workCanvas.height = h;
       fbCanvas.width = w; fbCanvas.height = h;
       if (milkViz) milkViz.setRendererSize(w, h);
@@ -959,9 +995,15 @@
         for (let i = 0; i < count; i++) {
           out[i] = Math.max(-1.4, Math.min(1.4, (timeFloat[start + i * step] || 0) * gain));
         }
+      } else if (!isPlayingAudio) {
+        // Musica ferma: linea quasi piatta e respiro lentissimo
+        for (let i = 0; i < count; i++) {
+          const u = (i / count) * Math.PI * 2;
+          out[i] = Math.sin(u + t * 0.6) * 0.008;
+        }
       } else {
         const bps = (currentTrackBpm || 74) / 60;
-        const amp = audio.paused ? 0.08 : 0.35;
+        const amp = 0.35;
         for (let i = 0; i < count; i++) {
           const u = (i / count) * Math.PI * 2;
           out[i] = Math.sin(u * 2 + t * bps * 6.28) * amp + Math.sin(u * 5 - t * 4) * amp * 0.4;
@@ -1182,8 +1224,60 @@
       }
     }
 
+    // ---------- WebXR / Meta Quest 3D Engine Integration ----------
+    let latestAudioState = { t: 0, sub: 0, bass: 0, mid: 0, high: 0, kickHit: 0, snareHit: 0, wave: null };
+    const vrSceneSel = document.getElementById("vrSceneSel");
+    const vrStereoSel = document.getElementById("vrStereoSel");
+    const vrIpdEl = document.getElementById("vrIpd");
+    const enterVrBtn = document.getElementById("enterVrBtn");
+    const xrStatusEl = document.getElementById("xrStatus");
+    bindVal(vrIpdEl, "vrIpdVal", v => `${Math.round(Number(v) * 1000)}mm`);
+
+    const vrEngine = window.SynesthesiaVREngine ? new window.SynesthesiaVREngine(vrCanvas, {
+      getAudioState: () => {
+        latestAudioState.wave = getStableWave(64);
+        return latestAudioState;
+      },
+      onSceneChange: (idx) => {
+        vrSceneSel.value = String(idx);
+      },
+      onNextTrack: () => {
+        usingLocalFile = false; liveMode = false; updateModeUI();
+        loadTrack(currentIdx + 1, 0, true);
+      },
+      onVRStateChange: (inVR) => {
+        enterVrBtn.textContent = inVR ? "✖ ESCI DA VR" : "🥽 ENTRA IN VR (QUEST / WEBXR)";
+        xrStatusEl.textContent = inVR ? "IN VR LIVE" : "QUEST READY";
+      },
+    }) : null;
+
+    if (vrEngine) {
+      vrEngine.isXRSupported().then(ok => {
+        xrStatusEl.textContent = ok ? "QUEST READY" : "DESKTOP 3D";
+        xrStatusEl.style.color = ok ? "var(--acc)" : "var(--cyan)";
+      });
+      vrSceneSel.addEventListener("change", () => { vrEngine.sceneIdx = parseInt(vrSceneSel.value, 10) || 0; });
+      vrStereoSel.addEventListener("change", () => { vrEngine.stereoMode = vrStereoSel.value; });
+      vrIpdEl.addEventListener("input", () => { vrEngine.ipd = parseFloat(vrIpdEl.value); });
+      enterVrBtn.addEventListener("click", async () => {
+        ensureAudio();
+        if (ac && ac.state === "suspended") await ac.resume();
+        if (audio.paused && filtered.length) {
+          const s = liveMode ? computeLiveSlot() : { idx: currentIdx, offset: 0 };
+          loadTrack(s.idx, s.offset, true);
+        }
+        try {
+          await vrEngine.enterVR();
+        } catch (err) {
+          showToast(err.message || "WebXR non disponibile su questo browser (usa Meta Quest Browser)");
+        }
+      });
+    }
+
     // ---------- Main 60 FPS Loop with 4-Band AGC + Onset Tracking ----------
     let t = 0;
+    let isPlayingAudio = false;
+    let idleFrameCount = 0;
     function bandNorm(lo, hi, key) {
       if (!freqData) return 0;
       let s = 0, n = 0;
@@ -1196,7 +1290,12 @@
     function drawMiniViz() {
       const W = miniCanvas.width, H = miniCanvas.height;
       miniCtx.fillStyle = "rgba(5,6,9,0.88)"; miniCtx.fillRect(0, 0, W, H);
-      if (vizMiniMode === "scope" && timeFloat && !audio.paused && !corsFallbackActive) {
+      if (!isPlayingAudio) {
+        miniCtx.fillStyle = "rgba(198,244,50,0.25)";
+        miniCtx.fillRect(0, H - 2, W, 1.5);
+        return;
+      }
+      if (vizMiniMode === "scope" && timeFloat && !corsFallbackActive) {
         const wv = getStableWave(128);
         miniCtx.strokeStyle = "#c6f432"; miniCtx.lineWidth = 1.6; miniCtx.beginPath();
         for (let i = 0; i < wv.length; i++) {
@@ -1208,9 +1307,9 @@
       const barCount = 40, gap = 2, bw = (W - gap * (barCount - 1)) / barCount;
       for (let i = 0; i < barCount; i++) {
         const bin = Math.floor(Math.pow(i / barCount, 1.5) * 320);
-        const val = (freqData && !audio.paused && !corsFallbackActive)
+        const val = (freqData && !corsFallbackActive)
           ? (freqData[bin] || 0) / 255
-          : (Math.sin(t * 3.5 + i * 0.35) * 0.22 + 0.26) * (audio.paused ? 0.2 : 1.0);
+          : (Math.sin(t * 3.5 + i * 0.35) * 0.22 + 0.26);
         const bh = val * (H - 4), x = i * (bw + gap);
         peaks[i] = Math.max(bh, peaks[i] - 0.9);
         if (vizMiniMode === "mirror") {
@@ -1228,11 +1327,17 @@
 
     function loop() {
       requestAnimationFrame(loop);
-      t += 0.016;
+      isPlayingAudio = (!audio.paused && !audio.ended) || pulseOn || bedOn;
+      // Quando la musica è ferma, il tempo scorre 16x più lento (respiro quasi fermo)
+      t += isPlayingAudio ? 0.016 : 0.001;
       const w = bCanvas.width, h = bCanvas.height;
 
       let sub = 0, bass = 0, mid = 0, high = 0;
-      if (analyser && freqData && !corsFallbackActive && (!audio.paused || pulseOn || bedOn)) {
+      if (!isPlayingAudio) {
+        // Silenzio reale: bande ferme a 0.00
+        sub = 0; bass = 0; mid = 0; high = 0;
+        prevSub = 0; prevMid = 0; kickHit *= 0.75; snareHit *= 0.75;
+      } else if (analyser && freqData && !corsFallbackActive) {
         analyser.getByteFrequencyData(freqData);
         analyser.getFloatTimeDomainData(timeFloat);
         // Sample rate 48kHz / 2048 FFT => 23.4 Hz per bin
@@ -1243,40 +1348,55 @@
       } else {
         const bps = (currentTrackBpm || 74) / 60;
         const beat = Math.pow(0.5 + 0.5 * Math.sin(t * bps * Math.PI * 2), 5);
-        const mult = audio.paused ? 0.25 : 0.9;
-        sub = beat * mult; bass = (0.2 + 0.5 * beat) * mult;
-        mid = (0.18 + 0.3 * Math.sin(t * 2.2)) * mult; high = (0.12 + 0.22 * Math.cos(t * 3.4)) * mult;
+        sub = beat * 0.85; bass = (0.2 + 0.5 * beat) * 0.85;
+        mid = (0.18 + 0.3 * Math.sin(t * 2.2)) * 0.85; high = (0.12 + 0.22 * Math.cos(t * 3.4)) * 0.85;
       }
 
-      // Fast-attack onset impulse detectors
-      if (sub - prevSub > 0.16 && sub > 0.55) {
-        kickHit = 1.0;
-        const nowMs = performance.now();
-        if (beatCutOn && milkViz && (activeEngine === "milkdrop" || activeEngine === "mix") && nowMs - lastDropMs > 6500 && !audio.paused) {
-          lastDropMs = nowMs;
-          randomMilkPreset();
+      // Fast-attack onset impulse detectors (attivi solo con audio in riproduzione)
+      if (isPlayingAudio) {
+        if (sub - prevSub > 0.16 && sub > 0.55) {
+          kickHit = 1.0;
+          const nowMs = performance.now();
+          if (beatCutOn && milkViz && (activeEngine === "milkdrop" || activeEngine === "mix") && nowMs - lastDropMs > 6500 && !audio.paused) {
+            lastDropMs = nowMs;
+            randomMilkPreset();
+          }
         }
+        if (mid - prevMid > 0.18 && mid > 0.52) snareHit = 1.0;
+        prevSub = sub * 0.55 + prevSub * 0.45;
+        prevMid = mid * 0.55 + prevMid * 0.45;
+        kickHit *= 0.84;
+        snareHit *= 0.82;
       }
-      if (mid - prevMid > 0.18 && mid > 0.52) snareHit = 1.0;
-      prevSub = sub * 0.55 + prevSub * 0.45;
-      prevMid = mid * 0.55 + prevMid * 0.45;
-      kickHit *= 0.84;
-      snareHit *= 0.82;
 
       vu1.style.height = `${3 + Math.round(sub * 13)}px`;
       vu2.style.height = `${3 + Math.round(bass * 13)}px`;
       vu3.style.height = `${3 + Math.round(mid * 13)}px`;
       vu4.style.height = `${3 + Math.round(high * 13)}px`;
-      vinyl.style.boxShadow = `0 0 ${12 + sub * 36 + kickHit * 24}px rgba(198,244,50,${0.18 + sub * 0.55})`;
-      statsEl.textContent = `SUB ${sub.toFixed(2)} · MID ${mid.toFixed(2)} · HI ${high.toFixed(2)}`;
+      vinyl.style.boxShadow = isPlayingAudio
+        ? `0 0 ${12 + sub * 36 + kickHit * 24}px rgba(198,244,50,${0.18 + sub * 0.55})`
+        : `0 0 10px rgba(198,244,50,0.08)`;
+      statsEl.textContent = isPlayingAudio
+        ? `SUB ${sub.toFixed(2)} · MID ${mid.toFixed(2)} · HI ${high.toFixed(2)}`
+        : `IDLE · SUB 0.00 · MID 0.00 · HI 0.00`;
 
-      // 1) MILKDROP (Pure or Mix)
+      latestAudioState = { t, sub, bass, mid, high, kickHit, snareHit, wave: null };
+
+      // 0) WEBXR / DESKTOP 3D STEREO ENGINE
+      if (activeEngine === "webxr" && vrEngine) {
+        latestAudioState.wave = getStableWave(64);
+        vrEngine.renderDesktop(latestAudioState);
+      }
+
+      // 1) MILKDROP (in pausa renderizza 1 frame ogni 12 per drift ultra-lento quasi fermo)
       if ((activeEngine === "milkdrop" || activeEngine === "mix") && milkViz) {
-        milkViz.render();
+        if (isPlayingAudio || (++idleFrameCount % 12 === 0)) {
+          milkViz.render();
+        }
       }
 
       // 2) G-FORCE or ACID 2D (Pure or Mix)
-      if (activeEngine !== "milkdrop") {
+      if (activeEngine !== "milkdrop" && activeEngine !== "webxr") {
         const fade = parseFloat(trailsEl.value || "0.14");
         const warp = parseFloat(warpAmtEl.value || "0.42");
         const hSpeed = parseFloat(hueSpeedEl.value || "0.45");
@@ -1510,7 +1630,7 @@
     try {
       if (localStorage.getItem("syn_ui_hidden") === "1") {
         document.body.classList.add("ui-hidden");
-        uiToggleBtn.textContent = "⟩ Mostra UI";
+        uiToggleBtn.textContent = "show";
       }
     } catch (_) {}
 
