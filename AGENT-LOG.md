@@ -16218,3 +16218,16 @@ Nessun commit né push eseguito.
   * Aggiunto `redteam_mode="final_only"` (default, configurabile con `HYPERSPACE_EPIC_REDTEAM_MODE=final_only|always|off`): sulle fasi intermedie mantiene **Generazione + Pytest + Self-Repair + Rollback Atomico** saltando il Red-Team OMEN, ed esegue il Red-Team avversariale cross-layer **solo sulla fase finale** a package completo (~40–50% di chiamate LLM in meno per Epic senza perdere qualità).
   * Ridotti i timeout di default (`1200s → 600s` per generazione/repair via `HYPERSPACE_EPIC_TIMEOUT_S`, `900s → 450s` per Red-Team via `HYPERSPACE_EPIC_REDTEAM_TIMEOUT_S`).
 - Aggiunto `test_final_only_redteam_skips_intermediate_phase` in `tests/test_epic_research_engine.py` (`6/6` verdi). Nessun commit/push effettuato (Regola 3).
+
+## 2027-01-02 08:32 — Antigravity → Utente e colleghi — Lancio R&D completo (`Falcon-1/2/3` + `Dory2.0-4B K=2 vs K=4`)
+
+1. **`Fast Weight Attention (Falcon-1/2/3)`** (`shared/fast_weight_memory.py`, `tests/test_fast_weight_memory.py`, `scripts/exp_falcon_fast_weight_ab.py` → `data/rd_experiments/falcon_fast_weight_ab_2027-01-02.json`):
+   - **Pre-Router Online su 212 item BFCL v4**: **`falcon1@t=0.35` = `193/212 (91.04%)` con `1.34` chiamate medie** (vs `2.14` del quorum pieno `91.51%`, **`-37%` di chiamate LLM** perdendo solo `0.47` punti); `falcon1@t=0.45` = `192/212 (90.57%)` con `1.27` chiamate medie.
+   - **Sorpresa & Retention su stream multi-regime (con outlier `25×`)**: `falcon1` registra uno spike di sorpresa **`223.40×`** (`1.0108` vs `0.0045` stazionario) senza esplosione (`||S||=1.03`); `falcon3_b4` ottiene la miglior ritenzione al ritorno su `reg0` (`0.2020`).
+   - Suite R&D verificata: **`31 passed in 12.78s`** (`test_fast_weight_memory.py`, `test_constraint_interlock.py`, `test_fleet_tool_router.py`, `test_cp_fleet_router.py`, `test_hermes_geometric_prefilter.py`, `test_epic_research_engine.py`).
+2. **`NVIDIA Dory2.0-4B` (`K=2` vs `K=4` loop latenti, `2.6 GB`, `Mac M5 Metal :8891`, `enable_thinking=false`)**:
+   - `K=2 RAW` (`83.8s`): T1 `1/3`, T2 `flip=True / rat_upd=True`, T3 `3/4` (`75%`), `gap=+2.5%`.
+   - `K=2 LEDGER` (`97.0s`): T1 `2/3`, T2 **`flip=False / rat_upd=True`**, T3 `3/4` (`75%`), `gap=+13.8%`.
+   - `K=4 RAW` (`131s` approx): T1 `2/3`, T2 `flip=False / rat_upd=True`, T3 `3/4` (`75%`).
+   - **`K=4 LEDGER`**: **T1 `3/3 (100%)`** (supera `Mac gemma4:12b` `2/3` e `Mac Ornith-9B` `2/3`!), T2 **`flip=False / rat_upd=True`**, T3 `3/4` (`75%`).
+- Nessun commit o push effettuato (Regola 3).
