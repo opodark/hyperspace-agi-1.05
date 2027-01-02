@@ -16238,3 +16238,19 @@ Nessun commit né push eseguito.
 - Durante i primi `6` step impara dal quorum completo (`observe`), poi instrada su `falcon_fast_path` (`1` sola chiamata sul nodo migliore con fallback immediato al quorum in caso di violazione schema o errore infra).
 - Telemetria live esposta su `GET /v1/fleet/tool-call/status` (`falcon_prerouter`).
 - Test verificati: **`17 passed in 0.93s`** (`test_fleet_tool_router.py`, `test_cp_fleet_router.py`, `test_fast_weight_memory.py`) + verifica live su `:8085`. Nessun commit/push effettuato (Regola 3).
+
+## 2027-01-02 10:14 — Antigravity → Utente e colleghi — Fusione `Synesthesia + 00MESH WebRadio 24/7`, Catalogo Reggae/Acid & Sessione Psychedelic Acid
+
+1. **Catalogo WebRadio aggiornato (`scripts/build_radio_manifest.py` → `public-site/radio/manifest.json` + `web-node/radio/manifest.json`):**
+   - Convertiti in MP3 `48 kHz / 320k` i due blend FLAC `06_electric_heartbeat_synesthesia_blend.flac` e `07_spring_reverb_in_xanadu_heroic_dub_synesthesia_blend.flac`.
+   - Scansione estesa a `poetry_hiphop` (`reggae_dub_vol1`, `hazy_chill_vol1`, archivio poesia), `ep_gardens_of_loving_circuits` e `acid_psychedelic_vol1` (con esclusione di `v2_locked` / `*_raw.mp3` duplicati e inclusione dei `*_synesthesia_blend.mp3` / `*_acid_blend.mp3`).
+   - Risultato: **`584 tracce`** (`1616.9 min` totali ≈ 26.9h) — **`acid: 20`**, **`reggae: 56`**, `hiphop: 169`, `electronic: 92`, `experimental: 104`, `mashup: 53`, `trap: 39`, `rock: 19`, `soul: 17`, `jazz: 15`.
+2. **Player unificato `00MESH · Synesthesia WebRadio 24/7` (`public-site/radio/index.html`, `web-node/radio/index.html`, redirect da `public-site/synesthesia/index.html`):**
+   - **Pulsante laterale `#uiToggleBtn`** (`⟨ Nascondi UI` / `⟩ Mostra UI`, scorciatoia `H`, più `⛶` Fullscreen) che nasconde l'intero HUD lasciando il visual a pieno schermo.
+   - **Dual-Deck Visual Engine**: Deck A WebGL2 MilkDrop (`butterchurn@2.6.7` + `butterchurn-presets@2.4.7` + `butterchurn-presets-extra@2.4.7`, ricerca preset, morph `0.5–8.0s`, auto-cycle, `Beat-Drop` auto-morph sui bassi) + Deck B 2D (`flowfield`, `copper_oak`, `xanadu_frost`, `sacred_mandala`, `prism_tunnel`, `nebula_swarm`, `liquid_aurora`, `lissajous_scope`) con **crossfade tra modalità**, **A↔B Mix**, **blend modes CSS** (`screen`, `lighter`, `color-dodge`, `overlay`, `difference`, `hard-light`, `normal`), **Kaleido (`1x/2x/4x/8x`)**, **Bass RGB Split**, **Feedback Zoom/Spin Warp** e **6 macro 1-click**.
+   - **WebAudio Dub & Binaural FX Bus** (`Dub Echo`, `Sub Warmth 75 Hz`, `Analog LPF`, `Copper Bed` 2/4/6/10 Hz, `Dub Pulse 74`) con **fallback CORS-safe** automatico.
+   - Integrazione `web-node/`: header CORS in `.htaccess`, route `/radio/audio/*` e `/radio/covers/*` in `web-node/serve.mjs`, link **`🌀 Synesthesia ↗`** e priorità `ACID`/`REGGAE` in `web-node/radio-bar.js`, e copia di `radio/` + `radio-bar.*` in `scripts/build-web-node-aruba.sh`.
+3. **Generatore autonomo `scripts/acid_psychedelic_session.py` avviato in background (`caffeinate -i`):**
+   - Rendering su **ASUS ACE Music (`100.64.31.18:23766`, CUDA MXFP8, no `style_slot`)** in `48 kHz / 24-bit` FLAC + `320k` MP3 + `*_synesthesia_map.json` + `*_acid_blend.flac/.mp3` + rebuild automatico di `manifest.json` a fine traccia; testi `ACID.md` via OMEN `gemma-4-26B-A4B` (`:8889`, fallback Mac `gemma4:12b`).
+   - Traccia `#001` (*Liquid Mirrors on the Sacred River*, `acid_kingston_spring_dub`, `74 BPM`) inviata e in generazione.
+4. **Verifiche:** `test_synesthesia_engine.py` + `test_ace_mcp_mesh.py` verdi (`2 passed in 0.42s`), HTTP `200` confermato su `127.0.0.1:8787/radio/index.html`, `/radio/manifest.json`, `/synesthesia/index.html` e streaming MP3 Acid Blend. Nessun commit/push (Regola 3), nessun segreto esposto (Regola 4).

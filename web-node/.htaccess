@@ -44,4 +44,9 @@ AddType application/pdf .pdf
   Header always set Cache-Control "no-cache, no-store, must-revalidate, private"
   Header always set Pragma "no-cache"
   Header always set Expires "0"
+  <FilesMatch "\.(mp3|flac|wav|ogg|json|jpg|jpeg|png|webp)$">
+    Header set Access-Control-Allow-Origin "*"
+    Header set Access-Control-Allow-Methods "GET, HEAD, OPTIONS"
+    Header set Access-Control-Allow-Headers "Range, Content-Type"
+  </FilesMatch>
 </IfModule>

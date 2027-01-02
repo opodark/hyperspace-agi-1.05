@@ -21,6 +21,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = resolve(fileURLToPath(new URL(".", import.meta.url)));
 const VENDOR_MESH_AVATAR = resolve(ROOT, "../vendor/mesh-avatar");
 const VENDOR_OPENUI = resolve(ROOT, "../vendor/openui");
+const PUBLIC_RADIO = resolve(ROOT, "../public-site/radio");
 const PORT = Number(process.env.PORT) || 8790;
 const HOST = process.env.HOST || "0.0.0.0";
 
@@ -30,6 +31,9 @@ const MIME = {
   ".mjs": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".json": "application/json; charset=utf-8",
+  ".mp3": "audio/mpeg",
+  ".flac": "audio/flac",
+  ".wav": "audio/wav",
   ".svg": "image/svg+xml",
   ".png": "image/png",
   ".jpg": "image/jpeg",
@@ -70,6 +74,14 @@ const server = http.createServer(async (req, res) => {
       const sub = pathname.slice("/vendor/openui/".length);
       file = resolve(VENDOR_OPENUI, sub);
       if (file !== VENDOR_OPENUI && !file.startsWith(VENDOR_OPENUI + sep)) {
+        res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
+        res.end("forbidden");
+        return;
+      }
+    } else if (pathname.startsWith("/radio/audio/") || pathname.startsWith("/radio/covers/")) {
+      const sub = pathname.slice("/radio/".length);
+      file = resolve(PUBLIC_RADIO, sub);
+      if (file !== PUBLIC_RADIO && !file.startsWith(PUBLIC_RADIO + sep)) {
         res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
         res.end("forbidden");
         return;

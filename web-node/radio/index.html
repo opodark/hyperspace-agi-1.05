@@ -1,0 +1,1493 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>00MESH · Synesthesia WebRadio 24/7 — MilkDrop &amp; G-Force Visualizer</title>
+  <meta name="description" content="WebRadio 24/7 e laboratorio di sinestesia audio-visiva per os.zerozerocomputer.it: oltre 580 tracce tra Reggae/Dub, Acid Synesthesia e poesia mondiale con dual-deck MilkDrop WebGL2, G-Force Flowfield, Kaleido 8x, blend grafici e FX Dub WebAudio." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%2307080A' stroke='%23C6F432' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23C6F432'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Unbounded:wght@600;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/butterchurn@2.6.7/lib/butterchurn.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/butterchurn-presets@2.4.7/lib/butterchurnPresets.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/butterchurn-presets-extra@2.4.7/lib/butterchurnPresetsExtra.min.js"></script>
+  <style>
+    :root {
+      --bg: #050609;
+      --panel: rgba(11, 13, 19, 0.78);
+      --panel-solid: #0c0e14;
+      --panel-2: rgba(21, 25, 36, 0.85);
+      --border: rgba(255, 255, 255, 0.11);
+      --acc: #c6f432;
+      --acid: #d946ef;
+      --amber: #ff9e44;
+      --cyan: #22d3ee;
+      --text: #eef0ea;
+      --muted: #98a0b0;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      background: var(--bg); color: var(--text);
+      font-family: "Inter Tight", system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+    }
+
+    /* Full-Viewport Dual-Deck Visual Stage */
+    #stage {
+      position: fixed; inset: 0; z-index: 0; background: #050609; overflow: hidden;
+    }
+    #stage canvas {
+      position: fixed; inset: 0; width: 100vw; height: 100vh; display: block;
+    }
+    #glDeckA { z-index: 1; transition: opacity 0.25s ease; }
+    #canvasDeckB { z-index: 2; mix-blend-mode: screen; transition: opacity 0.25s ease; }
+
+    /* Top Minimal Header Bar */
+    .topbar {
+      position: fixed; top: 12px; left: 14px; right: 64px; z-index: 20;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      pointer-events: none;
+      transition: transform 0.35s cubic-bezier(.22,.9,.3,1), opacity 0.28s ease;
+    }
+    .topbar-group {
+      pointer-events: auto;
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      background: var(--panel); backdrop-filter: blur(14px);
+      border: 1px solid var(--border); border-radius: 999px; padding: 6px 14px;
+      box-shadow: 0 12px 34px rgba(0,0,0,0.45);
+    }
+    .brand {
+      font-family: "Unbounded", sans-serif; font-weight: 800; font-size: 0.82rem;
+      letter-spacing: 0.04em; color: var(--acc); white-space: nowrap;
+    }
+    .live-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-family: "JetBrains Mono", monospace; font-size: 0.68rem; color: var(--acc);
+      background: rgba(198,244,50,0.1); border: 1px solid rgba(198,244,50,0.3);
+      padding: 3px 9px; border-radius: 999px;
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 8px var(--acc); animation: pulseDot 1.6s infinite; }
+    @keyframes pulseDot { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+    .stats-mono {
+      font-family: "JetBrains Mono", monospace; font-size: 0.68rem; color: var(--amber); white-space: nowrap;
+    }
+    .top-link {
+      font-family: "JetBrains Mono", monospace; font-size: 0.68rem; color: var(--muted);
+      text-decoration: none; padding: 3px 8px; border-radius: 6px; border: 1px solid transparent;
+    }
+    .top-link:hover { color: var(--text); border-color: var(--border); }
+
+    /* Lateral Hide/Show Settings Toggle Button (Always Accessible!) */
+    .side-toggle-wrap {
+      position: fixed; top: 50%; right: 0; transform: translateY(-50%);
+      z-index: 40; display: flex; flex-direction: column; gap: 8px; align-items: flex-end;
+    }
+    .side-toggle {
+      writing-mode: vertical-rl; text-orientation: mixed; transform: rotate(180deg);
+      background: rgba(12, 14, 20, 0.84); backdrop-filter: blur(12px);
+      color: var(--acc); border: 1px solid rgba(198,244,50,0.38); border-left: none;
+      border-radius: 0 12px 12px 0;
+      padding: 14px 8px; cursor: pointer;
+      font-family: "JetBrains Mono", monospace; font-size: 0.68rem; font-weight: 600;
+      letter-spacing: 0.1em; text-transform: uppercase;
+      box-shadow: -6px 0 24px rgba(0,0,0,0.5);
+      transition: background 0.2s, border-color 0.2s, color 0.2s;
+    }
+    .side-toggle:hover { background: rgba(198,244,50,0.16); border-color: var(--acc); }
+    .side-mini-btn {
+      width: 34px; height: 34px; border-radius: 10px 0 0 10px; border-right: none;
+      background: rgba(12, 14, 20, 0.82); backdrop-filter: blur(10px);
+      color: var(--text); border: 1px solid var(--border); cursor: pointer;
+      font-size: 0.9rem; display: flex; align-items: center; justify-content: center;
+    }
+    .side-mini-btn:hover { color: var(--acc); border-color: var(--acc); }
+
+    /* Two Floating Wings (Radio Left, Visual/Audio Mixer Right) */
+    .ui-shell {
+      position: fixed; inset: 58px 46px 14px 14px; z-index: 15;
+      display: grid; grid-template-columns: minmax(310px, 385px) 1fr minmax(290px, 355px);
+      gap: 14px; pointer-events: none;
+    }
+    .wing {
+      pointer-events: auto;
+      background: var(--panel); backdrop-filter: blur(16px);
+      border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 14px; display: flex; flex-direction: column; gap: 10px;
+      box-shadow: 0 20px 56px rgba(0,0,0,0.52);
+      overflow-y: auto; max-height: 100%;
+      transition: transform 0.38s cubic-bezier(.22,.9,.3,1), opacity 0.28s ease;
+    }
+    .wing::-webkit-scrollbar, .queue-list::-webkit-scrollbar, .lyrics-box::-webkit-scrollbar { width: 5px; }
+    .wing::-webkit-scrollbar-thumb, .queue-list::-webkit-scrollbar-thumb, .lyrics-box::-webkit-scrollbar-thumb {
+      background: rgba(255,255,255,0.16); border-radius: 99px;
+    }
+
+    /* Collapsed Full-Visual Mode (body.ui-hidden) */
+    body.ui-hidden .topbar { transform: translateY(-80px); opacity: 0; pointer-events: none; }
+    body.ui-hidden .wing-left { transform: translateX(-120%); opacity: 0; pointer-events: none; }
+    body.ui-hidden .wing-right { transform: translateX(120%); opacity: 0; pointer-events: none; }
+    body.ui-hidden .wing { pointer-events: none; }
+    body.ui-hidden .side-toggle { opacity: 0.55; }
+    body.ui-hidden .side-toggle:hover { opacity: 1; }
+
+    /* Track Toast when UI is hidden */
+    #toast {
+      position: fixed; left: 16px; bottom: 16px; z-index: 35;
+      background: rgba(11, 13, 19, 0.86); backdrop-filter: blur(12px);
+      border: 1px solid rgba(198,244,50,0.3); border-radius: 12px;
+      padding: 8px 14px; max-width: 380px;
+      font-family: "JetBrains Mono", monospace; font-size: 0.72rem;
+      color: var(--text); opacity: 0; transform: translateY(14px);
+      transition: opacity 0.35s, transform 0.35s; pointer-events: none;
+    }
+    #toast.show { opacity: 1; transform: translateY(0); }
+
+    /* Radio Vinyl + Metadata */
+    .vinyl-row { display: flex; gap: 12px; align-items: center; }
+    .vinyl {
+      width: 78px; height: 78px; flex-shrink: 0; border-radius: 50%;
+      background: repeating-radial-gradient(circle, #181a22 0 2px, #0b0c10 2px 5px);
+      border: 2px solid rgba(255,255,255,0.16);
+      display: flex; align-items: center; justify-content: center; position: relative;
+      box-shadow: 0 0 22px rgba(198,244,50,0.18);
+      animation: spin 9s linear infinite; animation-play-state: paused;
+    }
+    .vinyl.playing { animation-play-state: running; }
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    .vinyl-label { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; border: 2px solid var(--acc); background: #181b24; }
+    .spindle { position: absolute; width: 7px; height: 7px; border-radius: 50%; background: #050609; border: 1px solid #aaa; }
+    .track-info { min-width: 0; flex: 1; }
+    .track-title {
+      font-family: "Unbounded", sans-serif; font-size: 0.8rem; font-weight: 700;
+      color: var(--acc); line-height: 1.28; margin-bottom: 4px;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .track-meta {
+      font-family: "JetBrains Mono", monospace; font-size: 0.66rem; color: var(--muted);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    /* Mini Winamp Monitor */
+    .viz-box {
+      background: rgba(5,6,9,0.76); border: 1px solid var(--border); border-radius: 10px;
+      padding: 4px; position: relative;
+    }
+    #vizMini { width: 100%; height: 54px; display: block; border-radius: 6px; }
+    .viz-modes { position: absolute; top: 6px; right: 6px; display: flex; gap: 3px; }
+    .mini-chip {
+      font-family: "JetBrains Mono", monospace; font-size: 0.56rem; padding: 2px 5px;
+      border-radius: 4px; background: rgba(12,14,20,0.86); color: var(--muted);
+      border: 1px solid var(--border); cursor: pointer;
+    }
+    .mini-chip.active { color: var(--acc); border-color: var(--acc); }
+
+    /* Controls & Buttons */
+    .controls { display: grid; grid-template-columns: 38px 1fr 38px 38px; gap: 6px; }
+    button, select, input[type="search"], input[type="text"] {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 9px; font-family: "JetBrains Mono", monospace; font-size: 0.72rem;
+    }
+    button {
+      height: 34px; cursor: pointer; font-weight: 600; padding: 0 9px;
+      transition: border-color 0.15s, color 0.15s, background 0.15s;
+    }
+    button:hover { border-color: var(--acc); color: var(--acc); }
+    button.primary { background: var(--acc); color: #06070a; border-color: var(--acc); }
+    button.primary:hover { color: #06070a; filter: brightness(1.08); }
+    button.active { border-color: var(--amber); color: var(--amber); background: rgba(255,158,68,0.14); }
+    button.acid-btn.active { border-color: var(--acid); color: #f0abfc; background: rgba(217,70,239,0.18); }
+    select, input[type="search"], input[type="text"] { padding: 6px 8px; height: 30px; min-width: 0; }
+    select:focus, input[type="search"]:focus, input[type="text"]:focus { outline: none; border-color: var(--acc); }
+
+    .progress-wrap { width: 100%; height: 6px; background: rgba(255,255,255,0.1); border-radius: 99px; overflow: hidden; cursor: pointer; }
+    .progress-bar { height: 100%; width: 0%; background: linear-gradient(90deg, var(--acc), var(--cyan), var(--acid)); }
+    .time-row { display: flex; justify-content: space-between; font-family: "JetBrains Mono", monospace; font-size: 0.65rem; color: var(--muted); }
+
+    /* Genre Filter Pills */
+    .pill-row { display: flex; flex-wrap: wrap; gap: 5px; }
+    .genre-pill {
+      height: 25px; padding: 0 8px; font-size: 0.64rem; border-radius: 999px;
+      background: rgba(255,255,255,0.04); color: var(--muted); border: 1px solid var(--border);
+    }
+    .genre-pill.active { color: #07080a; background: var(--acc); border-color: var(--acc); }
+    .genre-pill[data-genre="acid"].active { background: var(--acid); border-color: var(--acid); color: #fff; }
+    .genre-pill[data-genre="reggae"].active { background: #10b981; border-color: #10b981; color: #04130d; }
+
+    .filter-grid { display: grid; grid-template-columns: 1fr auto auto; gap: 6px; }
+    .tab-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .tab-btn { height: 28px; font-size: 0.66rem; }
+    .tab-btn.active { background: rgba(198,244,50,0.14); border-color: var(--acc); color: var(--acc); }
+
+    .queue-list { flex: 1; min-height: 120px; overflow-y: auto; border-top: 1px solid var(--border); padding-top: 6px; }
+    .queue-item {
+      display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center;
+      padding: 6px 8px; border-radius: 7px; cursor: pointer; font-size: 0.74rem;
+    }
+    .queue-item:hover { background: rgba(255,255,255,0.06); }
+    .queue-item.active { background: rgba(198,244,50,0.14); color: var(--acc); }
+    .q-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .q-tag { font-family: "JetBrains Mono", monospace; font-size: 0.6rem; color: var(--muted); white-space: nowrap; }
+    .q-tag.acid { color: #f0abfc; }
+    .q-tag.reggae { color: #6ee7b7; }
+    .lyrics-box {
+      flex: 1; min-height: 120px; overflow-y: auto; white-space: pre-wrap; line-height: 1.55;
+      font-size: 0.8rem; color: #e2e5ef; background: rgba(5,6,9,0.6);
+      border: 1px solid var(--border); border-radius: 10px; padding: 10px; display: none;
+    }
+
+    /* Mixer Sections (Right Wing) */
+    .sec {
+      border: 1px solid rgba(255,255,255,0.08); background: rgba(6,7,11,0.44);
+      border-radius: 11px; padding: 9px 10px; display: flex; flex-direction: column; gap: 7px;
+    }
+    .sec-title {
+      font-family: "JetBrains Mono", monospace; font-size: 0.64rem; font-weight: 600;
+      letter-spacing: 0.08em; text-transform: uppercase; color: var(--cyan);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .macro-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+    .macro-btn { height: 26px; font-size: 0.6rem; padding: 0 4px; border-radius: 7px; }
+    .slider-row {
+      display: grid; grid-template-columns: 96px 1fr 38px; gap: 7px; align-items: center;
+      font-family: "JetBrains Mono", monospace; font-size: 0.64rem; color: var(--muted);
+    }
+    .slider-row input[type="range"] { width: 100%; accent-color: var(--acc); height: 14px; }
+    .slider-val { text-align: right; color: var(--text); font-size: 0.62rem; }
+    .btn-row { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+    .btn-row button { flex: 1; height: 28px; font-size: 0.64rem; min-width: 58px; }
+    .fx-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+    .fx-grid button { height: 28px; font-size: 0.64rem; }
+
+    .file-label {
+      display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+      height: 28px; padding: 0 9px; border-radius: 8px; cursor: pointer;
+      background: var(--panel-2); border: 1px solid var(--border);
+      font-family: "JetBrains Mono", monospace; font-size: 0.64rem; color: var(--muted);
+    }
+    .file-label:hover { color: var(--acc); border-color: var(--acc); }
+    .file-label input { display: none; }
+
+    /* Responsive mobile layout */
+    @media (max-width: 980px) {
+      .ui-shell {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto auto;
+        inset: 56px 42px 10px 10px;
+        overflow-y: auto;
+        pointer-events: auto;
+      }
+      .center-spacer { display: none; }
+      .wing { max-height: 60vh; }
+    }
+    .center-spacer { pointer-events: none; }
+  </style>
+</head>
+<body>
+  <!-- Full-Viewport Dual-Deck Visual Stage -->
+  <div id="stage">
+    <canvas id="glDeckA"></canvas>
+    <canvas id="canvasDeckB"></canvas>
+  </div>
+
+  <!-- Minimal Floating Top Bar -->
+  <header class="topbar">
+    <div class="topbar-group">
+      <span class="brand">⬡ 00MESH · SYNESTHESIA RADIO</span>
+      <span class="live-pill"><span class="dot"></span><span id="modeLabel">LIVE 24/7</span></span>
+      <a class="top-link" href="../index.html">← Mesh</a>
+    </div>
+    <div class="topbar-group">
+      <span class="stats-mono" id="stats">LOW 0.00 · MID 0.00 · HIGH 0.00</span>
+      <span class="stats-mono" id="milkStatus" style="color:var(--cyan)">MilkDrop init...</span>
+    </div>
+  </header>
+
+  <!-- Always-Accessible Lateral Toggle Button -->
+  <div class="side-toggle-wrap">
+    <button type="button" class="side-mini-btn" id="fsBtn" title="Schermo intero">⛶</button>
+    <button type="button" class="side-toggle" id="uiToggleBtn" title="Nascondi o mostra pannelli e impostazioni (tasto H)">⟨ Nascondi UI</button>
+    <button type="button" class="side-mini-btn" id="quickRandBtn" title="Cambio visual casuale">🎲</button>
+  </div>
+
+  <!-- Main Floating Two-Wing Studio -->
+  <main class="ui-shell">
+    <!-- LEFT WING: WebRadio 24/7 + Reggae & Acid Playlist + Lyrics -->
+    <section class="wing wing-left" aria-label="Player WebRadio 24/7">
+      <div class="vinyl-row">
+        <div class="vinyl" id="vinylDisc">
+          <img id="coverImg" class="vinyl-label" src="" alt="Cover" />
+          <div class="spindle"></div>
+        </div>
+        <div class="track-info">
+          <div class="track-title" id="trackTitle">Caricamento palinsesto...</div>
+          <div class="track-meta" id="trackMeta">—</div>
+          <div class="track-meta" id="trackExtra" style="color:var(--acc);margin-top:2px;">0 tracce</div>
+        </div>
+      </div>
+
+      <div class="viz-box">
+        <canvas id="vizMini" width="340" height="54"></canvas>
+        <div class="viz-modes">
+          <button type="button" class="mini-chip active" data-viz="bars">BARS</button>
+          <button type="button" class="mini-chip" data-viz="scope">SCOPE</button>
+          <button type="button" class="mini-chip" data-viz="mirror">MIR</button>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button type="button" id="prevBtn" title="Precedente">⏮</button>
+        <button type="button" class="primary" id="playBtn">▶ ASCOLTA</button>
+        <button type="button" id="nextBtn" title="Successivo">⏭</button>
+        <button type="button" id="shufBtn" title="Casuale">🔀</button>
+      </div>
+
+      <div class="progress-wrap" id="progressWrap"><div class="progress-bar" id="progressBar"></div></div>
+      <div class="time-row">
+        <span id="curTime">0:00</span>
+        <span id="trackCounter">0 / 0</span>
+        <span id="totTime">0:00</span>
+      </div>
+
+      <div class="btn-row">
+        <button type="button" id="modeBtn">Live Sync 24/7</button>
+        <label class="file-label" title="Carica un file audio dal tuo dispositivo">
+          📂 Locale <input type="file" id="localFile" accept="audio/*" />
+        </label>
+      </div>
+
+      <div class="pill-row" id="genrePills">
+        <button type="button" class="genre-pill active" data-genre="all">TUTTI</button>
+        <button type="button" class="genre-pill" data-genre="acid">★ ACID</button>
+        <button type="button" class="genre-pill" data-genre="reggae">REGGAE/DUB</button>
+        <button type="button" class="genre-pill" data-genre="hiphop">HIPHOP</button>
+        <button type="button" class="genre-pill" data-genre="trap">TRAP</button>
+        <button type="button" class="genre-pill" data-genre="electronic">ELECTRO</button>
+      </div>
+
+      <div class="filter-grid">
+        <input type="search" id="searchBox" placeholder="Cerca titolo, poeta, dub..." />
+        <select id="langFilter" title="Lingua">
+          <option value="all">ALL</option>
+          <option value="en">EN</option>
+          <option value="it">IT</option>
+          <option value="es">ES</option>
+          <option value="fr">FR</option>
+        </select>
+        <select id="genreFilter" title="Genere"><option value="all">Tutti</option></select>
+      </div>
+
+      <div class="tab-row">
+        <button type="button" class="tab-btn active" id="tabPlaylist">PLAYLIST</button>
+        <button type="button" class="tab-btn" id="tabLyrics">TESTO</button>
+      </div>
+
+      <div class="queue-list" id="queueList"></div>
+      <div class="lyrics-box" id="lyricsBox">Premi ▶ ASCOLTA per entrare in sinestesia.</div>
+    </section>
+
+    <div class="center-spacer"></div>
+
+    <!-- RIGHT WING: Dual-Deck Visual Plugin Mixer + Transitions + Blends + Audio FX -->
+    <section class="wing wing-right" aria-label="Impostazioni Visual e Audio FX">
+      <div class="sec">
+        <div class="sec-title"><span>Scene Macro (1-Click)</span><span>A + B</span></div>
+        <div class="macro-grid">
+          <button type="button" class="macro-btn" data-macro="acid_hybrid">🔮 Acid Hybrid</button>
+          <button type="button" class="macro-btn" data-macro="kingston_dub">🌿 Kingston Dub</button>
+          <button type="button" class="macro-btn" data-macro="xanadu_frost">❄️ Xanadu Frost</button>
+          <button type="button" class="macro-btn" data-macro="mandala_8x">🌈 Mandala 8x</button>
+          <button type="button" class="macro-btn" data-macro="diff_warp">⚡ Diff Warp</button>
+          <button type="button" class="macro-btn" data-macro="deep_nebula">🪐 Deep Nebula</button>
+        </div>
+      </div>
+
+      <div class="sec">
+        <div class="sec-title"><span>Deck A · MilkDrop WebGL2</span><span id="presetCount">0</span></div>
+        <input type="text" id="presetSearch" placeholder="Filtra preset .milk..." />
+        <select id="presetSelect"></select>
+        <div class="btn-row">
+          <button type="button" id="prevPresetBtn">⏮</button>
+          <button type="button" id="randPresetBtn">🎲 Random</button>
+          <button type="button" id="nextPresetBtn">⏭</button>
+        </div>
+        <div class="slider-row">
+          <span>Morph Trans.</span>
+          <input id="morphSec" type="range" min="0.5" max="8.0" step="0.5" value="2.8" />
+          <span class="slider-val" id="morphSecVal">2.8s</span>
+        </div>
+        <div class="btn-row">
+          <select id="cycleSel" title="Auto-cycle preset MilkDrop" style="flex:1">
+            <option value="0">Cycle: OFF</option>
+            <option value="12">Cycle: 12s</option>
+            <option value="20" selected>Cycle: 20s</option>
+            <option value="35">Cycle: 35s</option>
+          </select>
+          <button type="button" id="beatCutBtn" class="acid-btn active">⚡ Beat-Drop</button>
+        </div>
+      </div>
+
+      <div class="sec">
+        <div class="sec-title"><span>Deck B · G-Force &amp; Blend</span><span id="blendLabel">SCREEN</span></div>
+        <div class="btn-row">
+          <select id="modeB" style="flex:1.4">
+            <option value="flowfield" selected>★ Flowfield (G-Force)</option>
+            <option value="copper_oak">Copper Wire &amp; Oak</option>
+            <option value="xanadu_frost">Xanadu Ice Crystals</option>
+            <option value="sacred_mandala">Sacred Mandala</option>
+            <option value="prism_tunnel">Prism Vortex Tunnel</option>
+            <option value="nebula_swarm">Nebula Curl Swarm</option>
+            <option value="liquid_aurora">Liquid Aurora</option>
+            <option value="lissajous_scope">Lissajous Scope</option>
+            <option value="off">Deck A Solo (OFF)</option>
+          </select>
+          <select id="blendMode" style="flex:1">
+            <option value="screen" selected>Screen</option>
+            <option value="lighter">Additive</option>
+            <option value="color-dodge">Color Dodge</option>
+            <option value="overlay">Overlay</option>
+            <option value="difference">Difference</option>
+            <option value="hard-light">Hard Light</option>
+            <option value="normal">Normal</option>
+          </select>
+        </div>
+        <div class="slider-row">
+          <span>A ↔ B Mix</span>
+          <input id="abMix" type="range" min="0" max="1" step="0.02" value="0.46" />
+          <span class="slider-val" id="abMixVal">46%</span>
+        </div>
+        <div class="slider-row">
+          <span>Kaleido Sym.</span>
+          <select id="kaleidoMode" style="grid-column: span 2; height:26px;">
+            <option value="1">Off (1x)</option>
+            <option value="2">Mirror (2x)</option>
+            <option value="4" selected>Quad Mirror (4x)</option>
+            <option value="8">Mandala (8x)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="sec">
+        <div class="sec-title"><span>Post-FX &amp; Feedback Warp</span><span>60 FPS</span></div>
+        <div class="slider-row">
+          <span>Bass RGB Split</span>
+          <input id="rgbSplit" type="range" min="0" max="1" step="0.04" value="0.32" />
+          <span class="slider-val" id="rgbSplitVal">32%</span>
+        </div>
+        <div class="slider-row">
+          <span>Feedback Warp</span>
+          <input id="warpAmt" type="range" min="0" max="1" step="0.04" value="0.28" />
+          <span class="slider-val" id="warpAmtVal">28%</span>
+        </div>
+        <div class="slider-row">
+          <span>Intensity</span>
+          <input id="intensity" type="range" min="0.4" max="2.4" step="0.05" value="1.3" />
+          <span class="slider-val" id="intensityVal">1.30</span>
+        </div>
+        <div class="slider-row">
+          <span>Trails Fade</span>
+          <input id="trails" type="range" min="0.03" max="0.45" step="0.01" value="0.12" />
+          <span class="slider-val" id="trailsVal">0.12</span>
+        </div>
+        <div class="slider-row">
+          <span>Hue Drift</span>
+          <input id="hueSpeed" type="range" min="0" max="2.0" step="0.05" value="0.45" />
+          <span class="slider-val" id="hueSpeedVal">0.45</span>
+        </div>
+      </div>
+
+      <div class="sec">
+        <div class="sec-title"><span>Audio Dub &amp; Binaural Bus</span><span id="audioModeTag">WEB AUDIO</span></div>
+        <div class="slider-row">
+          <span>Dub Echo</span>
+          <input id="echoAmt" type="range" min="0" max="0.72" step="0.02" value="0.20" />
+          <span class="slider-val" id="echoAmtVal">20%</span>
+        </div>
+        <div class="slider-row">
+          <span>Sub Warmth</span>
+          <input id="subAmt" type="range" min="0" max="10" step="0.5" value="2.5" />
+          <span class="slider-val" id="subAmtVal">+2.5</span>
+        </div>
+        <div class="slider-row">
+          <span>Analog LPF</span>
+          <input id="lpfAmt" type="range" min="1000" max="18000" step="200" value="16000" />
+          <span class="slider-val" id="lpfAmtVal">16k</span>
+        </div>
+        <div class="fx-grid">
+          <button type="button" id="bedBtn">◎ Copper Bed</button>
+          <button type="button" id="pulseBtn">♪ Dub Pulse 74</button>
+        </div>
+        <select id="binauralSel" title="Frequenza binaurale">
+          <option value="2">Binaural: Delta 2 Hz</option>
+          <option value="4" selected>Binaural: Theta 4 Hz</option>
+          <option value="6">Binaural: Theta 6 Hz</option>
+          <option value="10">Binaural: Alpha 10 Hz</option>
+        </select>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast"></div>
+  <audio id="audioEl" preload="none" crossorigin="anonymous"></audio>
+
+  <script>
+    // ---------- URL Resolver (local / www / os.zerozerocomputer.it) ----------
+    const HOST = window.location.hostname || "";
+    const IS_OS_SUB = HOST.startsWith("os.");
+    const REMOTE_RADIO_BASE = "https://www.zerozerocomputer.it/radio/";
+
+    function resolveMediaUrl(relPath) {
+      if (!relPath) return "";
+      if (/^https?:\/\//.test(relPath) || relPath.startsWith("blob:")) return relPath;
+      const clean = relPath.replace(/^\.?\//, "");
+      if (IS_OS_SUB) return REMOTE_RADIO_BASE + clean;
+      return clean;
+    }
+
+    // ---------- DOM Refs ----------
+    const glCanvas = document.getElementById("glDeckA");
+    const bCanvas = document.getElementById("canvasDeckB");
+    const bCtx = bCanvas.getContext("2d");
+    const workCanvas = document.createElement("canvas");
+    const workCtx = workCanvas.getContext("2d");
+    const fbCanvas = document.createElement("canvas");
+    const fbCtx = fbCanvas.getContext("2d");
+
+    const miniCanvas = document.getElementById("vizMini");
+    const miniCtx = miniCanvas.getContext("2d");
+    const audio = document.getElementById("audioEl");
+    const vinyl = document.getElementById("vinylDisc");
+    const playBtn = document.getElementById("playBtn");
+    const modeBtn = document.getElementById("modeBtn");
+    const modeLabel = document.getElementById("modeLabel");
+    const toast = document.getElementById("toast");
+    const statsEl = document.getElementById("stats");
+    const milkStatus = document.getElementById("milkStatus");
+
+    const uiToggleBtn = document.getElementById("uiToggleBtn");
+    const fsBtn = document.getElementById("fsBtn");
+    const quickRandBtn = document.getElementById("quickRandBtn");
+
+    // Mixer inputs
+    const presetSearch = document.getElementById("presetSearch");
+    const presetSelect = document.getElementById("presetSelect");
+    const presetCount = document.getElementById("presetCount");
+    const morphSecEl = document.getElementById("morphSec");
+    const cycleSel = document.getElementById("cycleSel");
+    const beatCutBtn = document.getElementById("beatCutBtn");
+    const modeBEl = document.getElementById("modeB");
+    const blendModeEl = document.getElementById("blendMode");
+    const abMixEl = document.getElementById("abMix");
+    const kaleidoEl = document.getElementById("kaleidoMode");
+    const rgbSplitEl = document.getElementById("rgbSplit");
+    const warpAmtEl = document.getElementById("warpAmt");
+    const intensityEl = document.getElementById("intensity");
+    const trailsEl = document.getElementById("trails");
+    const hueSpeedEl = document.getElementById("hueSpeed");
+    const echoAmtEl = document.getElementById("echoAmt");
+    const subAmtEl = document.getElementById("subAmt");
+    const lpfAmtEl = document.getElementById("lpfAmt");
+    const binauralSel = document.getElementById("binauralSel");
+    const bedBtn = document.getElementById("bedBtn");
+    const pulseBtn = document.getElementById("pulseBtn");
+
+    // ---------- State ----------
+    let allTracks = [];
+    let filtered = [];
+    let currentIdx = 0;
+    let liveMode = true;
+    let vizMiniMode = "bars";
+    let peaks = new Float32Array(40);
+    let currentTrackBpm = 74;
+    let corsFallbackActive = false;
+    let usingLocalFile = false;
+
+    let ac = null, mediaSrc = null, analyser = null, freqData = null, timeData = null;
+    let masterBus = null, lowShelf = null, lpf = null, delayNode = null, feedbackGain = null, echoWet = null;
+    let bedOscL = null, bedOscR = null, bedGain = null, bedOn = false;
+    let pulseOn = false, pulseTimer = null;
+
+    let milkViz = null, presetMap = {}, allPresetKeys = [], filteredPresetKeys = [];
+    let cycleTimer = null, beatCutOn = true, lastDropMs = 0, prevLow = 0, bassBurst = 0;
+
+    // Smooth mode B transition crossfade state
+    let curModeB = modeBEl.value;
+    let prevModeB = null;
+    let modeTransition = 1.0;
+
+    // Particle pool for Nebula Swarm
+    const particles = Array.from({ length: 170 }, () => ({
+      a: Math.random() * Math.PI * 2,
+      r: 35 + Math.random() * 520,
+      s: 0.5 + Math.random() * 2.4,
+      v: (Math.random() - 0.5) * 0.015,
+      hueOff: Math.random() * 140,
+    }));
+
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add("show");
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => toast.classList.remove("show"), 3200);
+    }
+
+    // ---------- Side UI Toggle & Hotkeys ----------
+    function toggleUI() {
+      const hidden = document.body.classList.toggle("ui-hidden");
+      uiToggleBtn.textContent = hidden ? "⟩ Mostra UI" : "⟨ Nascondi UI";
+      try { localStorage.setItem("syn_ui_hidden", hidden ? "1" : "0"); } catch (_) {}
+      if (hidden) showToast("Premi H o il pulsante laterale per riaprire i pannelli");
+    }
+    uiToggleBtn.addEventListener("click", toggleUI);
+    fsBtn.addEventListener("click", () => {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+      else document.exitFullscreen?.();
+    });
+    quickRandBtn.addEventListener("click", () => {
+      ensureAudio();
+      ensureMilkdrop();
+      randomMilkPreset();
+      const modes = ["flowfield", "copper_oak", "xanadu_frost", "sacred_mandala", "prism_tunnel", "nebula_swarm", "liquid_aurora"];
+      const next = modes[Math.floor(Math.random() * modes.length)];
+      modeBEl.value = next;
+      switchModeB(next);
+      showToast(`Visual random: ${next.replace("_", " ")}`);
+    });
+    window.addEventListener("keydown", (e) => {
+      if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+      if (e.key === "h" || e.key === "H") toggleUI();
+      if (e.key === "r" || e.key === "R") quickRandBtn.click();
+      if (e.key === "f" || e.key === "F") fsBtn.click();
+      if (e.key === " ") { e.preventDefault(); playBtn.click(); }
+    });
+
+    // ---------- Resize ----------
+    function resize() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      glCanvas.width = w; glCanvas.height = h;
+      bCanvas.width = w; bCanvas.height = h;
+      workCanvas.width = w; workCanvas.height = h;
+      fbCanvas.width = w; fbCanvas.height = h;
+      if (milkViz) milkViz.setRendererSize(w, h);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    // ---------- Slider Readouts ----------
+    function bindVal(el, id, fmtFn) {
+      const out = document.getElementById(id);
+      const upd = () => { if (out) out.textContent = fmtFn(el.value); };
+      el.addEventListener("input", upd); upd();
+    }
+    bindVal(morphSecEl, "morphSecVal", v => `${Number(v).toFixed(1)}s`);
+    bindVal(abMixEl, "abMixVal", v => `${Math.round(Number(v) * 100)}%`);
+    bindVal(rgbSplitEl, "rgbSplitVal", v => `${Math.round(Number(v) * 100)}%`);
+    bindVal(warpAmtEl, "warpAmtVal", v => `${Math.round(Number(v) * 100)}%`);
+    bindVal(intensityEl, "intensityVal", v => Number(v).toFixed(2));
+    bindVal(trailsEl, "trailsVal", v => Number(v).toFixed(2));
+    bindVal(hueSpeedEl, "hueSpeedVal", v => Number(v).toFixed(2));
+    bindVal(echoAmtEl, "echoAmtVal", v => `${Math.round(Number(v) * 100)}%`);
+    bindVal(subAmtEl, "subAmtVal", v => `+${Number(v).toFixed(1)}`);
+    bindVal(lpfAmtEl, "lpfAmtVal", v => `${Math.round(Number(v) / 1000)}k`);
+
+    function syncMixUI() {
+      const mix = parseFloat(abMixEl.value);
+      glCanvas.style.opacity = curModeB === "off" ? "1" : String(Math.min(1, 1.35 - mix * 0.95));
+      bCanvas.style.opacity = curModeB === "off" ? "0" : String(Math.min(1, mix * 1.15));
+      const bm = blendModeEl.value;
+      bCanvas.style.mixBlendMode = bm;
+      document.getElementById("blendLabel").textContent = bm.toUpperCase();
+    }
+    abMixEl.addEventListener("input", syncMixUI);
+    blendModeEl.addEventListener("change", syncMixUI);
+    modeBEl.addEventListener("change", () => switchModeB(modeBEl.value));
+    syncMixUI();
+
+    function switchModeB(nextMode) {
+      if (nextMode === curModeB) return;
+      prevModeB = curModeB === "off" ? null : curModeB;
+      curModeB = nextMode;
+      modeTransition = 0.0;
+      syncMixUI();
+    }
+
+    // ---------- 1-Click Visual Scene Macros ----------
+    const MACROS = {
+      acid_hybrid:  { modeB: "flowfield", blend: "screen", mix: 0.48, kaleido: "4", rgb: 0.36, warp: 0.32, trails: 0.10, intensity: 1.35, hue: 0.65, morph: 2.8 },
+      kingston_dub: { modeB: "copper_oak", blend: "lighter", mix: 0.56, kaleido: "1", rgb: 0.16, warp: 0.18, trails: 0.16, intensity: 1.25, hue: 0.25, morph: 4.5 },
+      xanadu_frost: { modeB: "xanadu_frost", blend: "color-dodge", mix: 0.62, kaleido: "4", rgb: 0.44, warp: 0.42, trails: 0.09, intensity: 1.45, hue: 0.40, morph: 3.5 },
+      mandala_8x:   { modeB: "sacred_mandala", blend: "screen", mix: 0.68, kaleido: "8", rgb: 0.28, warp: 0.30, trails: 0.11, intensity: 1.50, hue: 0.85, morph: 2.2 },
+      diff_warp:    { modeB: "prism_tunnel", blend: "difference", mix: 0.64, kaleido: "2", rgb: 0.62, warp: 0.58, trails: 0.08, intensity: 1.65, hue: 1.25, morph: 1.6 },
+      deep_nebula:  { modeB: "nebula_swarm", blend: "lighter", mix: 0.52, kaleido: "1", rgb: 0.22, warp: 0.26, trails: 0.06, intensity: 1.30, hue: 0.35, morph: 5.5 },
+    };
+    document.querySelectorAll(".macro-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const m = MACROS[btn.dataset.macro];
+        if (!m) return;
+        modeBEl.value = m.modeB; switchModeB(m.modeB);
+        blendModeEl.value = m.blend;
+        abMixEl.value = m.mix; abMixEl.dispatchEvent(new Event("input"));
+        kaleidoEl.value = m.kaleido;
+        rgbSplitEl.value = m.rgb; rgbSplitEl.dispatchEvent(new Event("input"));
+        warpAmtEl.value = m.warp; warpAmtEl.dispatchEvent(new Event("input"));
+        trailsEl.value = m.trails; trailsEl.dispatchEvent(new Event("input"));
+        intensityEl.value = m.intensity; intensityEl.dispatchEvent(new Event("input"));
+        hueSpeedEl.value = m.hue; hueSpeedEl.dispatchEvent(new Event("input"));
+        morphSecEl.value = m.morph; morphSecEl.dispatchEvent(new Event("input"));
+        syncMixUI();
+        if (milkViz) randomMilkPreset();
+        showToast(`Scena: ${btn.textContent.trim()}`);
+      });
+    });
+
+    // ---------- MilkDrop WebGL2 (Butterchurn + Extra Presets) ----------
+    function ensureMilkdrop() {
+      if (milkViz || !ac) return;
+      const bc = window.butterchurn?.default || window.butterchurn;
+      const bp = window.butterchurnPresets?.default || window.butterchurnPresets;
+      const bpe = window.butterchurnPresetsExtra?.default || window.butterchurnPresetsExtra;
+      if (!bc || !bp) {
+        milkStatus.textContent = "Deck B only (CDN offline)";
+        glCanvas.style.display = "none";
+        abMixEl.value = 1.0; syncMixUI();
+        return;
+      }
+      try {
+        milkViz = bc.createVisualizer(ac, glCanvas, {
+          width: window.innerWidth,
+          height: window.innerHeight,
+          pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+          textureRatio: 1,
+        });
+        milkViz.connectAudio(analyser);
+        presetMap = Object.assign({}, bp.getPresets(), bpe ? bpe.getPresets() : {});
+        allPresetKeys = Object.keys(presetMap).sort();
+        filteredPresetKeys = [...allPresetKeys];
+        renderPresetOptions();
+        presetCount.textContent = `${allPresetKeys.length} .milk`;
+        milkStatus.textContent = `MilkDrop ${allPresetKeys.length} preset`;
+        if (allPresetKeys.length) {
+          const k = allPresetKeys[Math.floor(Math.random() * allPresetKeys.length)];
+          loadMilkPreset(k, 0.0);
+        }
+        restartCycle();
+      } catch (err) {
+        milkStatus.textContent = "WebGL2 fallback -> Deck B";
+        glCanvas.style.display = "none";
+        abMixEl.value = 1.0; syncMixUI();
+      }
+    }
+
+    function renderPresetOptions() {
+      const q = (presetSearch.value || "").trim().toLowerCase();
+      filteredPresetKeys = q ? allPresetKeys.filter(k => k.toLowerCase().includes(q)) : [...allPresetKeys];
+      presetSelect.innerHTML = "";
+      for (const k of filteredPresetKeys) {
+        const opt = document.createElement("option");
+        opt.value = k; opt.textContent = k;
+        presetSelect.appendChild(opt);
+      }
+    }
+    presetSearch.addEventListener("input", renderPresetOptions);
+
+    function loadMilkPreset(key, blendOverride = null) {
+      if (!milkViz || !presetMap[key]) return;
+      presetSelect.value = key;
+      const blend = blendOverride !== null ? blendOverride : parseFloat(morphSecEl.value || "2.8");
+      milkViz.loadPreset(presetMap[key], blend);
+    }
+
+    function stepMilkPreset(delta) {
+      if (!filteredPresetKeys.length) return;
+      const idx = Math.max(0, filteredPresetKeys.indexOf(presetSelect.value));
+      const next = filteredPresetKeys[(idx + delta + filteredPresetKeys.length) % filteredPresetKeys.length];
+      loadMilkPreset(next);
+    }
+    function randomMilkPreset() {
+      if (!filteredPresetKeys.length) return;
+      const k = filteredPresetKeys[Math.floor(Math.random() * filteredPresetKeys.length)];
+      loadMilkPreset(k);
+    }
+
+    presetSelect.addEventListener("change", () => loadMilkPreset(presetSelect.value));
+    document.getElementById("prevPresetBtn").addEventListener("click", () => { ensureAudio(); ensureMilkdrop(); stepMilkPreset(-1); });
+    document.getElementById("nextPresetBtn").addEventListener("click", () => { ensureAudio(); ensureMilkdrop(); stepMilkPreset(1); });
+    document.getElementById("randPresetBtn").addEventListener("click", () => { ensureAudio(); ensureMilkdrop(); randomMilkPreset(); });
+
+    function restartCycle() {
+      if (cycleTimer) clearInterval(cycleTimer);
+      const sec = parseInt(cycleSel.value || "0", 10);
+      cycleTimer = sec > 0 ? setInterval(() => {
+        if (milkViz && (!audio.paused || pulseOn || bedOn)) randomMilkPreset();
+      }, sec * 1000) : null;
+    }
+    cycleSel.addEventListener("change", restartCycle);
+    beatCutBtn.addEventListener("click", () => {
+      beatCutOn = !beatCutOn;
+      beatCutBtn.classList.toggle("active", beatCutOn);
+      beatCutBtn.textContent = beatCutOn ? "⚡ Beat-Drop" : "⚡ Beat OFF";
+    });
+
+    // ---------- WebAudio FX Bus (CORS-safe!) ----------
+    function ensureAudio() {
+      if (ac) return;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      ac = new AC();
+      analyser = ac.createAnalyser();
+      analyser.fftSize = 1024;
+      analyser.smoothingTimeConstant = 0.82;
+      freqData = new Uint8Array(analyser.frequencyBinCount);
+      timeData = new Uint8Array(analyser.fftSize);
+
+      masterBus = ac.createGain(); masterBus.gain.value = 1.0;
+      lowShelf = ac.createBiquadFilter(); lowShelf.type = "lowshelf"; lowShelf.frequency.value = 75; lowShelf.gain.value = parseFloat(subAmtEl.value);
+      lpf = ac.createBiquadFilter(); lpf.type = "lowpass"; lpf.frequency.value = parseFloat(lpfAmtEl.value);
+      delayNode = ac.createDelay(1.5); delayNode.delayTime.value = 0.405;
+      feedbackGain = ac.createGain(); feedbackGain.gain.value = 0.46;
+      echoWet = ac.createGain(); echoWet.gain.value = parseFloat(echoAmtEl.value);
+
+      masterBus.connect(lowShelf).connect(lpf);
+      lpf.connect(analyser);
+      lpf.connect(delayNode);
+      delayNode.connect(feedbackGain).connect(delayNode);
+      delayNode.connect(echoWet).connect(analyser);
+      analyser.connect(ac.destination);
+
+      if (!corsFallbackActive) {
+        try {
+          mediaSrc = ac.createMediaElementSource(audio);
+          mediaSrc.connect(masterBus);
+        } catch (_) {
+          corsFallbackActive = true;
+          document.getElementById("audioModeTag").textContent = "BPM SYNC";
+        }
+      }
+      ensureMilkdrop();
+    }
+
+    echoAmtEl.addEventListener("input", () => { if (echoWet) echoWet.gain.value = parseFloat(echoAmtEl.value); });
+    subAmtEl.addEventListener("input", () => { if (lowShelf) lowShelf.gain.value = parseFloat(subAmtEl.value); });
+    lpfAmtEl.addEventListener("input", () => { if (lpf) lpf.frequency.value = parseFloat(lpfAmtEl.value); });
+    binauralSel.addEventListener("change", () => { if (bedOn && bedOscR) bedOscR.frequency.value = 108 + parseFloat(binauralSel.value); });
+
+    bedBtn.addEventListener("click", async () => {
+      ensureAudio();
+      if (ac && ac.state === "suspended") await ac.resume();
+      if (!bedOn) {
+        bedGain = ac.createGain(); bedGain.gain.value = 0.085;
+        bedOscL = ac.createOscillator(); bedOscR = ac.createOscillator();
+        bedOscL.type = "sine"; bedOscR.type = "sine";
+        bedOscL.frequency.value = 108; bedOscR.frequency.value = 108 + parseFloat(binauralSel.value);
+        const panL = ac.createStereoPanner(); panL.pan.value = -0.82;
+        const panR = ac.createStereoPanner(); panR.pan.value = 0.82;
+        bedOscL.connect(panL).connect(bedGain).connect(masterBus);
+        bedOscR.connect(panR).connect(bedGain).connect(masterBus);
+        bedOscL.start(); bedOscR.start();
+        bedOn = true; bedBtn.classList.add("active"); bedBtn.textContent = "◉ Copper Bed ON";
+      } else {
+        bedOscL.stop(); bedOscR.stop();
+        bedOn = false; bedBtn.classList.remove("active"); bedBtn.textContent = "◎ Copper Bed";
+      }
+    });
+
+    function triggerDubPulse() {
+      if (!ac) return;
+      const now = ac.currentTime;
+      const ko = ac.createOscillator(); const kg = ac.createGain();
+      ko.frequency.setValueAtTime(102, now); ko.frequency.exponentialRampToValueAtTime(40, now + 0.2);
+      kg.gain.setValueAtTime(0.32, now); kg.gain.exponentialRampToValueAtTime(0.001, now + 0.44);
+      ko.connect(kg).connect(masterBus); ko.start(now); ko.stop(now + 0.46);
+      const co = ac.createOscillator(); const cg = ac.createGain();
+      co.type = "triangle"; co.frequency.setValueAtTime(1680, now + 0.405);
+      cg.gain.setValueAtTime(0.075, now + 0.405); cg.gain.exponentialRampToValueAtTime(0.001, now + 0.47);
+      co.connect(cg).connect(masterBus); co.start(now + 0.405); co.stop(now + 0.49);
+    }
+    pulseBtn.addEventListener("click", async () => {
+      ensureAudio();
+      if (ac && ac.state === "suspended") await ac.resume();
+      if (!pulseOn) {
+        triggerDubPulse();
+        pulseTimer = setInterval(triggerDubPulse, 810.8);
+        pulseOn = true; pulseBtn.classList.add("active"); pulseBtn.textContent = "♫ Dub Pulse ON";
+      } else {
+        clearInterval(pulseTimer); pulseTimer = null;
+        pulseOn = false; pulseBtn.classList.remove("active"); pulseBtn.textContent = "♪ Dub Pulse 74";
+      }
+    });
+
+    // CORS-safe audio error retry
+    audio.addEventListener("error", () => {
+      if (!corsFallbackActive && audio.src && audio.crossOrigin) {
+        corsFallbackActive = true;
+        const curSrc = audio.src;
+        audio.removeAttribute("crossorigin");
+        audio.src = curSrc;
+        document.getElementById("audioModeTag").textContent = "BPM SYNC";
+        audio.play().catch(() => {});
+      }
+    });
+
+    // ---------- Deck B Procedural Drawing Modes ----------
+    function renderDeckBMode(c, mode, w, h, t, low, mid, high, k, hue) {
+      const cx = w / 2, cy = h / 2;
+      if (mode === "flowfield") {
+        c.save(); c.globalCompositeOperation = "lighter";
+        for (let l = 0; l < 6; l++) {
+          c.beginPath();
+          const ph = t * (0.72 + l * 0.17);
+          for (let i = 0; i <= 180; i++) {
+            const u = (i / 180) * Math.PI * 2;
+            const r1 = (115 + l * 32 + low * 180 * k) * Math.sin(u * (2 + (l % 3)) + ph);
+            const r2 = (82 + mid * 165 * k) * Math.cos(u * (3 + l) - ph * 1.28);
+            const x = cx + Math.cos(u) * (r1 + r2 * 0.48);
+            const y = cy + Math.sin(u) * (r1 * 0.86 - r2 * 0.36);
+            i === 0 ? c.moveTo(x, y) : c.lineTo(x, y);
+          }
+          c.strokeStyle = `hsla(${(hue + l * 46) % 360}, 95%, ${56 + high * 24}%, ${0.30 + low * 0.28})`;
+          c.lineWidth = 1.6 + low * 2.2;
+          c.stroke();
+        }
+        c.restore();
+      } else if (mode === "copper_oak") {
+        for (let r = 0; r < 14; r++) {
+          const rad = (48 + r * 38) * (1 + low * 0.26 * k);
+          c.beginPath();
+          for (let a = 0; a <= Math.PI * 2 + 0.06; a += 0.12) {
+            const warp = Math.sin(a * (3 + (r % 3)) + t * (0.9 + r * 0.05)) * (8 + mid * 44 * k);
+            const x = cx + Math.cos(a) * (rad + warp);
+            const y = cy + Math.sin(a) * (rad + warp * 0.86);
+            a === 0 ? c.moveTo(x, y) : c.lineTo(x, y);
+          }
+          c.strokeStyle = `hsla(${(hue + r * 10) % 360}, 82%, ${50 + high * 20}%, ${0.24 + low * 0.28})`;
+          c.lineWidth = r % 3 === 0 ? 1.9 : 0.9;
+          c.stroke();
+        }
+        c.beginPath();
+        for (let x = 0; x <= w; x += 12) {
+          const env = Math.sin((x / w) * Math.PI);
+          const y = cy + Math.sin(x * 0.017 + t * 5.0) * env * (12 + low * 120 * k) + Math.cos(x * 0.04 - t * 3.1) * mid * 34 * k;
+          x === 0 ? c.moveTo(x, y) : c.lineTo(x, y);
+        }
+        c.strokeStyle = `hsla(${(28 + high * 40) % 360}, 96%, 68%, 0.95)`;
+        c.lineWidth = 2.4;
+        c.shadowColor = `hsla(32, 95%, 60%, 0.8)`; c.shadowBlur = 16 * k; c.stroke(); c.shadowBlur = 0;
+      } else if (mode === "xanadu_frost") {
+        // Ice-cave spring reverb dendrites & concentric frost ripples
+        c.save(); c.translate(cx, cy); c.rotate(t * 0.09);
+        const arms = 6;
+        for (let a = 0; a < arms; a++) {
+          c.rotate((Math.PI * 2) / arms);
+          const len = 140 + low * 220 * k + Math.sin(t * 1.4 + a) * 28;
+          c.beginPath(); c.moveTo(0, 0); c.lineTo(len, 0);
+          for (let s = 1; s <= 4; s++) {
+            const px = (len * s) / 4.5;
+            const br = (22 + mid * 65 * k) * (1 - s * 0.16);
+            c.moveTo(px, 0); c.lineTo(px + br * 0.65, -br);
+            c.moveTo(px, 0); c.lineTo(px + br * 0.65, br);
+          }
+          c.strokeStyle = `hsla(${(185 + a * 18 + hue * 0.25) % 360}, 92%, ${68 + high * 22}%, ${0.42 + high * 0.4})`;
+          c.lineWidth = 1.4 + low * 1.5;
+          c.stroke();
+        }
+        for (let r = 1; r <= 5; r++) {
+          c.beginPath();
+          c.arc(0, 0, ((t * 95 + r * 85) % (Math.min(w, h) * 0.58)) * (1 + bassBurst * 0.15), 0, Math.PI * 2);
+          c.strokeStyle = `hsla(${(295 + r * 16 + hue * 0.3) % 360}, 88%, 68%, ${0.14 + low * 0.2})`;
+          c.lineWidth = 1.2;
+          c.stroke();
+        }
+        c.restore();
+      } else if (mode === "sacred_mandala") {
+        c.save(); c.translate(cx, cy);
+        for (let ring = 0; ring < 3; ring++) {
+          const petals = 8 + ring * 4;
+          c.save(); c.rotate(t * (ring % 2 === 0 ? 0.16 : -0.12) * (1 + mid * 0.4));
+          for (let i = 0; i < petals; i++) {
+            c.rotate((Math.PI * 2) / petals);
+            c.beginPath();
+            c.ellipse(65 + ring * 70 + low * 95 * k, 0, 36 + mid * 95 * k, 10 + high * 55 * k, Math.sin(t + i) * 0.4, 0, Math.PI * 2);
+            c.strokeStyle = `hsla(${(hue + ring * 65 + i * 20) % 360}, 92%, 64%, ${0.38 + high * 0.32})`;
+            c.lineWidth = 1.5;
+            c.stroke();
+          }
+          c.restore();
+        }
+        c.restore();
+      } else if (mode === "prism_tunnel") {
+        for (let i = 0; i < 20; i++) {
+          const z = ((i / 20) + (t * (0.24 + low * 0.2)) % 1) % 1;
+          const sz = Math.pow(z, 1.9) * Math.max(w, h) * 0.78 * (1 + low * 0.26 * k);
+          c.save(); c.translate(cx, cy); c.rotate(z * 1.45 + t * 0.18);
+          c.strokeStyle = `hsla(${(hue + z * 190) % 360}, 92%, 62%, ${z * 0.7})`;
+          c.lineWidth = 1.1 + z * 2.5;
+          c.strokeRect(-sz / 2, -sz / 2, sz, sz);
+          c.restore();
+        }
+      } else if (mode === "nebula_swarm") {
+        for (const p of particles) {
+          p.a += p.v * (1 + mid * 3.2 * k);
+          const rr = p.r * (0.75 + low * 0.75 * k);
+          const x = cx + Math.cos(p.a) * rr;
+          const y = cy + Math.sin(p.a * 1.08) * rr * 0.74;
+          c.beginPath();
+          c.arc(x, y, p.s * (1 + high * 2.6 * k), 0, Math.PI * 2);
+          c.fillStyle = `hsla(${(hue + p.hueOff) % 360}, 94%, 68%, ${0.42 + high * 0.48})`;
+          c.fill();
+        }
+      } else if (mode === "liquid_aurora") {
+        for (let b = 0; b < 6; b++) {
+          c.beginPath();
+          for (let x = 0; x <= w; x += 18) {
+            const y = cy + Math.sin(x * 0.0075 + t * (1.1 + b * 0.22) + b) * (64 + mid * 185 * k) + (b - 2.5) * 42;
+            x === 0 ? c.moveTo(x, y) : c.lineTo(x, y);
+          }
+          c.strokeStyle = `hsla(${(hue + b * 38) % 360}, 92%, 60%, ${0.26 + low * 0.34})`;
+          c.lineWidth = 20 + low * 30 * k;
+          c.stroke();
+        }
+      } else if (mode === "lissajous_scope") {
+        c.save(); c.translate(cx, cy);
+        c.beginPath();
+        const pts = 240;
+        const fx = 3 + Math.round(mid * 2);
+        const fy = 4 + Math.round(high * 3);
+        for (let i = 0; i <= pts; i++) {
+          const u = (i / pts) * Math.PI * 2;
+          const amp = Math.min(w, h) * (0.28 + low * 0.14 * k);
+          const audioMod = timeData ? ((timeData[i % timeData.length] - 128) / 128) * 65 * k : 0;
+          const x = Math.sin(u * fx + t * 0.9) * (amp + audioMod);
+          const y = Math.cos(u * fy - t * 0.7) * (amp * 0.85 + audioMod * 0.7);
+          i === 0 ? c.moveTo(x, y) : c.lineTo(x, y);
+        }
+        c.strokeStyle = `hsla(${(hue + 20) % 360}, 96%, 68%, 0.92)`;
+        c.lineWidth = 2.2;
+        c.shadowColor = `hsla(${hue}, 96%, 60%, 0.8)`; c.shadowBlur = 16 * k; c.stroke(); c.shadowBlur = 0;
+        c.restore();
+      }
+    }
+
+    // ---------- Main Render Loop ----------
+    let t = 0;
+    function bandAvg(lo, hi) {
+      if (!freqData) return 0;
+      let s = 0, n = 0;
+      for (let i = lo; i < hi && i < freqData.length; i++) { s += freqData[i]; n++; }
+      return n ? s / (n * 255) : 0;
+    }
+
+    function drawMiniViz() {
+      const W = miniCanvas.width, H = miniCanvas.height;
+      miniCtx.fillStyle = "rgba(5,6,9,0.85)";
+      miniCtx.fillRect(0, 0, W, H);
+      if (vizMiniMode === "scope" && timeData && !audio.paused) {
+        miniCtx.strokeStyle = "#c6f432"; miniCtx.lineWidth = 1.6; miniCtx.beginPath();
+        const sl = W / timeData.length;
+        for (let i = 0; i < timeData.length; i += 2) {
+          const y = ((timeData[i] / 128.0) * H) / 2;
+          i === 0 ? miniCtx.moveTo(0, y) : miniCtx.lineTo(i * sl, y);
+        }
+        miniCtx.stroke();
+        return;
+      }
+      const barCount = 40, gap = 2, bw = (W - gap * (barCount - 1)) / barCount;
+      for (let i = 0; i < barCount; i++) {
+        const val = (freqData && !audio.paused && !corsFallbackActive)
+          ? (freqData[Math.floor(i * 2.2)] || 0) / 255
+          : (Math.sin(t * 3.5 + i * 0.35) * 0.22 + 0.26) * (audio.paused ? 0.2 : 1.0);
+        const bh = val * (H - 4);
+        const x = i * (bw + gap);
+        peaks[i] = Math.max(bh, peaks[i] - 0.8);
+        if (vizMiniMode === "mirror") {
+          const mid = H / 2;
+          const g = miniCtx.createLinearGradient(0, mid - bh / 2, 0, mid + bh / 2);
+          g.addColorStop(0, "#d946ef"); g.addColorStop(0.5, "#c6f432"); g.addColorStop(1, "#22d3ee");
+          miniCtx.fillStyle = g;
+          miniCtx.fillRect(x, mid - bh / 2, bw, Math.max(2, bh));
+        } else {
+          miniCtx.fillStyle = val > 0.65 ? "#d946ef" : val > 0.38 ? "#ff9e44" : "#c6f432";
+          miniCtx.fillRect(x, H - bh, bw, Math.max(2, bh));
+          miniCtx.fillStyle = "#eef0ea";
+          miniCtx.fillRect(x, Math.max(1, H - peaks[i] - 2), bw, 1.5);
+        }
+      }
+    }
+
+    function loop() {
+      requestAnimationFrame(loop);
+      t += 0.016;
+      const w = bCanvas.width, h = bCanvas.height;
+      const k = parseFloat(intensityEl.value || "1.3");
+      const fade = parseFloat(trailsEl.value || "0.12");
+      const hSpeed = parseFloat(hueSpeedEl.value || "0.45");
+      const warp = parseFloat(warpAmtEl.value || "0.28");
+      const rgb = parseFloat(rgbSplitEl.value || "0.32");
+      const sym = parseInt(kaleidoEl.value || "1", 10);
+
+      let low, mid, high;
+      if (analyser && freqData && !corsFallbackActive && (!audio.paused || pulseOn || bedOn)) {
+        analyser.getByteFrequencyData(freqData);
+        analyser.getByteTimeDomainData(timeData);
+        low = Math.max(0.04, bandAvg(0, 14));
+        mid = Math.max(0.03, bandAvg(14, 72));
+        high = Math.max(0.02, bandAvg(72, 220));
+      } else {
+        const bps = (currentTrackBpm || 74) / 60;
+        const beat = Math.pow(0.5 + 0.5 * Math.sin(t * bps * Math.PI * 2), 4);
+        const mult = audio.paused ? 0.38 : 1.0;
+        low = (0.14 + 0.52 * beat) * mult;
+        mid = (0.14 + 0.25 * Math.sin(t * 1.9)) * mult;
+        high = (0.1 + 0.18 * Math.cos(t * 3.1)) * mult;
+      }
+
+      // Bass-drop transient detection
+      const nowMs = performance.now();
+      const deltaLow = low - prevLow;
+      prevLow = low * 0.6 + prevLow * 0.4;
+      if (deltaLow > 0.14 && low > 0.46) {
+        bassBurst = 1.0;
+        if (beatCutOn && milkViz && nowMs - lastDropMs > 6500 && !audio.paused) {
+          lastDropMs = nowMs;
+          randomMilkPreset();
+        }
+      }
+      bassBurst *= 0.90;
+
+      vinyl.style.boxShadow = `0 0 ${14 + low * 42}px rgba(198,244,50,${0.16 + low * 0.52})`;
+      statsEl.textContent = `LOW ${low.toFixed(2)} · MID ${mid.toFixed(2)} · HIGH ${high.toFixed(2)} · ${currentTrackBpm || 74} BPM`;
+
+      // Deck A: MilkDrop WebGL2
+      if (milkViz && curModeB !== "off" ? parseFloat(abMixEl.value) < 0.98 : true) {
+        if (milkViz) milkViz.render();
+      }
+
+      // Deck B: Procedural 2D + Feedback Warp + Smooth Transition + Kaleido + Bass RGB Split
+      if (curModeB !== "off") {
+        // Recursive Zoom/Spin Feedback Warp into workCanvas
+        workCtx.globalCompositeOperation = "source-over";
+        if (warp > 0.01) {
+          fbCtx.clearRect(0, 0, w, h);
+          fbCtx.drawImage(bCanvas, 0, 0);
+          workCtx.fillStyle = `rgba(5,6,9,${fade})`;
+          workCtx.fillRect(0, 0, w, h);
+          workCtx.save();
+          workCtx.translate(w / 2, h / 2);
+          const zoom = 1.0 + warp * (0.012 + low * 0.025 + bassBurst * 0.02);
+          const rot = warp * 0.004 * Math.sin(t * 0.7);
+          workCtx.rotate(rot);
+          workCtx.scale(zoom, zoom);
+          workCtx.globalAlpha = 0.88 - fade * 0.45;
+          workCtx.drawImage(fbCanvas, -w / 2, -h / 2);
+          workCtx.restore();
+          workCtx.globalAlpha = 1.0;
+        } else {
+          workCtx.fillStyle = `rgba(5,6,9,${fade})`;
+          workCtx.fillRect(0, 0, w, h);
+        }
+
+        const hue = (t * 42 * hSpeed + mid * 145 + high * 75) % 360;
+        if (modeTransition < 1.0) {
+          modeTransition = Math.min(1.0, modeTransition + 0.032);
+          if (prevModeB) {
+            workCtx.save(); workCtx.globalAlpha = 1.0 - modeTransition;
+            renderDeckBMode(workCtx, prevModeB, w, h, t, low, mid, high, k, hue);
+            workCtx.restore();
+          }
+          workCtx.save(); workCtx.globalAlpha = modeTransition;
+          renderDeckBMode(workCtx, curModeB, w, h, t, low, mid, high, k, hue);
+          workCtx.restore();
+        } else {
+          renderDeckBMode(workCtx, curModeB, w, h, t, low, mid, high, k, hue);
+        }
+
+        // Composite onto bCanvas with optional Kaleidoscope symmetry
+        bCtx.clearRect(0, 0, w, h);
+        if (sym === 1) {
+          bCtx.drawImage(workCanvas, 0, 0);
+        } else if (sym === 2) {
+          const hw = w / 2;
+          bCtx.drawImage(workCanvas, 0, 0, hw, h, 0, 0, hw, h);
+          bCtx.save(); bCtx.translate(w, 0); bCtx.scale(-1, 1);
+          bCtx.drawImage(workCanvas, 0, 0, hw, h, 0, 0, hw, h);
+          bCtx.restore();
+        } else if (sym === 4) {
+          const hw = w / 2, hh = h / 2;
+          bCtx.drawImage(workCanvas, 0, 0, hw, hh, 0, 0, hw, hh);
+          bCtx.save(); bCtx.translate(w, 0); bCtx.scale(-1, 1); bCtx.drawImage(workCanvas, 0, 0, hw, hh, 0, 0, hw, hh); bCtx.restore();
+          bCtx.save(); bCtx.translate(0, h); bCtx.scale(1, -1); bCtx.drawImage(workCanvas, 0, 0, hw, hh, 0, 0, hw, hh); bCtx.restore();
+          bCtx.save(); bCtx.translate(w, h); bCtx.scale(-1, -1); bCtx.drawImage(workCanvas, 0, 0, hw, hh, 0, 0, hw, hh); bCtx.restore();
+        } else if (sym === 8) {
+          const cx = w / 2, cy = h / 2;
+          const maxR = Math.hypot(cx, cy);
+          const slice = (Math.PI * 2) / 8;
+          for (let i = 0; i < 8; i++) {
+            bCtx.save();
+            bCtx.translate(cx, cy);
+            bCtx.rotate(i * slice);
+            if (i % 2 === 1) bCtx.scale(1, -1);
+            bCtx.beginPath(); bCtx.moveTo(0, 0);
+            bCtx.arc(0, 0, maxR, -0.02, slice + 0.02); bCtx.closePath(); bCtx.clip();
+            bCtx.drawImage(workCanvas, -cx, -cy);
+            bCtx.restore();
+          }
+        }
+
+        // Bass-reactive Chromatic Aberration / RGB Split glitch slice
+        if (rgb > 0.02 && (low > 0.25 || bassBurst > 0.15)) {
+          const shift = Math.round(rgb * (4 + low * 16 + bassBurst * 18));
+          bCtx.save();
+          bCtx.globalCompositeOperation = "lighter";
+          bCtx.globalAlpha = Math.min(0.45, rgb * 0.42);
+          bCtx.drawImage(bCanvas, shift, 0);
+          bCtx.drawImage(bCanvas, -shift, 0);
+          bCtx.restore();
+        }
+      }
+
+      drawMiniViz();
+    }
+
+    // ---------- Mini Viz Tabs & Playlist/Lyrics Tabs ----------
+    document.querySelectorAll(".mini-chip").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".mini-chip").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        vizMiniMode = btn.dataset.viz;
+      });
+    });
+
+    const tabPlaylist = document.getElementById("tabPlaylist");
+    const tabLyrics = document.getElementById("tabLyrics");
+    const queueList = document.getElementById("queueList");
+    const lyricsBox = document.getElementById("lyricsBox");
+    tabPlaylist.addEventListener("click", () => {
+      tabPlaylist.classList.add("active"); tabLyrics.classList.remove("active");
+      queueList.style.display = "block"; lyricsBox.style.display = "none";
+    });
+    tabLyrics.addEventListener("click", () => {
+      tabLyrics.classList.add("active"); tabPlaylist.classList.remove("active");
+      queueList.style.display = "none"; lyricsBox.style.display = "block";
+    });
+
+    // ---------- WebRadio 24/7 Logic ----------
+    const fmt = (s) => {
+      s = Math.max(0, Math.floor(s || 0));
+      return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+    };
+
+    function computeLiveSlot() {
+      if (!filtered.length) return { idx: 0, offset: 0 };
+      const sum = filtered.reduce((a, tr) => a + (Number(tr.duration_s) || 1), 0);
+      let pos = (Date.now() / 1000) % sum;
+      for (let i = 0; i < filtered.length; i++) {
+        const d = Number(filtered[i].duration_s) || 1;
+        if (pos < d) return { idx: i, offset: pos };
+        pos -= d;
+      }
+      return { idx: 0, offset: 0 };
+    }
+
+    function updateModeUI() {
+      modeBtn.textContent = liveMode ? "Live Sync 24/7" : "Playlist Libera";
+      modeLabel.textContent = liveMode ? `LIVE 24/7 · ${filtered.length}` : `PLAYLIST · ${filtered.length}`;
+    }
+
+    function renderQueue() {
+      queueList.innerHTML = "";
+      filtered.forEach((tr, i) => {
+        const div = document.createElement("div");
+        div.className = "queue-item" + (i === currentIdx ? " active" : "");
+        const g = (tr.genre || "").toLowerCase();
+        const tagCls = g === "acid" ? "q-tag acid" : g === "reggae" ? "q-tag reggae" : "q-tag";
+        div.innerHTML = `<span class="q-title" title="${tr.title}">${tr.title}</span><span class="${tagCls}">${g.toUpperCase()} · ${(tr.language || "").toUpperCase()}</span>`;
+        div.onclick = () => {
+          usingLocalFile = false;
+          liveMode = false;
+          updateModeUI();
+          loadTrack(i, 0, true);
+        };
+        queueList.appendChild(div);
+      });
+    }
+
+    function loadTrack(idx, offsetSec = 0, autoplay = false) {
+      if (!filtered.length) return;
+      currentIdx = ((idx % filtered.length) + filtered.length) % filtered.length;
+      const tr = filtered[currentIdx];
+      currentTrackBpm = Number(tr.bpm) || 74;
+      document.getElementById("trackTitle").textContent = tr.title;
+      document.getElementById("trackMeta").textContent = `${tr.author} · ${(tr.genre || "").toUpperCase()} · ${(tr.language || "").toUpperCase()}${tr.bpm ? " · " + tr.bpm + " BPM" : ""}`;
+      document.getElementById("trackExtra").textContent = tr.has_synesthesia_map ? "◎ Sinestesia Mappata · " + fmt(tr.duration_s) : fmt(tr.duration_s);
+      document.getElementById("coverImg").src = resolveMediaUrl(tr.cover_url);
+      lyricsBox.textContent = tr.lyrics || tr.original_text || "Testo non disponibile.";
+      document.getElementById("totTime").textContent = fmt(tr.duration_s);
+      document.getElementById("trackCounter").textContent = `${currentIdx + 1} / ${filtered.length}`;
+
+      const nextUrl = resolveMediaUrl(tr.audio_url);
+      if (audio.src !== new URL(nextUrl, window.location.href).href) {
+        audio.src = nextUrl;
+      }
+      const seekOnce = () => {
+        if (offsetSec > 0 && isFinite(audio.duration) && offsetSec < audio.duration) {
+          try { audio.currentTime = offsetSec; } catch (_) {}
+        }
+        audio.removeEventListener("loadedmetadata", seekOnce);
+      };
+      audio.addEventListener("loadedmetadata", seekOnce);
+
+      if (autoplay) {
+        ensureAudio();
+        if (ac && ac.state === "suspended") ac.resume();
+        audio.play().catch(() => {});
+      }
+      if (document.body.classList.contains("ui-hidden")) {
+        showToast(`▶ ${tr.title} [${(tr.genre || "").toUpperCase()}]`);
+      }
+      renderQueue();
+    }
+
+    function matchesGenre(tr, g) {
+      if (g === "all") return true;
+      if ((tr.genre || "").toLowerCase() === g) return true;
+      return Array.isArray(tr.tags) && tr.tags.map(x => x.toLowerCase()).includes(g);
+    }
+
+    function syncGenrePills(val) {
+      document.querySelectorAll(".genre-pill").forEach(p => {
+        p.classList.toggle("active", p.dataset.genre === val);
+      });
+      document.getElementById("genreFilter").value = val;
+    }
+
+    function applyFilters() {
+      const lang = document.getElementById("langFilter").value;
+      const genre = document.getElementById("genreFilter").value;
+      const q = document.getElementById("searchBox").value.trim().toLowerCase();
+      filtered = allTracks.filter(tr =>
+        (lang === "all" || (tr.language || "").toLowerCase() === lang) &&
+        matchesGenre(tr, genre) &&
+        (!q || (tr.title + " " + tr.author + " " + tr.id + " " + (tr.tags || []).join(" ")).toLowerCase().includes(q))
+      );
+      // Prioritize newest Acid & Reggae tracks at the top
+      filtered.reverse();
+      if (!filtered.length) {
+        queueList.innerHTML = `<div style="padding:12px;color:var(--muted);font-size:.76rem;">Nessuna traccia trovata.</div>`;
+        document.getElementById("trackCounter").textContent = "0 / 0";
+        updateModeUI();
+        return;
+      }
+      updateModeUI();
+      const pos = liveMode ? computeLiveSlot() : { idx: 0, offset: 0 };
+      loadTrack(pos.idx, pos.offset, !audio.paused && !usingLocalFile);
+    }
+
+    // Local file support
+    document.getElementById("localFile").addEventListener("change", (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      ensureAudio();
+      if (ac && ac.state === "suspended") ac.resume();
+      usingLocalFile = true; liveMode = false; updateModeUI();
+      audio.src = URL.createObjectURL(f);
+      document.getElementById("trackTitle").textContent = f.name;
+      document.getElementById("trackMeta").textContent = "FILE LOCALE · SYNESTHESIA LIVE";
+      audio.play().catch(() => {});
+    });
+
+    // Transport events
+    playBtn.addEventListener("click", () => {
+      ensureAudio();
+      if (ac && ac.state === "suspended") ac.resume();
+      if (audio.paused) {
+        if (liveMode && !usingLocalFile && filtered.length) {
+          const s = computeLiveSlot();
+          loadTrack(s.idx, s.offset, true);
+        } else {
+          audio.play().catch(() => {});
+        }
+      } else {
+        audio.pause();
+      }
+    });
+    document.getElementById("prevBtn").onclick = () => { usingLocalFile = false; liveMode = false; updateModeUI(); loadTrack(currentIdx - 1, 0, true); };
+    document.getElementById("nextBtn").onclick = () => { usingLocalFile = false; liveMode = false; updateModeUI(); loadTrack(currentIdx + 1, 0, true); };
+    document.getElementById("shufBtn").onclick = () => { usingLocalFile = false; liveMode = false; updateModeUI(); loadTrack(Math.floor(Math.random() * filtered.length), 0, true); };
+    modeBtn.onclick = () => {
+      usingLocalFile = false;
+      liveMode = !liveMode; updateModeUI();
+      if (liveMode) {
+        const s = computeLiveSlot();
+        loadTrack(s.idx, s.offset, !audio.paused);
+      }
+    };
+    document.getElementById("progressWrap").onclick = (e) => {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      if (isFinite(audio.duration)) audio.currentTime = pct * audio.duration;
+    };
+    audio.onplay = () => { vinyl.classList.add("playing"); playBtn.textContent = "⏸ PAUSA"; };
+    audio.onpause = () => { vinyl.classList.remove("playing"); playBtn.textContent = "▶ ASCOLTA"; };
+    audio.onended = () => {
+      if (liveMode && !usingLocalFile) {
+        const s = computeLiveSlot();
+        loadTrack(s.idx, s.offset, true);
+      } else if (!usingLocalFile) {
+        loadTrack(currentIdx + 1, 0, true);
+      }
+    };
+    audio.ontimeupdate = () => {
+      const dur = audio.duration || 1;
+      document.getElementById("progressBar").style.width = ((audio.currentTime / dur) * 100) + "%";
+      document.getElementById("curTime").textContent = fmt(audio.currentTime);
+    };
+
+    document.getElementById("langFilter").onchange = applyFilters;
+    document.getElementById("genreFilter").onchange = (e) => { syncGenrePills(e.target.value); applyFilters(); };
+    document.getElementById("searchBox").oninput = applyFilters;
+    document.querySelectorAll(".genre-pill").forEach(pill => {
+      pill.addEventListener("click", () => {
+        syncGenrePills(pill.dataset.genre);
+        applyFilters();
+      });
+    });
+
+    // ---------- Load Manifest ----------
+    async function loadManifest() {
+      const urls = ["manifest.json", "/radio/manifest.json"];
+      for (const u of urls) {
+        try {
+          const r = await fetch(u);
+          if (!r.ok) continue;
+          const data = await r.json();
+          allTracks = data.tracks || [];
+          const gf = document.getElementById("genreFilter");
+          const genres = [...new Set(allTracks.map(tr => (tr.genre || "").toLowerCase()).filter(Boolean))].sort();
+          genres.forEach(g => {
+            if ([...gf.options].some(o => o.value === g)) return;
+            const opt = document.createElement("option");
+            opt.value = g; opt.textContent = g.toUpperCase();
+            gf.appendChild(opt);
+          });
+          applyFilters();
+          return;
+        } catch (_) {}
+      }
+      document.getElementById("trackTitle").textContent = "Manifest non trovato";
+    }
+
+    try {
+      if (localStorage.getItem("syn_ui_hidden") === "1") {
+        document.body.classList.add("ui-hidden");
+        uiToggleBtn.textContent = "⟩ Mostra UI";
+      }
+    } catch (_) {}
+
+    loadManifest();
+    loop();
+  </script>
+</body>
+</html>

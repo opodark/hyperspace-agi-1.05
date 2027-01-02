@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+<IfModule mod_headers.c>
+  <FilesMatch "\.(mp3|flac|wav|ogg|json|jpg|jpeg|png|webp)$">
+    Header set Access-Control-Allow-Origin "*"
+    Header set Access-Control-Allow-Methods "GET, HEAD, OPTIONS"
+    Header set Access-Control-Allow-Headers "Range, Content-Type"
+  </FilesMatch>
+</IfModule>

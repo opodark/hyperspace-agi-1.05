@@ -35,7 +35,7 @@
         <button id="mr-play" class="mr-btn mr-btn-play" title="Play / Pausa Live" aria-label="Play o pausa radio">▶</button>
         <button id="mr-next" class="mr-btn" title="Brano successivo (shuffle)" aria-label="Prossimo brano">⏭</button>
         <button id="mr-mute" class="mr-btn" title="Muto" aria-label="Attiva o disattiva audio">🔊</button>
-        <a href="https://www.zerozerocomputer.it/radio/index.html" target="_blank" rel="noopener" class="mr-full" title="Apri player completo">Player ↗</a>
+        <a href="/radio/index.html" target="_blank" rel="noopener" class="mr-full" title="Apri Synesthesia WebRadio Player completo">🌀 Synesthesia ↗</a>
       </div>
     </div>
     <div class="mr-progress"><div class="mr-progress-fill" id="mr-progress-fill"></div></div>
@@ -154,11 +154,16 @@
       tracks = [...allTracks];
       totalDur = tracks.reduce((sum, t) => sum + (Number(t.duration_s) || 0), 0);
       if (genreSel) {
-        const genres = [...new Set(allTracks.map(t => (t.genre || 'other').toLowerCase()))].sort();
+        const rawGenres = [...new Set(allTracks.map(t => (t.genre || 'other').toLowerCase()))];
+        const priority = ['acid', 'reggae', 'hiphop', 'trap', 'electronic'];
+        const genres = [
+          ...priority.filter(g => rawGenres.includes(g)),
+          ...rawGenres.filter(g => !priority.includes(g)).sort(),
+        ];
         genres.forEach(g => {
           const opt = document.createElement('option');
           opt.value = g;
-          opt.textContent = g.toUpperCase();
+          opt.textContent = g === 'acid' ? '★ ACID' : g.toUpperCase();
           genreSel.appendChild(opt);
         });
         genreSel.addEventListener('change', () => {

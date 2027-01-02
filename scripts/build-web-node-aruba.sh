@@ -30,11 +30,15 @@ if [[ -f "$REPO_ROOT/web-node/.htaccess" ]]; then
 fi
 
 # Copia ads.txt per Google AdSense, sitemap.xml e file di discovery per Agenti AI (llms.txt, robots.txt, ai-agent.json, sitemap.xml, og-image.png)
-for root_file in ads.txt llms.txt robots.txt ai-agent.json sitemap.xml og-image.png logo.png feed.xml; do
+for root_file in ads.txt llms.txt robots.txt ai-agent.json sitemap.xml og-image.png logo.png feed.xml radio-bar.css radio-bar.js rd-feed.json rd-ticker.js; do
   if [[ -f "$REPO_ROOT/web-node/$root_file" ]]; then
     cp "$REPO_ROOT/web-node/$root_file" "$TARGET/$root_file"
   fi
 done
+if [[ -d "$REPO_ROOT/web-node/radio" ]]; then
+  mkdir -p "$TARGET/radio"
+  cp -R "$REPO_ROOT/web-node/radio/." "$TARGET/radio/"
+fi
 if [[ -d "$REPO_ROOT/web-node/.well-known" ]]; then
   mkdir -p "$TARGET/.well-known"
   cp -R "$REPO_ROOT/web-node/.well-known/." "$TARGET/.well-known/"
